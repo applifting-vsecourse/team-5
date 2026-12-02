@@ -41,6 +41,9 @@ export class DogRepository {
       await tx.trainerNote.deleteMany({
         where: { trainerId, dogId },
       });
+      await tx.trainingEmailNotification.deleteMany({
+        where: { recipientId: trainerId, workoutLog: { dogId } },
+      });
       // Keep the client connection while any other dog is still shared,
       // including archived dogs that the owner may restore later.
       const removedConn = await tx.clientConnection.deleteMany({
