@@ -30,3 +30,6 @@ yarn-error.log*
 # Uploads
 apps/backend/uploads
 /uploads
+
+# Local database backups
+/backups

@@ -6,6 +6,8 @@
     "frontend": "pnpm --filter frontend",
     "env:check": "node scripts/check-env.js",
     "design:check": "node scripts/check-design-tokens.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "db:restore": "node scripts/db-restore.mjs",
     "dev": "run-s env:check \"backend docker:up:wait\" \"backend migrate\" \"backend seed\" dev:servers",
     "dev:servers": "run-p \"backend start:dev\" \"frontend dev\"",
     "dev:down": "pnpm backend docker:down",
