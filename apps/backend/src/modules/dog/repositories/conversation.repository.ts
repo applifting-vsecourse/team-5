@@ -1,9 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { Injectable } from '@nestjs/common';
-import {
-  recordMessageReply,
-  replyDogAccess,
-} from './training-reply.repository';
+import { recordMessageReply } from './training-reply.repository';
 
 const messageInclude = {
   author: { select: { id: true, name: true } },
@@ -17,13 +15,7 @@ export class ConversationRepository {
     return this.prisma.trainingMessage.findMany({
       where: {
         workoutLog: {
-          dog: {
-            isArchived: false,
-            OR: [
-              { ownerId: userId },
-              { shares: { some: { trainerId: userId } } },
-            ],
-          },
+          dog: accessibleDogWhere(userId),
         },
       },
       include: {
@@ -84,9 +76,14 @@ export class ConversationRepository {
 
   reply(workoutLogId: string, authorId: string, text: string) {
     return this.prisma.$transaction(async (tx) => {
-      await tx.workoutLog.findFirstOrThrow({
-        where: { id: workoutLogId, dog: replyDogAccess(authorId) },
+      const record = await tx.workoutLog.findFirst({
+        where: {
+          id: workoutLogId,
+          dog: accessibleDogWhere(authorId, { includeArchivedForOwner: true }),
+        },
+        select: { id: true },
       });
+      if (!record) return null;
       const message = await tx.trainingMessage.create({
         data: { workoutLogId, authorId, text },
         include: messageInclude,

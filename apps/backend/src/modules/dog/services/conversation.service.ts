@@ -25,7 +25,16 @@ export class ConversationService {
   async record(user: Identity, id: string) {
     const row = await this.repository.record(id, user.id);
     if (!row) throw new NotFoundException('Training record not found');
-    await this.access.getAccessibleDog(user, row.dogId);
+    try {
+      await this.access.getAccessibleDog(user, row.dogId);
+    } catch (error) {
+      // Report the record, not its dog: the dog's ID must not leak to a caller
+      // who cannot see it (#295).
+      if (error instanceof NotFoundException) {
+        throw new NotFoundException('Training record not found');
+      }
+      throw error;
+    }
     return row;
   }
 
@@ -88,9 +97,9 @@ export class ConversationService {
   async reply(user: Identity, id: string, text: string) {
     await this.record(user, id);
     const trimmed = text.trim();
-    const message = presentTrainingMessage(
-      await this.repository.reply(id, user.id, trimmed),
-    );
+    const created = await this.repository.reply(id, user.id, trimmed);
+    if (!created) throw new NotFoundException('Training record not found');
+    const message = presentTrainingMessage(created);
     await this.notifications?.notifyMessage(id, user.id, trimmed);
     return message;
   }

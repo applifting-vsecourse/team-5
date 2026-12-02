@@ -1,10 +1,10 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { mockDeep } from 'jest-mock-extended';
 import {
   recordMessageReply,
   recordPlanReply,
-  replyDogAccess,
   TrainingReplyRepository,
 } from './training-reply.repository';
 
@@ -78,7 +78,7 @@ describe('unread training receipts', () => {
     await new TrainingReplyRepository(prisma).acknowledge('owner', [
       'displayed',
     ]);
-    const dog = replyDogAccess('owner');
+    const dog = accessibleDogWhere('owner');
     expect(prisma.trainingReply.deleteMany).toHaveBeenCalledWith({
       where: {
         id: { in: ['displayed'] },

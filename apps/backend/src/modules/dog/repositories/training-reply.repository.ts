@@ -4,12 +4,9 @@ import {
   toCalendarDate,
   todayInAppZone,
 } from '@/modules/dog/domain/calendar-date';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { Injectable } from '@nestjs/common';
 
-export const replyDogAccess = (userId: string) => ({
-  isArchived: false,
-  OR: [{ ownerId: userId }, { shares: { some: { trainerId: userId } } }],
-});
 const dogSummary = { id: true, name: true, color: true } as const;
 
 // Run in the plan mutation's transaction, scoped to the concrete training definition.
@@ -20,7 +17,7 @@ export async function recordPlanReply(
 ) {
   if (!actorId) return;
   const training = await tx.goalTraining.findFirst({
-    where: { id: trainingId, goal: { dog: replyDogAccess(actorId) } },
+    where: { id: trainingId, goal: { dog: accessibleDogWhere(actorId) } },
     include: { goal: { select: { dog: { select: { ownerId: true } } } } },
   });
   if (!training || training.goal.dog.ownerId === actorId) return;
@@ -67,7 +64,7 @@ export async function recordMessageReply(
 export class TrainingReplyRepository {
   constructor(private readonly prisma: PrismaService) {}
   unread(userId: string) {
-    const dog = replyDogAccess(userId);
+    const dog = accessibleDogWhere(userId);
     return this.prisma.trainingReply.findMany({
       where: {
         recipientId: userId,
@@ -91,7 +88,7 @@ export class TrainingReplyRepository {
     });
   }
   async acknowledge(userId: string, ids: string[]) {
-    const dog = replyDogAccess(userId);
+    const dog = accessibleDogWhere(userId);
     await this.prisma.trainingReply.deleteMany({
       where: {
         id: { in: ids },
