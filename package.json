@@ -39,9 +39,15 @@
       "prisma",
       "sharp",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "cross-spawn@\u003c6.0.7": "^6.0.7",
+      "cross-spawn@\u003e=7.0.0 \u003c7.1.0": "^7.1.0",
+      "minimatch@\u003e=11.0.0 \u003c=11.0.6": "\u003e=11.0.7",
+      "effect@\u003c=3.22.0": "\u003e=3.22.1"
+    }
   },
   "engines": {
-    "node": ">=24.22.2"
+    "node": "\u003e=24.22.2"
   }
 }
