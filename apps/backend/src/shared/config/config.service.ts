@@ -104,4 +104,15 @@ export class Config {
   @Env('GOOGLE_CLIENT_SECRET')
   @IsOptional()
   readonly googleClientSecret?: string;
+
+  @Env('ALERT_EMAIL')
+  @IsOptional()
+  readonly alertEmail?: string;
+
+  @Env('ALERT_WEBHOOK_URL')
+  @IsOptional()
+  readonly alertWebhookUrl?: string;
+
+  @Env('ERROR_LOG_RETENTION_DAYS', { defaultValue: 14, expose: true })
+  readonly errorLogRetentionDays!: number;
 }
