@@ -7,12 +7,16 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
+import { ConversationRepository } from '../dist/modules/dog/repositories/conversation.repository.js';
 import { DogNoteRepository } from '../dist/modules/dog/repositories/dog-note.repository.js';
 import { DogRepository } from '../dist/modules/dog/repositories/dog.repository.js';
 import { GoalRepository } from '../dist/modules/dog/repositories/goal.repository.js';
+import { HistoryRepository } from '../dist/modules/dog/repositories/history.repository.js';
 import { PlanBlockRepository } from '../dist/modules/dog/repositories/plan-block.repository.js';
 import { ScheduledTrainingRepository } from '../dist/modules/dog/repositories/scheduled-training.repository.js';
+import { TrainingReplyRepository } from '../dist/modules/dog/repositories/training-reply.repository.js';
 import { ActivitiesService } from '../dist/modules/dog/services/activities.service.js';
+import { ConversationService } from '../dist/modules/dog/services/conversation.service.js';
 import { DogAccessService } from '../dist/modules/dog/services/dog-access.service.js';
 import { DogNotesService } from '../dist/modules/dog/services/dog-notes.service.js';
 import { DogsService } from '../dist/modules/dog/services/dogs.service.js';
@@ -37,12 +41,19 @@ const blocks = new PlanBlocksService(new PlanBlockRepository(prisma), goals);
 const trainings = new TrainingsService(
   new ScheduledTrainingRepository(prisma),
   goals,
+  dogAccess,
 );
 const activities = new ActivitiesService(
   new ActivityRepository(prisma),
   dogAccess,
 );
 const notes = new DogNotesService(new DogNoteRepository(prisma), dogAccess);
+const conversations = new ConversationService(
+  new ConversationRepository(prisma),
+  dogAccess,
+);
+const history = new HistoryRepository(prisma);
+const replies = new TrainingReplyRepository(prisma);
 
 const userIds = [];
 async function createUser(role) {
@@ -357,5 +368,87 @@ describe('when the collaboration ends (#61)', () => {
     assert.equal(await clients.getClientById(owner.id, trainer.id), null);
     assert.ok(await dogs.getDogById(otherTrainer, dog.id));
     assert.ok(await dogs.getDogById(owner, secondDog.id));
+  });
+});
+
+describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
+  test('owner can open and reply on an archived dog log thread; trainer and stranger get 404 without dogId leak', async () => {
+    const archivedDog = await prisma.dog.create({
+      data: { name: 'Archiv', color: 3, ownerId: owner.id, isArchived: true },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: archivedDog.id, trainerId: otherTrainer.id },
+    });
+    const log = await prisma.workoutLog.create({
+      data: {
+        dogId: archivedDog.id,
+        authorId: owner.id,
+        title: 'Archivní trénink',
+        status: 'COMPLETED',
+        completedAt: new Date(),
+      },
+    });
+
+    // Owner can both open and reply on an archived dog's thread (no 500).
+    const detail = await conversations.detail(owner, log.id);
+    assert.equal(detail.id, log.id);
+    const reply = await conversations.reply(owner, log.id, 'Poznámka po archivaci');
+    assert.equal(reply.text, 'Poznámka po archivaci');
+
+    // Archived dog stays out of active list/feed queries.
+    const ownerHistoryDogs = await history.accessibleDogs(owner.id);
+    assert.equal(
+      ownerHistoryDogs.some((item) => item.id === archivedDog.id),
+      false,
+    );
+    const trainerUpdates = await conversations.updates(otherTrainer);
+    assert.equal(
+      trainerUpdates.some((item) => item.activity.dog.id === archivedDog.id),
+      false,
+    );
+    const trainerUnread = await replies.unread(otherTrainer.id);
+    assert.equal(
+      trainerUnread.some((item) => item.workoutLog?.dog.id === archivedDog.id),
+      false,
+    );
+
+    // Shared trainer and stranger get generic 404 without leaking dogId.
+    const missingErr = await conversations
+      .record(stranger, randomUUID())
+      .catch((error) => error);
+    const trainerErr = await conversations
+      .record(otherTrainer, log.id)
+      .catch((error) => error);
+    const strangerErr = await conversations
+      .record(stranger, log.id)
+      .catch((error) => error);
+
+    assert.equal(status(missingErr), 404);
+    assert.equal(status(trainerErr), 404);
+    assert.equal(status(strangerErr), 404);
+    assert.equal(trainerErr.message, missingErr.message);
+    assert.equal(strangerErr.message, missingErr.message);
+    assert.equal(strangerErr.message.includes(archivedDog.id), false);
+    await rejectsWith(404, conversations.reply(otherTrainer, log.id, 'Nope'));
+    await rejectsWith(404, conversations.reply(stranger, log.id, 'Nope'));
+  });
+
+  test('completeTraining returns generic 404 without dogId leak for a foreign training', async () => {
+    const scheduled = await trainings.scheduleTraining(owner, goal.id, inDays(5));
+    const missingId = randomUUID();
+    const missingErr = await trainings
+      .completeTraining(stranger, missingId, {})
+      .catch((error) => error);
+    const foreignErr = await trainings
+      .completeTraining(stranger, scheduled.id, {})
+      .catch((error) => error);
+
+    assert.equal(status(missingErr), 404);
+    assert.equal(status(foreignErr), 404);
+    assert.equal(
+      foreignErr.message.replace(scheduled.id, '_'),
+      missingErr.message.replace(missingId, '_'),
+    );
+    assert.equal(foreignErr.message.includes(dog.id), false);
   });
 });

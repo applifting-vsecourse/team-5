@@ -280,14 +280,30 @@ describe('TrainingsService', () => {
       expect(repository.completeTraining).not.toHaveBeenCalled();
     });
 
-    it('throws NotFoundException if user has no access to the dog', async () => {
-      const { service, repository } = setup();
-      repository.getTrainingById.mockResolvedValue(aTrainingDetail());
+    it('throws NotFoundException if user has no access to the dog without leaking dogId (#295)', async () => {
+      const { service, repository, dogAccessService } = setup();
+      repository.getTrainingById.mockResolvedValueOnce(null);
+      repository.getTrainingById.mockResolvedValueOnce(aTrainingDetail());
+      dogAccessService.getOwnedDog.mockRejectedValue(
+        new NotFoundException('Dog with ID d1 not found'),
+      );
 
-      await expect(
-        service.completeTraining(stranger, 't1', {}),
-      ).rejects.toThrow(NotFoundException);
+      const missing: unknown = await service
+        .completeTraining(stranger, 't1', {})
+        .catch((error: unknown) => error);
+      const foreign: unknown = await service
+        .completeTraining(stranger, 't1', {})
+        .catch((error: unknown) => error);
 
+      expect(missing).toBeInstanceOf(NotFoundException);
+      expect(foreign).toBeInstanceOf(NotFoundException);
+      expect((foreign as NotFoundException).message).toBe(
+        'Training with ID t1 not found',
+      );
+      expect((foreign as NotFoundException).message).toBe(
+        (missing as NotFoundException).message,
+      );
+      expect((foreign as NotFoundException).message).not.toContain('d1');
       expect(repository.completeTraining).not.toHaveBeenCalled();
     });
 

@@ -186,4 +186,61 @@ describe('training conversations', () => {
       goal: null,
     });
   });
+
+  it('does not leak the foreign dog ID in 404 when accessing another user record (#295)', async () => {
+    const repo = mock<ConversationRepository>();
+    const access = mock<DogAccessService>();
+    repo.record.mockResolvedValueOnce(null);
+    repo.record.mockResolvedValueOnce({
+      id: 'foreign-record',
+      dogId: 'secret-dog-id',
+    } as never);
+    access.getAccessibleDog.mockRejectedValue(
+      new NotFoundException('Dog with ID secret-dog-id not found'),
+    );
+    const service = new ConversationService(repo, access);
+    const user = new Identity(
+      'outsider',
+      'outsider@example.test',
+      'Other',
+      'owner',
+    );
+
+    const missing: unknown = await service
+      .record(user, 'missing-record')
+      .catch((error: unknown) => error);
+    const foreign: unknown = await service
+      .record(user, 'foreign-record')
+      .catch((error: unknown) => error);
+
+    expect(missing).toBeInstanceOf(NotFoundException);
+    expect(foreign).toBeInstanceOf(NotFoundException);
+    expect((foreign as NotFoundException).message).toBe(
+      'Training record not found',
+    );
+    expect((foreign as NotFoundException).message).toBe(
+      (missing as NotFoundException).message,
+    );
+    expect((foreign as NotFoundException).message).not.toContain(
+      'secret-dog-id',
+    );
+  });
+
+  it('returns a clean 404 when repository.reply finds the record no longer accessible (#295)', async () => {
+    const repo = mock<ConversationRepository>();
+    const access = mock<DogAccessService>();
+    const notifications = mock<TrainingNotificationService>();
+    repo.record.mockResolvedValue({
+      id: 'record',
+      dogId: 'dog-1',
+    } as never);
+    repo.reply.mockResolvedValue(null);
+    const service = new ConversationService(repo, access, notifications);
+    const user = new Identity('owner', 'owner@example.test', 'Owner', 'owner');
+
+    await expect(service.reply(user, 'record', 'Hello')).rejects.toThrow(
+      new NotFoundException('Training record not found'),
+    );
+    expect(notifications.notifyMessage).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Dog as PrismaDog } from '@/generated/prisma/client';
 import { Dog } from '@/modules/dog/domain/dog';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { Injectable } from '@nestjs/common';
 
 const dogRelations = {
@@ -93,13 +94,7 @@ export class DogRepository {
       include: dogRelations,
       where: {
         id,
-        OR: [
-          { ownerId: userId },
-          {
-            isArchived: false,
-            shares: { some: { trainerId: userId } },
-          },
-        ],
+        ...accessibleDogWhere(userId, { includeArchivedForOwner: true }),
       },
     });
     return dog ? mapPrismaDogToDomain(dog) : null;
