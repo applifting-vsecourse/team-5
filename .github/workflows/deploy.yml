@@ -85,6 +85,8 @@ jobs:
             RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
             GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
             GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
+            ALERT_EMAIL=${{ secrets.ALERT_EMAIL }}
+            ALERT_WEBHOOK_URL=${{ secrets.ALERT_WEBHOOK_URL }}
           tags: ${{ env.REGISTRY }}/${{ steps.slug.outputs.slug }}-backend:latest
       - name: Build & push frontend
         uses: docker/build-push-action@v7.4.0
