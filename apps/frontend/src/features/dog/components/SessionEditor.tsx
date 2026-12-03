@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type CSSProperties } from "react"
+﻿import { useEffect, useRef, useState, type CSSProperties } from "react"
 import {
   closestCenter,
   DndContext,
@@ -188,11 +188,13 @@ function StepForm({
   initial,
   isPending,
   onSave,
+  onDirtyChange,
   isReadOnly,
 }: {
   initial?: PlanBlock
   isPending: boolean
   onSave: (values: ExerciseFormValues) => void
+  onDirtyChange?: (isDirty: boolean) => void
   isReadOnly: boolean
 }) {
   const form = useForm<ExerciseFormValues>({
@@ -204,6 +206,13 @@ function StepForm({
       durationMinutes: initial?.durationMinutes ?? 5,
     },
   })
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [isDirty, onDirtyChange])
   return (
     <Form {...form}>
       <form
@@ -314,6 +323,7 @@ export function SessionEditor({
   hasSavedPlanChanges = false,
   onPlanSaved,
   onReturnToRecord,
+  onDirtyChange,
 }: {
   session: TrainingSession
   sessions: TrainingSession[]
@@ -327,9 +337,11 @@ export function SessionEditor({
   hasSavedPlanChanges?: boolean
   onPlanSaved?: () => void
   onReturnToRecord?: () => void
+  onDirtyChange?: (isDirty: boolean) => void
 }) {
   const client = useQueryClient()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
+  const [isStepDirty, setStepDirty] = useState(false)
   const [parentForNew, setParentForNew] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<PlanBlock | null>(null)
   const [isLibraryOpen, setLibrary] = useState(false)
@@ -358,6 +370,7 @@ export function SessionEditor({
     },
     onSuccess: async () => {
       await refresh()
+      setStepDirty(false)
       setStep(null)
       setParentForNew(null)
       onPlanSaved?.()
@@ -415,6 +428,15 @@ export function SessionEditor({
   const roots = blocks.filter((block) => !block.parentId)
   const isBusy =
     save.isPending || remove.isPending || reorder.isPending || pause.isPending || isLibraryBusy
+  const isRenameDirty = isRenaming && title !== session.title
+  const hasUnsavedChanges =
+    (step !== null && isStepDirty && !save.isPending) || (isRenameDirty && !rename.isPending)
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [hasUnsavedChanges, onDirtyChange])
   const siblingsOf = (block: PlanBlock) =>
     blocks.filter((item) => (item.parentId ?? null) === (block.parentId ?? null))
   const moveSibling = (block: PlanBlock, delta: number) => {
@@ -723,8 +745,10 @@ export function SessionEditor({
 
         <EditorSheet
           isOpen={step !== null}
+          isDirty={isStepDirty && !save.isPending}
           onOpenChange={(isOpen) => {
             if (!isOpen && !save.isPending) {
+              setStepDirty(false)
               setStep(null)
               setParentForNew(null)
             }
@@ -750,6 +774,7 @@ export function SessionEditor({
               initial={step === "new" ? undefined : step}
               isPending={save.isPending}
               onSave={(values) => save.mutate(values)}
+              onDirtyChange={setStepDirty}
               isReadOnly={isReadOnly}
             />
           )}
@@ -838,7 +863,10 @@ export function SessionEditor({
         )}
         <EditorSheet
           isOpen={isRenaming}
-          onOpenChange={setRenaming}
+          isDirty={isRenameDirty && !rename.isPending}
+          onOpenChange={(isOpen) => {
+            if (!rename.isPending) setRenaming(isOpen)
+          }}
           title="Název tréninku"
           description={goal.title}
         >

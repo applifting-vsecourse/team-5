@@ -12,6 +12,8 @@ import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
+import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
@@ -89,6 +91,9 @@ export function NewGoalPage({
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
   const create = useCreateGoal(dogId)
   const navigate = useNavigate()
+  const [isFormDirty, setFormDirty] = useState(false)
+  const hasUnsavedChanges = isFormDirty && !create.isPending
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
   const addDiscipline = async (name: string) => {
     await setDogDiscipline(dogId, { name, isArchived: false })
@@ -112,8 +117,11 @@ export function NewGoalPage({
       >
         <EditorSheet
           isOpen={Boolean(dogQuery.data)}
+          isDirty={hasUnsavedChanges}
           onOpenChange={(isOpen) => {
             if (!isOpen && !create.isPending) {
+              blocker.allowNextNavigation()
+              setFormDirty(false)
               void navigate({ to: "/dogs/$dogId/goals", params: { dogId } })
             }
           }}
@@ -123,21 +131,30 @@ export function NewGoalPage({
           <GoalForm
             disciplines={dogQuery.data?.disciplines ?? []}
             isPending={create.isPending}
+            onDirtyChange={setFormDirty}
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}
             onSubmit={(values) =>
               create.mutate(values, {
-                onSuccess: (goal) =>
+                onSuccess: (goal) => {
+                  blocker.allowNextNavigation()
+                  setFormDirty(false)
                   void navigate({
                     to: "/dogs/$dogId/goals/$goalId",
                     params: { dogId, goalId: goal.id },
                     replace: true,
-                  }),
+                  })
+                },
               })
             }
           />
         </EditorSheet>
       </QueryState>
+      <UnsavedChangesDialog
+        isOpen={blocker.isBlocked}
+        onCancel={blocker.reset}
+        onDiscard={blocker.proceed}
+      />
     </GoalShell>
   )
 }
@@ -180,6 +197,8 @@ export function EditGoalPage({
     toast.success(`Disciplína „${name}“ byla přidána`)
   }
   const [isEditing, setEditing] = useState(false)
+  const [isGoalFormDirty, setGoalFormDirty] = useState(false)
+  const [isSessionDirty, setSessionDirty] = useState(false)
   const [isNewTrainingOpen, setNewTraining] = useState(false)
   const [hasSavedChanges, setHasSavedChanges] = useState(false)
   const [title, setTitle] = useState("")
@@ -219,6 +238,7 @@ export function EditGoalPage({
     onSuccess: async (session) => {
       await refresh()
       markPlanSaved(true)
+      blocker.allowNextNavigation()
       setNewTraining(false)
       onNewTrainingRequestHandled?.()
       setTitle("")
@@ -253,6 +273,20 @@ export function EditGoalPage({
     },
     onError: () => toast.error("Stav cíle se nepodařilo změnit."),
   })
+  const isNewTrainingSheetOpen = isNewTrainingOpen || isNewTrainingRequested === true
+  const isNewTrainingDirty = isNewTrainingSheetOpen && title.trim().length > 0 && !create.isPending
+  const hasUnsavedChanges =
+    (isEditing && isGoalFormDirty && !updateGoal.isPending) ||
+    isNewTrainingDirty ||
+    (Boolean(selected) && isSessionDirty)
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  const unsavedChangesDialog = (
+    <UnsavedChangesDialog
+      isOpen={blocker.isBlocked}
+      onCancel={blocker.reset}
+      onDiscard={blocker.proceed}
+    />
+  )
   const isGoalClosed = goal?.status === "ARCHIVED" || goal?.status === "COMPLETED"
   const schedulableSession = sessions.find((session) => !session.isArchived)
   const save = async (values: GoalFormValues, shouldSchedule = false) => {
@@ -260,6 +294,8 @@ export function EditGoalPage({
       await updateGoal.mutateAsync(values)
       await refresh()
       markPlanSaved(false)
+      blocker.allowNextNavigation()
+      setGoalFormDirty(false)
       setEditing(false)
       if (shouldSchedule && schedulableSession) {
         await navigate({
@@ -288,21 +324,25 @@ export function EditGoalPage({
         : null)
   if (selected && goal && dogQuery.data) {
     return (
-      <SessionEditor
-        key={selected.id}
-        session={selected}
-        sessions={sessions}
-        dog={dogQuery.data}
-        goal={goal}
-        isReadOnly={isReadOnly || selected.isArchived}
-        canSchedule={!isReadOnly && !selected.isArchived}
-        onBack={() => setSessionId(null)}
-        isScheduleRequested={isScheduleRequested}
-        onScheduleRequestHandled={onScheduleRequestHandled}
-        hasSavedPlanChanges={hasSavedChanges}
-        onPlanSaved={() => markPlanSaved(true)}
-        onReturnToRecord={returnToActivityId ? returnToRecord : undefined}
-      />
+      <>
+        <SessionEditor
+          key={selected.id}
+          session={selected}
+          sessions={sessions}
+          dog={dogQuery.data}
+          goal={goal}
+          isReadOnly={isReadOnly || selected.isArchived}
+          canSchedule={!isReadOnly && !selected.isArchived}
+          onBack={() => setSessionId(null)}
+          isScheduleRequested={isScheduleRequested}
+          onScheduleRequestHandled={onScheduleRequestHandled}
+          hasSavedPlanChanges={hasSavedChanges}
+          onPlanSaved={() => markPlanSaved(true)}
+          onReturnToRecord={returnToActivityId ? returnToRecord : undefined}
+          onDirtyChange={setSessionDirty}
+        />
+        {unsavedChangesDialog}
+      </>
     )
   }
   return (
@@ -521,8 +561,12 @@ export function EditGoalPage({
             )}
             <EditorSheet
               isOpen={isEditing}
+              isDirty={isGoalFormDirty && !updateGoal.isPending}
               onOpenChange={(isOpen) => {
-                if (!updateGoal.isPending) setEditing(isOpen)
+                if (!updateGoal.isPending) {
+                  if (!isOpen) setGoalFormDirty(false)
+                  setEditing(isOpen)
+                }
               }}
               title="Upravit cíl"
               description={`${dogQuery.data?.name} · ${goal.discipline ?? "Obecné"}`}
@@ -531,6 +575,7 @@ export function EditGoalPage({
                 key={goal.updatedAt.toISOString()}
                 disciplines={dogQuery.data?.disciplines ?? []}
                 onAddDiscipline={isOwner ? addDiscipline : undefined}
+                onDirtyChange={setGoalFormDirty}
                 defaultValues={{
                   title: goal.title,
                   discipline: goal.discipline ?? "",
@@ -547,11 +592,17 @@ export function EditGoalPage({
               />
             </EditorSheet>
             <EditorSheet
-              isOpen={isNewTrainingOpen || isNewTrainingRequested === true}
+              isOpen={isNewTrainingSheetOpen}
+              isDirty={isNewTrainingDirty}
               onOpenChange={(isOpen) => {
                 if (!create.isPending) {
                   setNewTraining(isOpen)
-                  if (!isOpen) onNewTrainingRequestHandled?.()
+                  if (!isOpen) {
+                    setTitle("")
+                    setTitleError("")
+                    blocker.allowNextNavigation()
+                    onNewTrainingRequestHandled?.()
+                  }
                 }
               }}
               title="Nový trénink"
@@ -599,6 +650,7 @@ export function EditGoalPage({
           </>
         )}
       </QueryState>
+      {unsavedChangesDialog}
     </GoalShell>
   )
 }
