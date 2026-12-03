@@ -4,13 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import {
-  deleteGoalTemplate,
-  goalTemplateKeys,
-  updateGoalTemplate,
-  type GoalTemplateDetail,
-} from "@/features/dog/api/goalTemplates"
-import type * as GoalTemplatesModule from "@/features/dog/api/goalTemplates"
+import * as goalTemplatesApi from "@/features/dog/api/goalTemplates"
 
 import { GoalTemplatePage } from "./GoalTemplatePage"
 
@@ -40,9 +34,7 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 
 vi.mock("@/features/dog/api/goalTemplates", async () => {
-  const actual = await vi.importActual<typeof GoalTemplatesModule>(
-    "@/features/dog/api/goalTemplates",
-  )
+  const actual = await vi.importActual<typeof goalTemplatesApi>("@/features/dog/api/goalTemplates")
   return {
     ...actual,
     updateGoalTemplate: vi.fn(),
@@ -62,7 +54,7 @@ vi.mock("./EditorSheet", () => ({
   }) => (isOpen ? <section data-dirty={String(Boolean(isDirty))}>{children}</section> : null),
 }))
 
-const detail: GoalTemplateDetail = {
+const detail: goalTemplatesApi.GoalTemplateDetail = {
   id: "tpl-1",
   title: "Přivolání – základ",
   discipline: "Přivolání",
@@ -97,8 +89,8 @@ function mount() {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   })
-  client.setQueryData(goalTemplateKeys.one("tpl-1"), detail)
-  client.setQueryData(goalTemplateKeys.own, [
+  client.setQueryData(goalTemplatesApi.goalTemplateKeys.one("tpl-1"), detail)
+  client.setQueryData(goalTemplatesApi.goalTemplateKeys.own, [
     {
       id: "tpl-1",
       title: detail.title,
@@ -129,12 +121,12 @@ describe("GoalTemplatePage", () => {
     vi.clearAllMocks()
     blockerState.status = "idle"
     blockerState.lastOptions = null
-    vi.mocked(updateGoalTemplate).mockResolvedValue({
+    vi.mocked(goalTemplatesApi.updateGoalTemplate).mockResolvedValue({
       ...detail,
       title: "Přivolání – pokročilé",
       updatedAt: new Date("2026-12-03T12:00:00Z"),
     })
-    vi.mocked(deleteGoalTemplate).mockResolvedValue(undefined)
+    vi.mocked(goalTemplatesApi.deleteGoalTemplate).mockResolvedValue(undefined)
   })
 
   it("blocks navigation when editing template metadata and allows it after save", async () => {
@@ -150,7 +142,7 @@ describe("GoalTemplatePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     await waitFor(() =>
-      expect(updateGoalTemplate).toHaveBeenCalledWith(
+      expect(goalTemplatesApi.updateGoalTemplate).toHaveBeenCalledWith(
         "tpl-1",
         expect.objectContaining({ title: "Přivolání – pokročilé", discipline: "Přivolání" }),
       ),
@@ -166,7 +158,7 @@ describe("GoalTemplatePage", () => {
     const confirmButtons = screen.getAllByRole("button", { name: "Smazat vzor" })
     await user.click(confirmButtons[confirmButtons.length - 1]!)
 
-    await waitFor(() => expect(deleteGoalTemplate).toHaveBeenCalledWith("tpl-1"))
+    await waitFor(() => expect(goalTemplatesApi.deleteGoalTemplate).toHaveBeenCalledWith("tpl-1"))
     expect(navigate).toHaveBeenCalledWith({ to: "/templates" })
   })
 })
