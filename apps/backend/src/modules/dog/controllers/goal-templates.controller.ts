@@ -1,8 +1,10 @@
 import {
   ApplyGoalTemplateDto,
+  GoalTemplateDetailDto,
   GoalTemplateResponseDto,
   ListGoalTemplatesQueryDto,
   SaveGoalTemplateDto,
+  UpdateGoalTemplateDto,
 } from '@/modules/dog/controllers/dto/goal-template.dto';
 import { GoalResponseDto } from '@/modules/dog/controllers/dto/goal.dto';
 import { GoalTemplatesService } from '@/modules/dog/services/goal-templates.service';
@@ -12,10 +14,12 @@ import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -72,6 +76,48 @@ export class GoalTemplatesController {
     return templates.map((template) =>
       GoalTemplateResponseDto.fromDomain(template),
     );
+  }
+
+  @Get('goal-templates/:templateId')
+  @ApiOperation({ summary: 'Read one of the signed-in trainer’s templates' })
+  @ApiResponse({ status: 200, type: GoalTemplateDetailDto })
+  @ApiResponse({ status: 403, description: 'Not a trainer' })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  async getOne(
+    @User() user: Identity,
+    @Param('templateId') templateId: string,
+  ): Promise<GoalTemplateDetailDto> {
+    const template = await this.goalTemplates.getOwn(user, templateId);
+    return GoalTemplateDetailDto.fromRecord(template);
+  }
+
+  @Patch('goal-templates/:templateId')
+  @ApiOperation({ summary: 'Replace a template’s whole content' })
+  @ApiResponse({ status: 200, type: GoalTemplateDetailDto })
+  @ApiResponse({ status: 400, description: 'Invalid template content' })
+  @ApiResponse({ status: 403, description: 'Not a trainer' })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  @ApiResponse({ status: 409, description: 'Template title already exists' })
+  async update(
+    @User() user: Identity,
+    @Param('templateId') templateId: string,
+    @Body() body: UpdateGoalTemplateDto,
+  ): Promise<GoalTemplateDetailDto> {
+    const template = await this.goalTemplates.update(user, templateId, body);
+    return GoalTemplateDetailDto.fromRecord(template);
+  }
+
+  @Delete('goal-templates/:templateId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a template; copied goals stay' })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not a trainer' })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  async remove(
+    @User() user: Identity,
+    @Param('templateId') templateId: string,
+  ): Promise<void> {
+    await this.goalTemplates.remove(user, templateId);
   }
 
   @Post('goals/:goalId/template')

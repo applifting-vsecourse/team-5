@@ -9,6 +9,7 @@ import { api } from "@/lib/api-client"
 import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
 
+import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 
 vi.mock("@/lib/api-client", () => ({
@@ -87,6 +88,7 @@ const mount = (
   options: {
     session?: TrainingSession
     sessions?: TrainingSession[]
+    commands?: SessionCommands
   } = {},
 ) => {
   const activeSession = options.session ?? session
@@ -104,6 +106,7 @@ const mount = (
         dog={dog}
         goal={goal}
         isReadOnly={isReadOnly}
+        commands={options.commands}
         onBack={vi.fn()}
       />
     </QueryClientProvider>,
@@ -114,6 +117,23 @@ describe("training editor", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.post).mockResolvedValue({} as never)
+  })
+  it("saves a template step through commands and leaves the goal API alone", async () => {
+    const user = userEvent.setup()
+    const saveStep = vi.fn().mockResolvedValue(undefined)
+    const commands = {
+      saveStep,
+      reorderSteps: vi.fn(),
+      deleteStep: vi.fn(),
+      renameSession: vi.fn(),
+      addStep: vi.fn(),
+    } satisfies SessionCommands
+    mount(false, { commands })
+    await user.click(screen.getByRole("button", { name: "Nový krok" }))
+    await user.type(screen.getByLabelText("Název kroku"), "Návrat")
+    await user.click(screen.getByRole("button", { name: "Přidat krok" }))
+    await waitFor(() => expect(saveStep).toHaveBeenCalled())
+    expect(api.post).not.toHaveBeenCalled()
   })
   it("saves a new step under the selected training with its criterion and duration", async () => {
     const user = userEvent.setup()

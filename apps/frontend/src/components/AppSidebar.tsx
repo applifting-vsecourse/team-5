@@ -1,18 +1,29 @@
 import { Link, useLocation } from "@tanstack/react-router"
-import { Volume2 } from "lucide-react"
+import { Library, Volume2 } from "lucide-react"
 
 import { ClickerToolDialog } from "@/components/ClickerToolDialog"
 import { DesignIcon } from "@/components/DesignIcon"
 import { UnreadNavDot } from "@/components/UnreadReplies"
 import { cn } from "@/lib/utils"
 
-export function AppSidebar({ user, isTrainer }: { user: { name: string }; isTrainer: boolean }) {
+export function AppSidebar({
+  user,
+  isTrainer,
+  canOpenTemplates = false,
+}: {
+  user: { name: string }
+  isTrainer: boolean
+  canOpenTemplates?: boolean
+}) {
   const { pathname } = useLocation()
   const isAccountActive = pathname === "/account" || pathname.startsWith("/account/")
   const items = isTrainer
     ? ([
         { to: "/dashboard", label: "Přehled", icon: "Home" },
         { to: "/clients", label: "Klienti", icon: "Users" },
+        ...(canOpenTemplates
+          ? [{ to: "/templates" as const, label: "Vzory", icon: "List" as const }]
+          : []),
         { to: "/history", label: "Historie", icon: "List" },
       ] as const)
     : ([
@@ -51,7 +62,14 @@ export function AppSidebar({ user, isTrainer }: { user: { name: string }; isTrai
                   : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
-              <DesignIcon name={`sidebar-${item.icon}`} />
+              {item.to === "/templates" ? (
+                <Library
+                  className="size-5 shrink-0"
+                  aria-hidden
+                />
+              ) : (
+                <DesignIcon name={`sidebar-${item.icon}`} />
+              )}
               {item.label}
               {(item.to === "/history" || item.to === (isTrainer ? "/clients" : "/week")) && (
                 <UnreadNavDot />
