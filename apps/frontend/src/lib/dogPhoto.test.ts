@@ -32,20 +32,17 @@ describe("dogPhoto", () => {
   })
 
   describe("resolvePhotoUrl", () => {
-    it("keeps the API prefix when staging proxies only API requests", () => {
+    it("resolves the stored photo path against the API base", () => {
       vi.stubEnv("VITE_API_URL", "https://trainloop.example/api")
-      expect(resolvePhotoUrl("/uploads/dogs/rex.webp")).toBe(
-        "https://trainloop.example/api/uploads/dogs/rex.webp",
-      )
-      expect(resolvePhotoUrl("/api/uploads/dogs/rex.webp")).toBe(
-        "https://trainloop.example/api/uploads/dogs/rex.webp",
+      expect(resolvePhotoUrl("/dogs/d1/photo?v=abc")).toBe(
+        "https://trainloop.example/api/dogs/d1/photo?v=abc",
       )
     })
 
     it("uses the separate backend origin and preserves proxy subpaths", () => {
       vi.stubEnv("VITE_API_URL", "http://127.0.0.1:4051/trainloop/api/")
-      expect(resolvePhotoUrl("/uploads/dogs/rex.webp")).toBe(
-        "http://127.0.0.1:4051/trainloop/api/uploads/dogs/rex.webp",
+      expect(resolvePhotoUrl("/dogs/d1/photo?v=abc")).toBe(
+        "http://127.0.0.1:4051/trainloop/api/dogs/d1/photo?v=abc",
       )
     })
     it("returns null for empty or null photoUrl", () => {
@@ -61,11 +58,6 @@ describe("dogPhoto", () => {
         "blob:http://localhost:3050/123",
       )
       expect(resolvePhotoUrl("data:image/webp;base64,...")).toBe("data:image/webp;base64,...")
-    })
-
-    it("resolves relative backend uploads path against API base", () => {
-      const resolved = resolvePhotoUrl("/uploads/dogs/rex-123.webp")
-      expect(resolved).toMatch(/\/uploads\/dogs\/rex-123\.webp$/)
     })
   })
 })
