@@ -17,13 +17,23 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("./EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
+    isDirty,
     title,
     children,
   }: {
     isOpen: boolean
+    isDirty?: boolean
     title: string
     children: ReactNode
-  }) => (isOpen ? <section aria-label={title}>{children}</section> : null),
+  }) =>
+    isOpen ? (
+      <section
+        aria-label={title}
+        data-dirty={String(Boolean(isDirty))}
+      >
+        {children}
+      </section>
+    ) : null,
 }))
 vi.mock("./SessionScheduleSheet", () => ({
   SessionScheduleSheet: ({
@@ -327,5 +337,41 @@ describe("training editor", () => {
     rerender(view(true))
     await user.click(screen.getByRole("button", { name: "Hotovo, zpět na záznam" }))
     expect(onReturnToRecord).toHaveBeenCalledOnce()
+  })
+  it("marks EditorSheet dirty while editing a step and clears it after saving", async () => {
+    const user = userEvent.setup()
+    const onDirtyChange = vi.fn()
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+          })
+        }
+      >
+        <SessionEditor
+          session={session}
+          sessions={[session]}
+          dog={dog}
+          goal={goal}
+          isReadOnly={false}
+          onBack={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Nový krok" }))
+    expect(screen.getByRole("region", { name: "Nový krok" })).toHaveAttribute("data-dirty", "false")
+
+    await user.type(screen.getByLabelText("Název kroku"), "Návrat")
+    expect(screen.getByRole("region", { name: "Nový krok" })).toHaveAttribute("data-dirty", "true")
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+    await user.click(screen.getByRole("button", { name: "Přidat krok" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Nový krok" })).not.toBeInTheDocument(),
+    )
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })

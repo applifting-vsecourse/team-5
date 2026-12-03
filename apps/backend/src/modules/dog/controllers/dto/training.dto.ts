@@ -83,6 +83,8 @@ export class WeekTrainingExerciseDto {
 }
 
 export class WeekTrainingResponseDto {
+  @ApiPropertyOptional()
+  canScheduleAgain?: boolean;
   @ApiPropertyOptional({ nullable: true })
   activityId?: string | null;
   @ApiPropertyOptional({ nullable: true })
@@ -109,6 +111,9 @@ export class WeekTrainingResponseDto {
 
   static fromDomain(training: WeekTraining): WeekTrainingResponseDto {
     return {
+      ...(training.canScheduleAgain !== undefined
+        ? { canScheduleAgain: training.canScheduleAgain }
+        : {}),
       activityId: training.workoutLog?.id ?? null,
       successRate: training.workoutLog?.successRate ?? null,
       training: {

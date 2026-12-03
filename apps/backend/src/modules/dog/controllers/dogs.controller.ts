@@ -8,12 +8,15 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
   Query,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -26,10 +29,12 @@ import {
   ApiConsumes,
   ApiCookieAuth,
   ApiOperation,
+  ApiProduces,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CreateDogDto } from './dto/create-dog.dto';
 import { DogResponseDto } from './dto/dog.response.dto';
 import { UpdateDogDto } from './dto/update-dog.dto';
@@ -155,6 +160,38 @@ export class DogsController {
   ): Promise<DogResponseDto> {
     const dog = await this.dogsService.updateDog(user, id, body);
     return DogResponseDto.fromDomain(dog);
+  }
+
+  @Get(':id/photo')
+  @ApiOperation({
+    summary: 'Dog profile photo (WebP); owner or a trainer it is shared with',
+  })
+  @ApiProduces('image/webp')
+  @ApiResponse({ status: 200, description: 'The photo bytes' })
+  @ApiResponse({ status: 304, description: 'Unchanged since If-None-Match' })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 404, description: 'Dog or photo not found' })
+  async getPhoto(
+    @User() user: Identity,
+    @Param('id') id: string,
+    @Headers('if-none-match') ifNoneMatch: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile | undefined> {
+    const photo = await this.dogsService.getPhoto(user, id);
+    const etag = `"${photo.etag}"`;
+    // The URL carries the content hash (`?v=`), so a version never changes:
+    // the browser may keep it for a year. `private` because the photo is only
+    // for the owner and their trainers, never for shared caches.
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    res.setHeader('ETag', etag);
+    if (ifNoneMatch === etag) {
+      res.status(HttpStatus.NOT_MODIFIED);
+      return undefined;
+    }
+    return new StreamableFile(photo.data, {
+      type: photo.mimeType,
+      length: photo.data.length,
+    });
   }
 
   @Post(':id/photo')

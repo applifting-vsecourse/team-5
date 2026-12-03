@@ -100,19 +100,26 @@ test('phone photo survives profile reload, replacement and removal', async () =>
     const uploaded = await data(await request(`dogs/${dog.id}/photo`, { method: 'POST', body: form }), 201);
     const reloaded = await data(await request(`dogs/${dog.id}`));
     assert.equal(reloaded.photoUrl, uploaded.photoUrl);
-    const url = `${base}/api${reloaded.photoUrl}`;
-    const image = await fetch(url);
+    assert.match(reloaded.photoUrl, /^\/dogs\/[^/]+\/photo\?v=[0-9a-f]{32}$/);
+    const path = reloaded.photoUrl.slice(1);
+    const image = await request(path);
     assert.equal(image.status, 200);
     assert.match(image.headers.get('content-type'), /image\/webp/);
+    assert.equal(image.headers.get('cache-control'), 'private, max-age=31536000, immutable');
+    const etag = image.headers.get('etag');
     const metadata = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
     assert.equal(metadata.width, 500);
     assert.equal(metadata.height, 500);
-    if (previousUrl) assert.equal((await fetch(previousUrl)).status, 404);
-    previousUrl = url;
+    const revalidated = await fetch(`${base}/api/${path}`, { headers: { Cookie: ownerCookie, 'If-None-Match': etag } });
+    assert.equal(revalidated.status, 304);
+    assert.equal((await request(path, { cookie: trainerCookie })).status, 200);
+    assert.equal((await request(path, { cookie: strangerCookie })).status, 404);
+    assert.equal((await fetch(`${base}/api/${path}`)).status, 401);
+    previousUrl = reloaded.photoUrl;
   }
   const removed = await data(await request(`dogs/${dog.id}/photo`, { method: 'DELETE' }));
   assert.equal(removed.photoUrl, null);
-  assert.equal((await fetch(previousUrl)).status, 404);
+  assert.equal((await request(previousUrl.slice(1))).status, 404);
 });
 
 test('trainer cannot replace an owner photo', async () => {

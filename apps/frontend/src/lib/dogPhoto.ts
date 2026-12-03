@@ -31,9 +31,8 @@ export function resolvePhotoUrl(photoUrl?: string | null): string | null {
     return photoUrl
   }
   const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:4050/api"
-  // Uploaded files are served under the API too. Keeping that prefix works
-  // with both a separate backend origin and a same-origin /api reverse proxy.
-  // Old stored /uploads URLs continue to work without a database migration.
-  const uploadPath = photoUrl.replace(/^\/?(?:api\/)?uploads\//, "uploads/")
-  return `${apiUrl.replace(/\/$/, "")}/${uploadPath.replace(/^\//, "")}`
+  // The backend stores the photo path relative to the API (`/dogs/<id>/photo?v=…`,
+  // ADR 0003), which works with a separate backend origin as well as a
+  // same-origin /api reverse proxy.
+  return `${apiUrl.replace(/\/$/, "")}/${photoUrl.replace(/^\//, "")}`
 }

@@ -2,10 +2,12 @@ import { Env } from '@applifting-io/nestjs-decorated-config';
 import { Injectable } from '@nestjs/common';
 import {
   IsBoolean,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsSemVer,
   IsUrl,
+  Min,
 } from 'class-validator';
 
 /**
@@ -136,4 +138,13 @@ export class Config {
   @Env('BACKUP_INTERVAL_HOURS', { defaultValue: 24, expose: true })
   @IsOptional()
   readonly backupIntervalHours!: number;
+  @Env('RATE_LIMIT_TTL_MS', { expose: true, defaultValue: 60_000 })
+  @IsInt()
+  @Min(1)
+  readonly rateLimitTtlMs!: number;
+
+  @Env('RATE_LIMIT_MAX', { expose: true, defaultValue: 120 })
+  @IsInt()
+  @Min(1)
+  readonly rateLimitMax!: number;
 }

@@ -1,6 +1,7 @@
 import 'multer';
 import { todayInAppZone } from '@/modules/dog/domain/calendar-date';
 import { Dog } from '@/modules/dog/domain/dog';
+import { StoredDogPhoto } from '@/modules/dog/domain/dog-photo';
 import { DogRepository } from '@/modules/dog/repositories/dog.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -192,48 +193,29 @@ export class DogsService {
       throw new NotFoundException(`Dog with ID ${dogId} not found`);
     }
 
-    const oldPhotoUrl = dog.photoUrl;
-
-    const photoUrl = await this.dogPhotoService.processAndSavePhoto(
-      dogId,
-      file,
-    );
-
-    let updated: Dog | null;
-    try {
-      updated = await this.dogRepository.updatePhoto(dogId, user.id, photoUrl);
-    } catch (err) {
-      await this.dogPhotoService.deletePhotoFile(photoUrl);
-      throw err;
-    }
-
+    const photo = await this.dogPhotoService.processPhoto(file);
+    const updated = await this.dogRepository.savePhoto(dogId, user.id, photo);
     if (!updated) {
-      await this.dogPhotoService.deletePhotoFile(photoUrl);
       throw new NotFoundException(`Dog with ID ${dogId} not found`);
     }
-
-    if (oldPhotoUrl) {
-      await this.dogPhotoService.deletePhotoFile(oldPhotoUrl);
-    }
-
     return updated;
   }
 
   async deletePhoto(user: Identity, dogId: string): Promise<Dog> {
-    const dog = await this.dogRepository.getDogById(dogId, user.id);
-    if (!dog) {
-      throw new NotFoundException(`Dog with ID ${dogId} not found`);
-    }
-
-    if (dog.photoUrl && this.dogPhotoService) {
-      await this.dogPhotoService.deletePhotoFile(dog.photoUrl);
-    }
-
-    const updated = await this.dogRepository.updatePhoto(dogId, user.id, null);
+    const updated = await this.dogRepository.removePhoto(dogId, user.id);
     if (!updated) {
       throw new NotFoundException(`Dog with ID ${dogId} not found`);
     }
     return updated;
+  }
+
+  // The owner, or a trainer the dog is shared with, like reading the dog.
+  async getPhoto(user: Identity, dogId: string): Promise<StoredDogPhoto> {
+    const photo = await this.dogRepository.getPhotoWithAccess(dogId, user.id);
+    if (!photo) {
+      throw new NotFoundException(`Photo of dog ${dogId} not found`);
+    }
+    return photo;
   }
 
   async deleteDog(user: Identity, dogId: string): Promise<Dog> {
@@ -242,10 +224,7 @@ export class DogsService {
       throw new NotFoundException(`Dog with ID ${dogId} not found`);
     }
 
-    if (dog.photoUrl && this.dogPhotoService) {
-      await this.dogPhotoService.deletePhotoFile(dog.photoUrl);
-    }
-
+    // The photo goes with the dog (DogPhoto cascades on delete).
     const deleted = await this.dogRepository.deleteDog(dogId, user.id);
     if (!deleted) {
       throw new NotFoundException(`Dog with ID ${dogId} not found`);

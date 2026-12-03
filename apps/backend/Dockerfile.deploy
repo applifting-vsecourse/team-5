@@ -96,8 +96,6 @@ ENV BACKUP_RETENTION_DAYS=$BACKUP_RETENTION_DAYS
 ARG BACKUP_INTERVAL_HOURS
 ENV BACKUP_INTERVAL_HOURS=$BACKUP_INTERVAL_HOURS
 
-RUN mkdir -p /app/apps/backend/uploads && chown -R node:node /app/apps/backend/uploads
-
 USER node
 WORKDIR /app/apps/backend
 

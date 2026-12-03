@@ -47,8 +47,6 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-    volumes:
-      - uploads-data:/app/apps/backend/uploads
     ports:
       - '${BACKEND_HOST_PORT:-4050}:4050'
 
@@ -93,4 +91,3 @@ services:
 
 volumes:
   db-data:
-  uploads-data:
