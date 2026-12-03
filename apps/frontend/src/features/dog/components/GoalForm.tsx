@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2, Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -30,6 +30,7 @@ type GoalFormProps = {
   disciplines: string[]
   defaultValues?: Partial<GoalFormValues>
   isPending: boolean
+  onDirtyChange?: (isDirty: boolean) => void
   onAddDiscipline?: (name: string) => void | Promise<void>
   onSubmit: (values: GoalFormValues) => void | Promise<void>
   // When given, the form offers "Uložit a naplánovat" as its main action (#71).
@@ -46,6 +47,7 @@ export function GoalForm({
   disciplines,
   defaultValues,
   isPending,
+  onDirtyChange,
   onAddDiscipline,
   onSubmit,
   onSubmitAndSchedule,
@@ -84,6 +86,16 @@ export function GoalForm({
       deadline: defaultValues?.deadline,
     },
   })
+
+  const hasUnsavedChanges =
+    form.formState.isDirty || (isAddingDiscipline && newDiscipline.trim().length > 0)
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [hasUnsavedChanges, onDirtyChange])
 
   const handleAddDiscipline = async () => {
     if (!onAddDiscipline || isPending || isSavingDiscipline) return

@@ -81,8 +81,6 @@ ENV GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
 ARG GOOGLE_CLIENT_SECRET
 ENV GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
 
-RUN mkdir -p /app/apps/backend/uploads && chown -R node:node /app/apps/backend/uploads
-
 USER node
 WORKDIR /app/apps/backend
 

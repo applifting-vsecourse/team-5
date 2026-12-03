@@ -1,7 +1,9 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { X } from "lucide-react"
+import { CalendarPlus, X } from "lucide-react"
 
+import { ScheduleAgainDialog } from "@/components/ScheduleAgainDialog"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { dogColorClass } from "@/lib/dogColors"
@@ -32,6 +34,7 @@ export function TrainerDogPanel({
   onSelectDog,
   onSchedule,
 }: TrainerDogPanelProps) {
+  const [isRescheduleOpen, setRescheduleOpen] = useState(false)
   const metrics = useQuery(dogMetricsQueryOptions(dog.id))
   const history = useQuery(dogHistoryFirstPageQueryOptions(dog.id))
   const goals = useQuery(clientDogGoalsQueryOptions(dog.id))
@@ -271,6 +274,21 @@ export function TrainerDogPanel({
                 {lastRecord.note && (
                   <p className="text-sm text-muted-foreground italic">„{lastRecord.note}“</p>
                 )}
+                {lastRecord.canScheduleAgain && lastRecord.trainingId && lastRecord.goalId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 bg-card font-semibold"
+                    onClick={() => setRescheduleOpen(true)}
+                  >
+                    <CalendarPlus
+                      aria-hidden
+                      className="size-4"
+                    />
+                    Naplánovat znovu
+                  </Button>
+                )}
               </div>
             )}
           </section>
@@ -301,6 +319,18 @@ export function TrainerDogPanel({
           </div>
         </div>
       </article>
+      {lastRecord?.canScheduleAgain && lastRecord.trainingId && lastRecord.goalId && (
+        <ScheduleAgainDialog
+          target={{
+            goalTrainingId: lastRecord.trainingId,
+            goalId: lastRecord.goalId,
+            dog: lastRecord.dog,
+            title: lastRecord.title,
+          }}
+          isOpen={isRescheduleOpen}
+          onOpenChange={setRescheduleOpen}
+        />
+      )}
     </aside>
   )
 }

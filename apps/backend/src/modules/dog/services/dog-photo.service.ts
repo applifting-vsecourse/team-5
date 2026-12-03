@@ -1,24 +1,10 @@
 import 'multer';
-import { randomUUID } from 'crypto';
-import * as fs from 'fs';
+import { createHash } from 'crypto';
 import * as path from 'path';
+import { StoredDogPhoto } from '@/modules/dog/domain/dog-photo';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import convert from 'heic-convert';
 import sharp from 'sharp';
-
-export function getUploadsDir(): string {
-  if (process.env.UPLOADS_DIR) {
-    return path.resolve(process.env.UPLOADS_DIR);
-  }
-  if (fs.existsSync(path.join(process.cwd(), 'apps/backend'))) {
-    return path.join(process.cwd(), 'apps/backend', 'uploads');
-  }
-  return path.join(process.cwd(), 'uploads');
-}
-
-export function getDogUploadsDir(): string {
-  return path.join(getUploadsDir(), 'dogs');
-}
 
 export const MAX_DOG_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB
 export const MAX_DOG_PHOTO_PIXELS = 50_000_000; // 50 megapixels (e.g. up to 48MP phone cameras)
@@ -103,36 +89,19 @@ export function getHeicDimensions(
   return null;
 }
 
-export async function deleteDogPhotoFile(
-  photoUrl?: string | null,
-): Promise<void> {
-  if (!photoUrl) return;
-  try {
-    const filename = path.basename(photoUrl.split('?')[0]);
-    if (!filename || filename === '.' || filename === '/') return;
-    const filePath = path.join(getDogUploadsDir(), filename);
-    if (fs.existsSync(filePath)) {
-      await fs.promises.unlink(filePath);
-    }
-  } catch (err) {
-    console.warn(`Nepodařilo se smazat soubor fotky psa: ${photoUrl}`, err);
-  }
-}
+export const DOG_PHOTO_MIME = 'image/webp';
 
-export async function deleteDogPhotoFiles(
-  photoUrls: (string | null | undefined)[],
-): Promise<void> {
-  await Promise.all(photoUrls.map((url) => deleteDogPhotoFile(url)));
+export function dogPhotoEtag(data: Buffer): string {
+  return createHash('sha256').update(data).digest('hex').slice(0, 32);
 }
 
 @Injectable()
 export class DogPhotoService {
   private readonly logger = new Logger(DogPhotoService.name);
 
-  async processAndSavePhoto(
-    _dogId: string,
-    file: Express.Multer.File,
-  ): Promise<string> {
+  // Validates the upload and turns it into a 500×500 WebP. Storing it is the
+  // repository's job (ADR 0003).
+  async processPhoto(file: Express.Multer.File): Promise<StoredDogPhoto> {
     if (!file || !file.buffer) {
       throw new BadRequestException('Soubor nebyl poskytnut.');
     }
@@ -223,22 +192,10 @@ export class DogPhotoService {
       throw new BadRequestException('Neplatný nebo poškozený soubor obrázku.');
     }
 
-    const filename = `${randomUUID()}.webp`;
-    const dogsDir = getDogUploadsDir();
-    await fs.promises.mkdir(dogsDir, { recursive: true });
-    const targetPath = path.join(dogsDir, filename);
-    await fs.promises.writeFile(targetPath, webpBuffer);
-
-    return `/uploads/dogs/${filename}`;
-  }
-
-  async deletePhotoFile(photoUrl?: string | null): Promise<void> {
-    await deleteDogPhotoFile(photoUrl);
-  }
-
-  async deleteDogPhotos(
-    photoUrls: (string | null | undefined)[],
-  ): Promise<void> {
-    await deleteDogPhotoFiles(photoUrls);
+    return {
+      data: webpBuffer,
+      mimeType: DOG_PHOTO_MIME,
+      etag: dogPhotoEtag(webpBuffer),
+    };
   }
 }

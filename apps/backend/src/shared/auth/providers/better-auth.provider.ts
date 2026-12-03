@@ -4,7 +4,6 @@ import { renderEmail } from '@/core/email/render';
 import { ResetPassword } from '@/core/email/templates/reset-password';
 import { VerifyEmail } from '@/core/email/templates/verify-email';
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { deleteDogPhotoFiles } from '@/modules/dog/services/dog-photo.service';
 import {
   betterAuthCoreConfig,
   buildSocialProviders,
@@ -73,34 +72,9 @@ const createAuth = (
         },
       },
     },
-    databaseHooks: {
-      ...betterAuthCoreConfig.databaseHooks,
-      user: {
-        ...betterAuthCoreConfig.databaseHooks?.user,
-        delete: {
-          before: async (user, ctx) => {
-            if (betterAuthCoreConfig.databaseHooks?.user?.delete?.before) {
-              await betterAuthCoreConfig.databaseHooks.user.delete.before(
-                user,
-                ctx,
-              );
-            }
-            try {
-              const dogs = await prismaService.dog.findMany({
-                where: { ownerId: user.id, photoUrl: { not: null } },
-                select: { photoUrl: true },
-              });
-              await deleteDogPhotoFiles(dogs.map((d) => d.photoUrl));
-            } catch (err) {
-              console.error(
-                'Chyba při mazání fotek psů při smazání účtu:',
-                err,
-              );
-            }
-          },
-        },
-      },
-    },
+    // No databaseHooks override: deleting a user cascades to their dogs and
+    // the dogs' photos in the database (ADR 0003), the core hooks come in
+    // through the spread above.
     trustedOrigins: [config.frontendUrl],
     emailVerification: {
       ...betterAuthCoreConfig.emailVerification,
