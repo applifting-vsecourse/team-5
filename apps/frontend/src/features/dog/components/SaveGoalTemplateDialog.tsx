@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { HTTPError } from "ky"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -14,15 +15,28 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { toastApiError } from "@/lib/api-errors"
 
 import {
   disciplineGoalTemplatesQueryOptions,
+  goalTemplateKeys,
   isTemplatableDiscipline,
   sameDiscipline,
+  sameLabel,
   saveGoalTemplate,
 } from "@/features/dog/api/goalTemplates"
 
 const NEW_TEMPLATE = "new"
+
+function conflictClash(error: unknown): { id: string; title: string } | null {
+  if (!(error instanceof HTTPError) || error.response.status !== 409) return null
+  const data: unknown = error.data
+  if (!data || typeof data !== "object") return null
+  const id: unknown = Reflect.get(data, "templateId")
+  const title: unknown = Reflect.get(data, "title")
+  if (typeof id !== "string" || typeof title !== "string") return null
+  return { id, title }
+}
 
 export function SaveGoalTemplateButton({
   goalId,
@@ -34,6 +48,7 @@ export function SaveGoalTemplateButton({
   discipline: string | null | undefined
 }) {
   const [isOpen, setOpen] = useState(false)
+  const hintId = useId()
   const canSave = isTemplatableDiscipline(discipline)
 
   if (!canSave) {
@@ -43,12 +58,12 @@ export function SaveGoalTemplateButton({
           type="button"
           variant="outline"
           disabled
-          aria-describedby="save-template-hint"
+          aria-describedby={hintId}
         >
           Uložit jako vzor
         </Button>
         <p
-          id="save-template-hint"
+          id={hintId}
           className="text-sm text-muted-foreground"
         >
           Nastav cíli disciplínu
@@ -125,9 +140,14 @@ function SaveGoalTemplateForm({
   const [title, setTitle] = useState(goalTitle)
   const [choice, setChoice] = useState(NEW_TEMPLATE)
   const [error, setError] = useState<string | null>(null)
-  const existing = (templates.data ?? []).filter((item) =>
+  const [serverClash, setServerClash] = useState<{ id: string; title: string } | null>(null)
+  const loaded = (templates.data ?? []).filter((item) =>
     sameDiscipline(item.discipline, discipline),
   )
+  const existing =
+    serverClash && !loaded.some((item) => item.id === serverClash.id)
+      ? [...loaded, serverClash]
+      : loaded
   const replaceId = choice === NEW_TEMPLATE ? undefined : choice
 
   const save = useMutation({
@@ -143,8 +163,18 @@ function SaveGoalTemplateForm({
       toast.success(replaceId ? "Vzor je nahrazený" : "Vzor je uložený")
       onSaved()
     },
-    onError: () => {
-      toast.error("Vzor se nepodařilo uložit. Zkuste to prosím znovu.")
+    onError: (mutationError) => {
+      const clash = conflictClash(mutationError)
+      if (clash) {
+        setServerClash(clash)
+        setChoice(clash.id)
+        setError(`Vzor „${clash.title}“ už v téhle disciplíně je. Potvrď jeho nahrazení.`)
+        void client.invalidateQueries({ queryKey: goalTemplateKeys.forDiscipline(discipline) })
+        return
+      }
+      toastApiError(mutationError, "Vzor se nepodařilo uložit. Zkuste to prosím znovu.", {
+        queryClient: client,
+      })
     },
   })
 
@@ -154,9 +184,7 @@ function SaveGoalTemplateForm({
       setError("Zadej název o 1 až 100 znacích.")
       return
     }
-    const clash = existing.find(
-      (item) => sameDiscipline(item.title, trimmed) && item.id !== replaceId,
-    )
+    const clash = existing.find((item) => sameLabel(item.title, trimmed) && item.id !== replaceId)
     if (clash) {
       setChoice(clash.id)
       setError(`Vzor „${clash.title}“ už v téhle disciplíně je. Potvrď jeho nahrazení.`)
@@ -188,43 +216,54 @@ function SaveGoalTemplateForm({
             }}
           />
         </div>
-        <RadioGroup
-          value={choice}
-          onValueChange={(value) => {
-            setChoice(value)
-            setError(null)
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <RadioGroupItem
-              id="template-choice-new"
-              value={NEW_TEMPLATE}
-            />
+        {templates.isError ? (
+          <div
+            role="alert"
+            className="space-y-2 rounded-field bg-danger-surface p-3 text-sm text-danger-foreground"
+          >
+            <p>Nepodařilo se načíst existující vzory v téhle disciplíně.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void templates.refetch()}
+            >
+              Zkusit znovu
+            </Button>
+          </div>
+        ) : (
+          <RadioGroup
+            value={choice}
+            onValueChange={(value) => {
+              setChoice(value)
+              setError(null)
+            }}
+          >
             <Label
               htmlFor="template-choice-new"
-              className="font-normal"
-            >
-              Nový vzor
-            </Label>
-          </div>
-          {existing.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-2"
+              className="flex min-h-touch cursor-pointer items-center gap-2 font-normal"
             >
               <RadioGroupItem
-                id={`template-choice-${item.id}`}
-                value={item.id}
+                id="template-choice-new"
+                value={NEW_TEMPLATE}
               />
+              Nový vzor
+            </Label>
+            {existing.map((item) => (
               <Label
+                key={item.id}
                 htmlFor={`template-choice-${item.id}`}
-                className="font-normal"
+                className="flex min-h-touch cursor-pointer items-center gap-2 font-normal"
               >
+                <RadioGroupItem
+                  id={`template-choice-${item.id}`}
+                  value={item.id}
+                />
                 Nahradit: {item.title}
               </Label>
-            </div>
-          ))}
-        </RadioGroup>
+            ))}
+          </RadioGroup>
+        )}
         {error && (
           <p
             role="alert"
@@ -238,7 +277,7 @@ function SaveGoalTemplateForm({
         <Button
           type="button"
           size="lg"
-          disabled={save.isPending || templates.isLoading}
+          disabled={save.isPending || templates.isLoading || templates.isError}
           onClick={submit}
         >
           {save.isPending ? "Ukládám…" : "Uložit vzor"}

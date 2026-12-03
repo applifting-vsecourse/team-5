@@ -205,6 +205,15 @@ describe('GoalTemplatesService', () => {
     });
   });
 
+  it('rejects a goal whose content exceeds template limits instead of saving unreadable json', async () => {
+    const { service, goals, templates } = setup();
+    goals.getGoal.mockResolvedValue(goal({ principle: 'x'.repeat(2500) }));
+    await expect(
+      service.saveFromGoal(trainer, 'g1', 'Vzor'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(templates.save).not.toHaveBeenCalled();
+  });
+
   it('does not copy a template whose discipline the dog does not have', async () => {
     const { service, templates } = setup();
     templates.activeDisciplineNames.mockResolvedValue(['Nosework']);

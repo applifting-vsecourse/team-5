@@ -343,7 +343,7 @@ model GoalTemplate {
   title        String     @db.VarChar(100)
   content      Json
   createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  updatedAt    DateTime   @default(now()) @updatedAt
 
   @@index([trainerId, disciplineId])
   @@map("goal_template")

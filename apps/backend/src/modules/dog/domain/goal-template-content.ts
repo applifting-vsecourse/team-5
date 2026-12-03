@@ -163,7 +163,7 @@ export function snapshotTrainings(
     .filter((training) => !training.isArchived)
     .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
 
-  return {
+  return goalTemplateContentSchema.parse({
     version: 1,
     principle,
     criterion,
@@ -185,7 +185,7 @@ export function snapshotTrainings(
         })),
       };
     }),
-  };
+  });
 }
 
 export function countTemplateContent(content: GoalTemplateContent): {
