@@ -283,13 +283,14 @@ describe("GoalForm", () => {
       screen.getByText("Disciplína").compareDocumentPosition(screen.getByText("Název cíle")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Začít ze vzoru" }))
     await user.click(screen.getByRole("button", { name: /Přivolání – základ/ }))
     expect(onApply).toHaveBeenCalledWith("t1")
     expect(onSubmit).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole("combobox"))
     await user.click(await screen.findByRole("option", { name: "Agility" }))
-    expect(screen.queryByRole("button", { name: /Přivolání – základ/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Začít ze vzoru" })).not.toBeInTheDocument()
   })
 
   it("disables the submit button while saving", () => {

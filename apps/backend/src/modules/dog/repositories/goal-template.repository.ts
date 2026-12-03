@@ -279,10 +279,10 @@ export class GoalTemplateRepository {
         include: withAuthor,
       });
 
-      for (const [
-        trainingIndex,
-        training,
-      ] of data.content.trainings.entries()) {
+      const activeTrainings = data.content.trainings.filter(
+        (training) => !training.isArchived,
+      );
+      for (const [trainingIndex, training] of activeTrainings.entries()) {
         const createdTraining = await tx.goalTraining.create({
           data: {
             goalId: goal.id,

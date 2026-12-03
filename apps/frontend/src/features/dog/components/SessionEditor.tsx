@@ -57,6 +57,7 @@ import { walkOrder } from "@/features/dog/lib/stepOrder"
 
 import { EditorSheet } from "./EditorSheet"
 import { ReturnToRecordBanner } from "./ReturnToRecordBanner"
+import type { SessionCommands } from "./sessionCommands"
 import { SessionOwnerPreview } from "./SessionOwnerPreview"
 import { SessionScheduleSheet } from "./SessionScheduleSheet"
 import { StepLibraryScreen } from "./StepLibraryScreen"
@@ -314,6 +315,7 @@ export function SessionEditor({
   hasSavedPlanChanges = false,
   onPlanSaved,
   onReturnToRecord,
+  commands,
 }: {
   session: TrainingSession
   sessions: TrainingSession[]
@@ -327,6 +329,7 @@ export function SessionEditor({
   hasSavedPlanChanges?: boolean
   onPlanSaved?: () => void
   onReturnToRecord?: () => void
+  commands?: SessionCommands
 }) {
   const client = useQueryClient()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
@@ -349,6 +352,15 @@ export function SessionEditor({
   }
   const save = useMutation({
     mutationFn: async (values: ExerciseFormValues) => {
+      if (commands) {
+        await commands.saveStep({
+          sessionId: session.id,
+          stepId: step && step !== "new" ? step.id : null,
+          parentId: parentForNew,
+          values,
+        })
+        return
+      }
       if (step && step !== "new") await updatePlanBlock(step.id, values)
       else {
         await api.post(`goal-trainings/${session.id}/steps`, {
@@ -366,7 +378,9 @@ export function SessionEditor({
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) =>
-      api.put(`goal-trainings/${session.id}/steps/order`, { json: { ids } }),
+      commands
+        ? commands.reorderSteps(session.id, ids)
+        : api.put(`goal-trainings/${session.id}/steps/order`, { json: { ids } }),
     onSuccess: async () => {
       await refresh()
       onPlanSaved?.()
@@ -374,7 +388,7 @@ export function SessionEditor({
     onError: () => toast.error("Pořadí se nepodařilo uložit."),
   })
   const remove = useMutation({
-    mutationFn: (id: string) => deletePlanBlock(id),
+    mutationFn: (id: string) => (commands ? commands.deleteStep(id) : deletePlanBlock(id)),
     onSuccess: async () => {
       await refresh()
       setDeleting(null)
@@ -383,7 +397,10 @@ export function SessionEditor({
     onError: () => toast.error("Krok se nepodařilo odebrat."),
   })
   const rename = useMutation({
-    mutationFn: () => api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
+    mutationFn: () =>
+      commands
+        ? commands.renameSession(session.id, title.trim())
+        : api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
     onSuccess: async () => {
       await refresh()
       setRenaming(false)
@@ -392,15 +409,17 @@ export function SessionEditor({
     onError: () => toast.error("Název se nepodařilo uložit."),
   })
   const pause = useMutation({
-    mutationFn: () =>
-      api.post(`goal-trainings/${session.id}/steps`, {
-        json: {
-          title: "Pauza",
-          instruction: "Nech psa odpočinout a nabídni mu vodu.",
-          criterion: "Pes je připravený pokračovat.",
-          durationMinutes: 2,
-        },
-      }),
+    mutationFn: () => {
+      const values = {
+        title: "Pauza",
+        instruction: "Nech psa odpočinout a nabídni mu vodu.",
+        criterion: "Pes je připravený pokračovat.",
+        durationMinutes: 2,
+      }
+      return commands
+        ? commands.addStep(session.id, values)
+        : api.post(`goal-trainings/${session.id}/steps`, { json: values })
+    },
     onSuccess: async () => {
       await refresh()
       onPlanSaved?.()
@@ -448,14 +467,14 @@ export function SessionEditor({
       for (const id of selected) {
         const template = stepTemplates.find((t) => t.id === id)
         if (!template) continue
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: {
-            title: template.title,
-            instruction: template.instruction,
-            criterion: template.criterion,
-            durationMinutes: template.durationMinutes,
-          },
-        })
+        const values = {
+          title: template.title,
+          instruction: template.instruction,
+          criterion: template.criterion,
+          durationMinutes: template.durationMinutes,
+        }
+        if (commands) await commands.addStep(session.id, values)
+        else await api.post(`goal-trainings/${session.id}/steps`, { json: values })
         inserted.add(id)
       }
       setLibrary(false)

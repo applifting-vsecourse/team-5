@@ -26,9 +26,12 @@ const content: GoalTemplateContent = {
   criterion: 'Pes přijde na povel.',
   trainings: [
     {
+      id: 'training-1',
       title: 'Základ',
+      isArchived: false,
       steps: [
         {
+          id: 'step-1',
           title: 'Přivolání',
           durationMinutes: 5,
           instruction: 'Odlož a zavolej.',

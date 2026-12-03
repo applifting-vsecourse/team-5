@@ -189,12 +189,15 @@ export type TemplateDraft = {
   principle?: string | null;
   criterion?: string | null;
   trainings: {
+    id?: string;
     title: string;
+    isArchived?: boolean;
     steps: TemplateDraftStep[];
   }[];
 };
 
 type TemplateDraftStep = {
+  id?: string;
   title: string;
   durationMinutes: number;
   instruction?: string | null;
@@ -214,13 +217,17 @@ function draftContent(input: TemplateDraft): GoalTemplateContent {
       principle: blankToNull(input.principle),
       criterion: blankToNull(input.criterion),
       trainings: input.trainings.map((training) => ({
+        ...(training.id ? { id: training.id } : {}),
         title: training.title,
+        isArchived: training.isArchived ?? false,
         steps: training.steps.map((step) => ({
+          ...(step.id ? { id: step.id } : {}),
           title: step.title,
           durationMinutes: step.durationMinutes,
           instruction: blankToNull(step.instruction),
           criterion: blankToNull(step.criterion),
           subSteps: (step.subSteps ?? []).map((subStep) => ({
+            ...(subStep.id ? { id: subStep.id } : {}),
             title: subStep.title,
             durationMinutes: subStep.durationMinutes,
             instruction: blankToNull(subStep.instruction),

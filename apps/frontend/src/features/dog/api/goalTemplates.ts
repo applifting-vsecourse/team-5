@@ -20,6 +20,7 @@ export type GoalTemplateSummary = z.infer<typeof goalTemplateSchema>
 const goalTemplateListSchema = z.array(goalTemplateSchema)
 
 const templateStepSchema = z.object({
+  id: z.string().default(() => crypto.randomUUID()),
   title: z.string(),
   durationMinutes: z.number().int().nonnegative(),
   instruction: z.string().nullable(),
@@ -32,7 +33,9 @@ export const goalTemplateContentSchema = z.object({
   criterion: z.string().nullable(),
   trainings: z.array(
     z.object({
+      id: z.string().default(() => crypto.randomUUID()),
       title: z.string(),
+      isArchived: z.boolean().default(false),
       steps: z.array(templateStepSchema.extend({ subSteps: z.array(templateStepSchema) })),
     }),
   ),

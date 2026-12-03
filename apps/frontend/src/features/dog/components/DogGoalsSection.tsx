@@ -133,6 +133,16 @@ export function DogGoalsSection({
   const groups = (query.data ?? []).filter(
     (d) => d.goals.length > 0 && (!discipline || d.discipline.name === discipline),
   )
+  const archivedGoals = groups
+    .filter((group) => !group.isArchived)
+    .flatMap((group) =>
+      group.goals
+        .filter((goal) => goal.status === "ARCHIVED")
+        .map((goal) => ({ discipline: group.discipline.name, goal })),
+    )
+  const archivedGroups = groups.filter((group) => group.isArchived)
+  const archiveCount =
+    archivedGoals.length + archivedGroups.reduce((count, group) => count + group.goals.length, 0)
   return (
     <section
       className="space-y-6"
@@ -192,91 +202,157 @@ export function DogGoalsSection({
         }
       >
         <div className="space-y-6">
-          {groups.map((group) => (
-            <section
-              key={group.id}
-              className="space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="flex items-center gap-2 text-xs font-extrabold tracking-wide uppercase">
-                    <Folder className="size-4 text-primary" />
-                    {group.discipline.name}
-                    {group.isArchived ? " · Archiv" : ""}
-                  </h3>
-                  {group.isArchived ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setDisciplineMutation.mutate({
-                          name: group.discipline.name,
-                          isArchived: false,
-                        })
-                      }
-                      disabled={setDisciplineMutation.isPending}
-                      className="h-7 px-2.5 text-xs font-semibold"
-                    >
-                      Obnovit disciplínu
-                    </Button>
-                  ) : (
-                    <ConfirmDestructiveDialog
-                      title={`Ukončit disciplínu ${group.discipline.name}?`}
-                      description="Disciplína se přesune do archivu. Všechny její cíle, tréninky a historie zůstanou zachovány a můžete ji kdykoliv znovu obnovit."
-                      confirmLabel="Ukončit disciplínu"
-                      tone="reversible"
-                      onConfirm={() =>
-                        setDisciplineMutation.mutate({
-                          name: group.discipline.name,
-                          isArchived: true,
-                        })
-                      }
-                      trigger={
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={setDisciplineMutation.isPending}
-                          className="h-7 px-2.5 text-xs font-semibold text-muted-foreground"
-                        >
-                          Ukončit
-                        </Button>
-                      }
-                    />
-                  )}
+          {groups
+            .filter((group) => !group.isArchived)
+            .map((group) => (
+              <section
+                key={group.id}
+                className="space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="flex items-center gap-2 text-xs font-extrabold tracking-wide uppercase">
+                      <Folder className="size-4 text-primary" />
+                      {group.discipline.name}
+                      {group.isArchived ? " · Archiv" : ""}
+                    </h3>
+                    {group.isArchived ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setDisciplineMutation.mutate({
+                            name: group.discipline.name,
+                            isArchived: false,
+                          })
+                        }
+                        disabled={setDisciplineMutation.isPending}
+                        className="h-7 px-2.5 text-xs font-semibold"
+                      >
+                        Obnovit disciplínu
+                      </Button>
+                    ) : (
+                      <ConfirmDestructiveDialog
+                        title={`Ukončit disciplínu ${group.discipline.name}?`}
+                        description="Disciplína se přesune do archivu. Všechny její cíle, tréninky a historie zůstanou zachovány a můžete ji kdykoliv znovu obnovit."
+                        confirmLabel="Ukončit disciplínu"
+                        tone="reversible"
+                        onConfirm={() =>
+                          setDisciplineMutation.mutate({
+                            name: group.discipline.name,
+                            isArchived: true,
+                          })
+                        }
+                        trigger={
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={setDisciplineMutation.isPending}
+                            className="h-7 px-2.5 text-xs font-semibold text-muted-foreground"
+                          >
+                            Ukončit
+                          </Button>
+                        }
+                      />
+                    )}
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {group.goals.filter((g) => g.status === "ACTIVE").length} aktivní ·{" "}
+                    {group.goals.filter((g) => g.status === "COMPLETED").length} splněné
+                  </span>
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  {group.goals.filter((g) => g.status === "ACTIVE").length} aktivní ·{" "}
-                  {group.goals.filter((g) => g.status === "COMPLETED").length} splněné
-                </span>
-              </div>
-              {group.goals.map((goal) =>
-                goal.status === "COMPLETED" ? (
+                {group.goals
+                  .filter((goal) => goal.status !== "ARCHIVED")
+                  .map((goal) =>
+                    goal.status === "COMPLETED" ? (
+                      <Link
+                        key={goal.id}
+                        to="/dogs/$dogId/goals/$goalId"
+                        params={{ dogId, goalId: goal.id }}
+                        className="flex min-h-touch items-center gap-3 rounded-card bg-success p-3 text-success-foreground"
+                      >
+                        <Check className="size-8 shrink-0" />
+                        <span>
+                          <span className="block text-sm font-bold">{goal.title}</span>
+                          <span className="text-xs">
+                            Splněný cíl · {goalTrainingProgress(goal).completed} odcvičených
+                            tréninků
+                          </span>
+                        </span>
+                      </Link>
+                    ) : (
+                      <GoalProgressCard
+                        key={goal.id}
+                        dogId={dogId}
+                        goal={goal}
+                      />
+                    ),
+                  )}
+              </section>
+            ))}
+          {archiveCount > 0 && (
+            <details className="space-y-3 rounded-card border border-border bg-card p-3">
+              <summary className="flex min-h-touch cursor-pointer list-none items-center font-bold">
+                Archiv ({archiveCount})
+              </summary>
+              <div className="space-y-3 pt-2">
+                {archivedGoals.map(({ discipline: disciplineName, goal }) => (
                   <Link
                     key={goal.id}
                     to="/dogs/$dogId/goals/$goalId"
                     params={{ dogId, goalId: goal.id }}
-                    className="flex min-h-touch items-center gap-3 rounded-card bg-success p-3 text-success-foreground"
+                    className="flex min-h-touch flex-col justify-center rounded-field text-muted-foreground"
                   >
-                    <Check className="size-8 shrink-0" />
-                    <span>
-                      <span className="block text-sm font-bold">{goal.title}</span>
-                      <span className="text-xs">
-                        Splněný cíl · {goalTrainingProgress(goal).completed} odcvičených tréninků
-                      </span>
-                    </span>
+                    <span className="text-sm font-bold">{goal.title}</span>
+                    <span className="text-xs">{disciplineName} · Archiv</span>
                   </Link>
-                ) : (
-                  <GoalProgressCard
-                    key={goal.id}
-                    dogId={dogId}
-                    goal={goal}
-                  />
-                ),
-              )}
-            </section>
-          ))}
+                ))}
+                {archivedGroups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-xs font-extrabold tracking-wide uppercase">
+                        {group.discipline.name} · Archiv
+                      </h3>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setDisciplineMutation.mutate({
+                            name: group.discipline.name,
+                            isArchived: false,
+                          })
+                        }
+                        disabled={setDisciplineMutation.isPending}
+                        className="h-7 px-2.5 text-xs font-semibold"
+                      >
+                        Obnovit disciplínu
+                      </Button>
+                    </div>
+                    {group.goals.map((goal) => (
+                      <Link
+                        key={goal.id}
+                        to="/dogs/$dogId/goals/$goalId"
+                        params={{ dogId, goalId: goal.id }}
+                        className="flex min-h-touch flex-col justify-center rounded-field text-muted-foreground"
+                      >
+                        <span className="text-sm font-bold">{goal.title}</span>
+                        <span className="text-xs">
+                          {goal.status === "COMPLETED" ? "Splněný cíl · " : ""}
+                          Archiv
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       </QueryState>
     </section>

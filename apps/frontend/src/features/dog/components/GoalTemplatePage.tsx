@@ -1,30 +1,20 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useBlocker, useNavigate } from "@tanstack/react-router"
-import { ChevronDown, ChevronUp } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
 import { QueryState } from "@/components/QueryState"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { useDesktop } from "@/hooks/useDesktop"
 
+import type { Dog, DogGoal, GoalFormValues } from "@/features/dog/api/dogSchemas"
 import {
   deleteGoalTemplate,
+  goalTemplateKeys,
   goalTemplateQueryOptions,
   isTemplatableDiscipline,
   updateGoalTemplate,
@@ -32,53 +22,25 @@ import {
   type GoalTemplateDetail,
 } from "@/features/dog/api/goalTemplates"
 
-type Draft = {
-  title: string
-  discipline: string
-  principle: string
-  criterion: string
-  trainings: GoalTemplateContent["trainings"]
-}
-
-function blank(value: string | null | undefined): string {
-  return value ?? ""
-}
-
-function toDraft(template: GoalTemplateDetail): Draft {
-  return {
-    title: template.title,
-    discipline: template.discipline,
-    principle: blank(template.content.principle),
-    criterion: blank(template.content.criterion),
-    trainings: template.content.trainings.map((training) => ({
-      ...training,
-      steps: training.steps.map((step) => ({
-        ...step,
-        instruction: blank(step.instruction),
-        criterion: blank(step.criterion),
-        subSteps: step.subSteps.map((subStep) => ({
-          ...subStep,
-          instruction: blank(subStep.instruction),
-          criterion: blank(subStep.criterion),
-        })),
-      })),
-    })),
-  }
-}
-
-function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
-  const target = index + direction
-  if (target < 0 || target >= items.length) return items
-  const next = items.slice()
-  const [item] = next.splice(index, 1)
-  next.splice(target, 0, item!)
-  return next
-}
+import { EditorSheet } from "./EditorSheet"
+import { GoalForm } from "./GoalForm"
+import { GoalSessionList } from "./GoalSessionList"
+import type { SessionCommands } from "./sessionCommands"
+import { SessionEditor } from "./SessionEditor"
+import {
+  addTemplateStep,
+  addTemplateTraining,
+  archiveTemplateTraining,
+  contentToSessions,
+  deleteTemplateStep,
+  renameTemplateSession,
+  reorderTemplateSteps,
+  reorderTemplateTrainings,
+  saveTemplateStep,
+} from "./templatePlan"
 
 export function GoalTemplatePage({ templateId }: { templateId: string }) {
   const template = useQuery(goalTemplateQueryOptions(templateId))
-  const isDesktop = useDesktop()
-
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-6">
       <QueryState
@@ -87,62 +49,114 @@ export function GoalTemplatePage({ templateId }: { templateId: string }) {
         onRetry={() => void template.refetch()}
         empty={null}
       >
-        {template.data && (
-          <TemplateBody
-            key={template.data.updatedAt.toISOString()}
-            template={template.data}
-            isDesktop={isDesktop}
-          />
-        )}
+        {template.data && <TemplateBody template={template.data} />}
       </QueryState>
     </div>
   )
 }
 
-function TemplateBody({
-  template,
-  isDesktop,
-}: {
-  template: GoalTemplateDetail
-  isDesktop: boolean
-}) {
+function TemplateBody({ template }: { template: GoalTemplateDetail }) {
   const navigate = useNavigate()
   const client = useQueryClient()
-  const [draft, setDraft] = useState(() => toDraft(template))
-  const [saved, setSaved] = useState(() => JSON.stringify(toDraft(template)))
-  const isLeaving = useRef(false)
-  const isDirty = isDesktop && JSON.stringify(draft) !== saved
-  const blocker = useBlocker({
-    shouldBlockFn: () => isDirty && !isLeaving.current,
-    withResolver: true,
-    enableBeforeUnload: () => isDirty && !isLeaving.current,
+  const contentRef = useRef(template.content)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [isEditing, setEditing] = useState(false)
+  const [isNewTrainingOpen, setNewTraining] = useState(false)
+  const [title, setTitle] = useState("")
+  const [titleError, setTitleError] = useState("")
+  const [disciplines, setDisciplines] = useState([template.discipline])
+  useEffect(() => {
+    contentRef.current = template.content
+  }, [template.content])
+
+  const persist = async (
+    content: GoalTemplateContent,
+    meta?: { title: string; discipline: string },
+  ) => {
+    const updated = await updateGoalTemplate(template.id, {
+      title: meta?.title ?? template.title,
+      discipline: meta?.discipline ?? template.discipline,
+      principle: content.principle ?? "",
+      criterion: content.criterion ?? "",
+      trainings: content.trainings,
+    })
+    contentRef.current = updated.content
+    client.setQueryData(goalTemplateKeys.one(template.id), updated)
+    await client.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey.includes("goal-templates") && query.queryKey[1] !== "one",
+    })
+    return updated
+  }
+
+  const commands: SessionCommands = {
+    saveStep: ({ sessionId: id, stepId, parentId, values }) =>
+      persist(saveTemplateStep(contentRef.current, id, stepId, parentId, values)).then(
+        () => undefined,
+      ),
+    reorderSteps: (id, ids) =>
+      persist(reorderTemplateSteps(contentRef.current, id, ids)).then(() => undefined),
+    deleteStep: (stepId) =>
+      persist(deleteTemplateStep(contentRef.current, stepId)).then(() => undefined),
+    renameSession: (id, nextTitle) =>
+      persist(renameTemplateSession(contentRef.current, id, nextTitle)).then(() => undefined),
+    addStep: (id, values) =>
+      persist(addTemplateStep(contentRef.current, id, values)).then(() => undefined),
+  }
+
+  const saveMeta = useMutation({
+    mutationFn: (values: GoalFormValues) => {
+      if (!isTemplatableDiscipline(values.discipline)) {
+        throw new Error("Nastav disciplínu jinou než Obecné.")
+      }
+      const principle = values.principle.trim()
+      const criterion = values.criterion?.trim() ?? ""
+      return persist(
+        {
+          ...contentRef.current,
+          principle: principle.length > 0 ? principle : null,
+          criterion: criterion.length > 0 ? criterion : null,
+        },
+        { title: values.title.trim(), discipline: values.discipline.trim() },
+      )
+    },
+    onSuccess: () => {
+      setEditing(false)
+      toast.success("Změny jsou uložené")
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : ""
+      toast.error(
+        message.startsWith("Nastav")
+          ? message
+          : "Vzor se nepodařilo uložit. Zkontroluj název a disciplínu.",
+      )
+    },
   })
-  const save = useMutation({
-    mutationFn: () =>
-      updateGoalTemplate(template.id, {
-        title: draft.title.trim(),
-        discipline: draft.discipline.trim(),
-        principle: draft.principle,
-        criterion: draft.criterion,
-        trainings: draft.trainings,
-      }),
-    onSuccess: async (updated) => {
-      const next = toDraft(updated)
-      setDraft(next)
-      setSaved(JSON.stringify(next))
-      await client.invalidateQueries({
-        predicate: (query) => query.queryKey.includes("goal-templates"),
-      })
-      toast.success("Vzor je uložený")
+  const createTraining = useMutation({
+    mutationFn: () => {
+      const next = addTemplateTraining(contentRef.current, title.trim())
+      return persist(next.content).then(() => next.id)
     },
-    onError: () => {
-      toast.error("Vzor se nepodařilo uložit. Zkontroluj název a disciplínu.")
+    onSuccess: (id) => {
+      setNewTraining(false)
+      setTitle("")
+      setSessionId(id)
     },
+    onError: () => toast.error("Trénink se nepodařilo vytvořit. Zkus to znovu."),
+  })
+  const archiveTraining = useMutation({
+    mutationFn: (id: string) => persist(archiveTemplateTraining(contentRef.current, id)),
+    onSuccess: () => toast.success("Trénink byl odstraněn ze vzoru"),
+    onError: () => toast.error("Trénink se nepodařilo odstranit."),
+  })
+  const reorderTrainings = useMutation({
+    mutationFn: (ids: string[]) => persist(reorderTemplateTrainings(contentRef.current, ids)),
+    onError: () => toast.error("Pořadí se nepodařilo uložit."),
   })
   const remove = useMutation({
     mutationFn: () => deleteGoalTemplate(template.id),
     onSuccess: async () => {
-      isLeaving.current = true
       await client.invalidateQueries({
         predicate: (query) => query.queryKey.includes("goal-templates"),
       })
@@ -152,27 +166,47 @@ function TemplateBody({
     onError: () => toast.error("Vzor se nepodařilo smazat."),
   })
 
-  const submit = () => {
-    if (!draft.title.trim() || draft.title.trim().length > 100) {
-      toast.error("Zadej název o 1 až 100 znacích.")
-      return
-    }
-    if (!isTemplatableDiscipline(draft.discipline) || draft.discipline.trim().length > 60) {
-      toast.error("Nastav disciplínu jinou než Obecné.")
-      return
-    }
-    if (draft.trainings.some((training) => !training.title.trim())) {
-      toast.error("Každý trénink potřebuje název.")
-      return
-    }
-    const steps = draft.trainings.flatMap((training) => training.steps)
-    if (
-      steps.some((step) => !step.title.trim() || step.subSteps.some((sub) => !sub.title.trim()))
-    ) {
-      toast.error("Každý krok potřebuje název.")
-      return
-    }
-    save.mutate()
+  const sessions = contentToSessions(template.id, template.content)
+  const selected = sessions.find((session) => session.id === sessionId)
+  const dog: Dog = {
+    id: `template-${template.id}`,
+    name: "Vzor",
+    color: 1,
+    ownerId: "template",
+    isArchived: false,
+    disciplines: [template.discipline],
+    createdAt: template.updatedAt,
+    updatedAt: template.updatedAt,
+  }
+  const goal: DogGoal = {
+    id: template.id,
+    dogId: dog.id,
+    createdBy: { id: null, name: "Vzor" },
+    title: template.title,
+    discipline: template.discipline,
+    principle: template.content.principle,
+    criterion: template.content.criterion,
+    deadline: null,
+    status: "ACTIVE",
+    order: 0,
+    createdAt: template.updatedAt,
+    updatedAt: template.updatedAt,
+  }
+
+  if (selected) {
+    return (
+      <SessionEditor
+        key={selected.id}
+        session={selected}
+        sessions={sessions}
+        dog={dog}
+        goal={goal}
+        isReadOnly={selected.isArchived}
+        canSchedule={false}
+        commands={commands}
+        onBack={() => setSessionId(null)}
+      />
+    )
   }
 
   return (
@@ -193,21 +227,45 @@ function TemplateBody({
           <p className="text-label text-muted-foreground">{template.discipline}</p>
         </div>
       </header>
-
-      {isDesktop ? (
-        <TemplateEditor
-          draft={draft}
-          onChange={setDraft}
-          isSaving={save.isPending}
-          onSave={submit}
-        />
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground">Úpravy obsahu jsou na počítači.</p>
-          <TemplateReadOnly content={template.content} />
-        </>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusChip tone="accent">Vzor</StatusChip>
+        <Button
+          variant="outline"
+          onClick={() => setEditing(true)}
+        >
+          <EditorIcon name="Edit" />
+          Upravit vzor
+        </Button>
+      </div>
+      <section className="space-y-1.5 rounded-card bg-accent p-4">
+        <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
+        <p className="leading-relaxed whitespace-pre-wrap">
+          {template.content.principle?.trim()
+            ? template.content.principle
+            : "Princip zatím není doplněný."}
+        </p>
+      </section>
+      {template.content.criterion && (
+        <div className="flex items-start gap-2.5 rounded-field bg-secondary p-4">
+          <span className="mt-0.5 shrink-0">
+            <EditorIcon name="Target" />
+          </span>
+          <p className="text-sm whitespace-pre-wrap">Hotovo, když: {template.content.criterion}</p>
+        </div>
       )}
-
+      <GoalSessionList
+        sessions={sessions}
+        isReadOnly={false}
+        isReordering={reorderTrainings.isPending}
+        isArchiving={archiveTraining.isPending}
+        isScheduleVisible={false}
+        archiveDescription="Trénink zůstane ve vzoru jako archiv a při převzetí se nezkopíruje."
+        emptyDescription="Každý trénink má vlastní kroky."
+        onOpen={setSessionId}
+        onReorder={(ids) => reorderTrainings.mutate(ids)}
+        onArchive={(id) => archiveTraining.mutate(id)}
+        onAdd={() => setNewTraining(true)}
+      />
       <ConfirmDestructiveDialog
         title={`Smazat vzor „${template.title}“?`}
         description="Cíle, které z něj už vznikly, zůstanou beze změny."
@@ -223,379 +281,83 @@ function TemplateBody({
           </Button>
         }
       />
-
-      <AlertDialog open={blocker.status === "blocked"}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Neuložené změny</AlertDialogTitle>
-            <AlertDialogDescription>
-              Odejít bez uložení? Rozpracovaný vzor se zahodí.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.status === "blocked" && blocker.reset()}>
-              Zůstat
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={() => blocker.status === "blocked" && blocker.proceed()}>
-              Odejít
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  )
-}
-
-function TemplateReadOnly({ content }: { content: GoalTemplateContent }) {
-  return (
-    <div className="space-y-4">
-      {content.principle && (
-        <section>
-          <h2 className="text-label font-bold">Princip</h2>
-          <p className="whitespace-pre-wrap">{content.principle}</p>
-        </section>
-      )}
-      {content.criterion && (
-        <section>
-          <h2 className="text-label font-bold">Hotovo, když…</h2>
-          <p className="whitespace-pre-wrap">{content.criterion}</p>
-        </section>
-      )}
-      {content.trainings.map((training, trainingIndex) => (
-        <section
-          key={`${training.title}-${trainingIndex}`}
-          className="space-y-2 rounded-card border border-border bg-card p-4"
-        >
-          <h2 className="font-bold">{training.title}</h2>
-          <ol className="space-y-3">
-            {training.steps.map((step, stepIndex) => (
-              <li key={`${step.title}-${stepIndex}`}>
-                <p className="font-semibold">
-                  {stepIndex + 1}. {step.title}
-                  <span className="font-normal text-muted-foreground">
-                    {" "}
-                    · {step.durationMinutes} min
-                  </span>
-                </p>
-                {step.instruction && (
-                  <p className="text-sm whitespace-pre-wrap">{step.instruction}</p>
-                )}
-                {step.criterion && (
-                  <p className="text-sm text-muted-foreground">Hotovo, když: {step.criterion}</p>
-                )}
-                {step.subSteps.length > 0 && (
-                  <ul className="mt-2 space-y-2 border-l border-border pl-3">
-                    {step.subSteps.map((subStep, subIndex) => (
-                      <li key={`${subStep.title}-${subIndex}`}>
-                        <p className="text-sm font-semibold">{subStep.title}</p>
-                        {subStep.instruction && (
-                          <p className="text-sm whitespace-pre-wrap">{subStep.instruction}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
-    </div>
-  )
-}
-
-function TemplateEditor({
-  draft,
-  onChange,
-  isSaving,
-  onSave,
-}: {
-  draft: Draft
-  onChange: (draft: Draft) => void
-  isSaving: boolean
-  onSave: () => void
-}) {
-  const setTraining = (index: number, training: Draft["trainings"][number]) => {
-    onChange({
-      ...draft,
-      trainings: draft.trainings.map((item, itemIndex) => (itemIndex === index ? training : item)),
-    })
-  }
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onSave()
-      }}
-    >
-      <Field
-        id="template-title"
-        label="Název"
-        value={draft.title}
-        maxLength={100}
-        onChange={(title) => onChange({ ...draft, title })}
-      />
-      <Field
-        id="template-discipline"
-        label="Disciplína"
-        value={draft.discipline}
-        maxLength={60}
-        onChange={(discipline) => onChange({ ...draft, discipline })}
-      />
-      <div className="space-y-2">
-        <Label htmlFor="template-principle">Princip</Label>
-        <Textarea
-          id="template-principle"
-          value={draft.principle}
-          maxLength={2000}
-          className="min-h-field rounded-field"
-          onChange={(event) => onChange({ ...draft, principle: event.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="template-criterion">Hotovo, když…</Label>
-        <Textarea
-          id="template-criterion"
-          value={draft.criterion}
-          maxLength={1000}
-          className="min-h-20 rounded-field"
-          onChange={(event) => onChange({ ...draft, criterion: event.target.value })}
-        />
-      </div>
-      <section className="space-y-3">
-        <h2 className="text-label font-bold">Tréninky</h2>
-        {draft.trainings.map((training, trainingIndex) => (
-          <div
-            key={trainingIndex}
-            className="space-y-3 rounded-card border border-border bg-card p-4"
-          >
-            <div className="flex gap-2">
-              <Input
-                aria-label={`Název tréninku ${trainingIndex + 1}`}
-                value={training.title}
-                maxLength={100}
-                className="min-h-field rounded-field"
-                onChange={(event) =>
-                  setTraining(trainingIndex, { ...training, title: event.target.value })
-                }
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Posunout trénink výš"
-                disabled={trainingIndex === 0}
-                onClick={() =>
-                  onChange({ ...draft, trainings: moveItem(draft.trainings, trainingIndex, -1) })
-                }
-              >
-                <ChevronUp />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Posunout trénink níž"
-                disabled={trainingIndex === draft.trainings.length - 1}
-                onClick={() =>
-                  onChange({ ...draft, trainings: moveItem(draft.trainings, trainingIndex, 1) })
-                }
-              >
-                <ChevronDown />
-              </Button>
-            </div>
-            <ol className="space-y-3">
-              {training.steps.map((step, stepIndex) => (
-                <li
-                  key={stepIndex}
-                  className="space-y-2"
-                >
-                  <div className="flex gap-2">
-                    <Input
-                      aria-label={`Název kroku ${stepIndex + 1}`}
-                      value={step.title}
-                      maxLength={100}
-                      className="min-h-field rounded-field"
-                      onChange={(event) =>
-                        setTraining(trainingIndex, {
-                          ...training,
-                          steps: training.steps.map((item, itemIndex) =>
-                            itemIndex === stepIndex ? { ...item, title: event.target.value } : item,
-                          ),
-                        })
-                      }
-                    />
-                    <Input
-                      aria-label={`Délka kroku ${stepIndex + 1} v minutách`}
-                      type="number"
-                      min={0}
-                      max={480}
-                      value={step.durationMinutes}
-                      className="min-h-field w-24 rounded-field"
-                      onChange={(event) =>
-                        setTraining(trainingIndex, {
-                          ...training,
-                          steps: training.steps.map((item, itemIndex) =>
-                            itemIndex === stepIndex
-                              ? { ...item, durationMinutes: Number(event.target.value) }
-                              : item,
-                          ),
-                        })
-                      }
-                    />
-                  </div>
-                  <Textarea
-                    aria-label={`Instrukce kroku ${stepIndex + 1}`}
-                    value={step.instruction ?? ""}
-                    maxLength={2000}
-                    className="min-h-field rounded-field"
-                    onChange={(event) =>
-                      setTraining(trainingIndex, {
-                        ...training,
-                        steps: training.steps.map((item, itemIndex) =>
-                          itemIndex === stepIndex
-                            ? { ...item, instruction: event.target.value }
-                            : item,
-                        ),
-                      })
-                    }
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Posunout krok ${stepIndex + 1} výš`}
-                      disabled={stepIndex === 0}
-                      onClick={() =>
-                        setTraining(trainingIndex, {
-                          ...training,
-                          steps: moveItem(training.steps, stepIndex, -1),
-                        })
-                      }
-                    >
-                      Výš
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Posunout krok ${stepIndex + 1} níž`}
-                      disabled={stepIndex === training.steps.length - 1}
-                      onClick={() =>
-                        setTraining(trainingIndex, {
-                          ...training,
-                          steps: moveItem(training.steps, stepIndex, 1),
-                        })
-                      }
-                    >
-                      Níž
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setTraining(trainingIndex, {
-                          ...training,
-                          steps: training.steps.filter((_, itemIndex) => itemIndex !== stepIndex),
-                        })
-                      }
-                    >
-                      Odebrat krok
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setTraining(trainingIndex, {
-                    ...training,
-                    steps: [
-                      ...training.steps,
-                      {
-                        title: "",
-                        durationMinutes: 0,
-                        instruction: "",
-                        criterion: "",
-                        subSteps: [],
-                      },
-                    ],
-                  })
-                }
-              >
-                Přidat krok
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  onChange({
-                    ...draft,
-                    trainings: draft.trainings.filter(
-                      (_, itemIndex) => itemIndex !== trainingIndex,
-                    ),
-                  })
-                }
-              >
-                Odebrat trénink
-              </Button>
-            </div>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            onChange({ ...draft, trainings: [...draft.trainings, { title: "", steps: [] }] })
-          }
-        >
-          Přidat trénink
-        </Button>
-      </section>
-      <Button
-        type="submit"
-        size="lg"
-        className="min-h-11 w-full"
-        disabled={isSaving}
+      <EditorSheet
+        isOpen={isEditing}
+        onOpenChange={(isOpen) => {
+          if (!saveMeta.isPending) setEditing(isOpen)
+        }}
+        title="Upravit vzor"
+        description={template.discipline}
       >
-        {isSaving ? "Ukládám…" : "Uložit"}
-      </Button>
-    </form>
-  )
-}
-
-function Field({
-  id,
-  label,
-  value,
-  maxLength,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  maxLength: number
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={value}
-        maxLength={maxLength}
-        className="min-h-field rounded-field"
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
+        <GoalForm
+          key={template.updatedAt.toISOString()}
+          disciplines={disciplines}
+          onAddDiscipline={(name) =>
+            setDisciplines((current) =>
+              current.some((item) => item.toLowerCase() === name.toLowerCase())
+                ? current
+                : [...current, name],
+            )
+          }
+          isDeadlineVisible={false}
+          defaultValues={{
+            title: template.title,
+            discipline: template.discipline,
+            principle: template.content.principle ?? "",
+            criterion: template.content.criterion ?? "",
+          }}
+          isPending={saveMeta.isPending}
+          onSubmit={(values) => saveMeta.mutate(values)}
+          submitLabel="Uložit změny"
+        />
+      </EditorSheet>
+      <EditorSheet
+        isOpen={isNewTrainingOpen}
+        onOpenChange={(isOpen) => {
+          if (!createTraining.isPending) setNewTraining(isOpen)
+        }}
+        title="Nový trénink"
+        description={template.title}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!title.trim() || title.trim().length > 100) {
+              setTitleError("Zadej název o 1 až 100 znacích.")
+              return
+            }
+            setTitleError("")
+            createTraining.mutate()
+          }}
+        >
+          <Label htmlFor="template-session-title">Název tréninku</Label>
+          <Input
+            id="template-session-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            className="min-h-field rounded-field"
+            aria-describedby={titleError ? "template-session-title-error" : undefined}
+          />
+          {titleError && (
+            <p
+              id="template-session-title-error"
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {titleError}
+            </p>
+          )}
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={createTraining.isPending}
+          >
+            {createTraining.isPending ? "Vytvářím…" : "Vytvořit trénink"}
+          </Button>
+        </form>
+      </EditorSheet>
+    </>
   )
 }

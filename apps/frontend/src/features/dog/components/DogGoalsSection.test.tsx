@@ -1,10 +1,27 @@
 import type { ReactNode } from "react"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { PlanGoal } from "@/features/dog/api/trainingEditor"
 
-import { GoalProgressCard } from "./DogGoalsSection"
+import { DogGoalsSection, GoalProgressCard } from "./DogGoalsSection"
+
+const { planHolder } = vi.hoisted(() => ({ planHolder: { data: null as unknown[] | null } }))
+vi.mock("@tanstack/react-query", async () => {
+  const actual = await vi.importActual("@tanstack/react-query")
+  return {
+    ...(actual as Record<string, unknown>),
+    useQuery: () => ({
+      data: planHolder.data,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    }),
+  }
+})
+vi.mock("@/features/dog/hooks/useSetDogDiscipline", () => ({
+  useSetDogDiscipline: () => ({ mutate: vi.fn(), isPending: false }),
+}))
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, search }: { children: ReactNode; search?: { session: string } }) => (
@@ -97,5 +114,47 @@ describe("GoalProgressCard", () => {
     )
     expect(screen.getByText("0 z 0 tréninků")).toBeInTheDocument()
     expect(screen.queryByText(/DALŠÍ/)).not.toBeInTheDocument()
+  })
+})
+
+describe("DogGoalsSection archive", () => {
+  it("keeps archived goals and disciplines behind Archiv", () => {
+    const goalRow = (id: string, title: string, status: PlanGoal["status"]): PlanGoal => ({
+      id,
+      title,
+      criterion: null,
+      principle: null,
+      status,
+      sessions: [],
+    })
+    planHolder.data = [
+      {
+        id: "poslusnost",
+        isArchived: false,
+        discipline: { id: "d1", name: "Poslušnost" },
+        goals: [
+          goalRow("active", "Aktivní cíl", "ACTIVE"),
+          goalRow("old", "Starý cíl", "ARCHIVED"),
+        ],
+      },
+      {
+        id: "agility",
+        isArchived: true,
+        discipline: { id: "d2", name: "Agility" },
+        goals: [goalRow("gone", "Ukončená disciplína", "ACTIVE")],
+      },
+    ]
+    render(
+      <DogGoalsSection
+        dogId="rex"
+        dogName="Rex"
+      />,
+    )
+    const group = screen.getByRole("heading", { name: "Poslušnost" }).closest("section")!
+    expect(within(group).getByText("Aktivní cíl")).toBeInTheDocument()
+    expect(within(group).queryByText("Starý cíl")).not.toBeInTheDocument()
+    const archive = screen.getByText("Archiv (2)").closest("details")!
+    expect(within(archive).getByText("Starý cíl")).toBeInTheDocument()
+    expect(within(archive).getByText("Ukončená disciplína")).toBeInTheDocument()
   })
 })

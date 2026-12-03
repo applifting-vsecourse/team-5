@@ -9,6 +9,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -55,6 +56,11 @@ export class ApplyGoalTemplateDto {
 }
 
 class TemplateSubStepDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  id?: string;
+
   @Trim()
   @IsString()
   @IsNotEmpty()
@@ -87,6 +93,15 @@ class TemplateStepDto extends TemplateSubStepDto {
 }
 
 class TemplateTrainingDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  id?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isArchived?: boolean;
+
   @Trim()
   @IsString()
   @IsNotEmpty()

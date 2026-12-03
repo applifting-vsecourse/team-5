@@ -2,6 +2,7 @@ import {
   countTemplateContent,
   isGeneralDiscipline,
   matchingDisciplineName,
+  parseGoalTemplateContent,
   sameDisciplineName,
   snapshotTrainings,
   type SnapshotTraining,
@@ -71,15 +72,19 @@ describe('goal template content', () => {
       criterion: 'Pes přijde na povel.',
       trainings: [
         {
+          id: expect.any(String),
           title: 'Základ',
+          isArchived: false,
           steps: [
             {
+              id: expect.any(String),
               title: 'Přivolání',
               durationMinutes: 5,
               instruction: 'Odlož a zavolej.',
               criterion: 'Přijde napoprvé.',
               subSteps: [
                 {
+                  id: expect.any(String),
                   title: 'Krátká vzdálenost',
                   durationMinutes: 2,
                   instruction: null,
@@ -96,6 +101,39 @@ describe('goal template content', () => {
     expect(countTemplateContent(content)).toEqual({
       trainingCount: 1,
       stepCount: 2,
+    });
+  });
+
+  it('fills missing template ids and keeps ones already stored', () => {
+    const parsed = parseGoalTemplateContent({
+      version: 1,
+      principle: null,
+      criterion: null,
+      trainings: [
+        {
+          title: 'Základ',
+          isArchived: true,
+          steps: [
+            {
+              id: 'kept',
+              title: 'Krok',
+              durationMinutes: 1,
+              instruction: null,
+              criterion: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(parsed.trainings[0]?.id).toEqual(expect.any(String));
+    expect(parsed.trainings[0]?.id).not.toBe('kept');
+    expect(parsed.trainings[0]?.isArchived).toBe(true);
+    expect(parsed.trainings[0]?.steps[0]?.id).toBe('kept');
+    expect(parsed.trainings[0]?.steps[0]?.subSteps).toEqual([]);
+    expect(countTemplateContent(parsed)).toEqual({
+      trainingCount: 0,
+      stepCount: 0,
     });
   });
 
