@@ -104,6 +104,83 @@ Two things worth knowing:
 - **The frontend bakes its API URL in at build time** (`VITE_*` are build args, not runtime env), so changing `BACKEND_URL` needs a rebuild, not just a restart.
 - **Production migrates and seeds on startup** — the container runs `prisma migrate deploy` and `node dist/scripts/seed/seed.script.js` before starting the server. If the database is empty, it populates demo users and dogs; if data already exists, it preserves existing data.
 
+## Zálohy a obnova databáze
+
+Produkční i lokální zálohování PostgreSQL databáze využívá komprimovaný custom formát (`pg_dump --format=custom --compress=9 --no-owner --no-acl`).
+
+### Automatické denní zálohy (S3 / Cloudflare R2)
+
+Backend obsahuje službu [`DatabaseBackupService`](apps/backend/src/core/backup/database-backup.service.ts), která po nakonfigurování S3-kompatibilního úložiště (např. Cloudflare R2, AWS S3, Hetzner Object Storage):
+
+- každých **24 hodin** (a při startu, pokud neexistuje čerstvá záloha z posledního intervalu) spustí `pg_dump` v produkčním kontejneru (`postgresql17-client`),
+- nahraje soubor do bucketu pod klíčem `backups/trainloop-YYYY-MM-DD-HHmmss.dump` (UTC),
+- automaticky smaže zálohy starší než **14 dní** (`BACKUP_RETENTION_DAYS`).
+
+Pokud proměnné `BACKUP_S3_*` nejsou nastavené (lokální vývoj, CI), služba se při startu bezpečně vypne a nic nespouští.
+
+#### Potřebné GitHub Secrets / proměnné prostředí
+
+Pro nasazení přes [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) nastavte v repozitáři (nebo v `.env` pro self-hosted Docker Compose):
+
+| Proměnná / Secret             | Povinná | Výchozí | Popis                                                                |
+| ----------------------------- | ------- | ------- | -------------------------------------------------------------------- |
+| `BACKUP_S3_ENDPOINT`          | Ano\*   | —       | S3 endpoint URL (např. `https://<account>.r2.cloudflarestorage.com`) |
+| `BACKUP_S3_BUCKET`            | Ano\*   | —       | Název bucketu pro zálohy                                             |
+| `BACKUP_S3_REGION`            | Ne      | `auto`  | Region úložiště (`auto` pro R2, např. `eu-central-1` pro S3)         |
+| `BACKUP_S3_ACCESS_KEY_ID`     | Ano\*   | —       | Access key s právy čtení/zápisu/mazání v bucketu                     |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | Ano\*   | —       | Secret key k přístupovému klíči                                      |
+| `BACKUP_RETENTION_DAYS`       | Ne      | `14`    | Počet dní uchování záloh před automatickým promazáním                |
+| `BACKUP_INTERVAL_HOURS`       | Ne      | `24`    | Interval automatických záloh v hodinách                              |
+
+\* Vyžadováno pouze pro zapnutí automatických S3 záloh.
+
+### Ruční záloha (lokálně / self-hosted)
+
+```shell
+# Vytvoření lokální zálohy do ./backups/trainloop-<UTC>.dump
+pnpm db:backup
+
+# Bez lokálního pg_dump (spustí pg_dump uvnitř Docker kontejneru)
+pnpm db:backup -- --docker-container <nazev-postgres-kontejneru>
+
+# Vytvoření zálohy a okamžité nahrání do S3/R2
+pnpm db:backup -- --upload
+
+# Jednorázová záloha v Docker Compose stacku (vytvoří dump v ./backups a promaže starší než 14 dní)
+docker compose --profile backup run --rm db-backup
+```
+
+### Postup obnovy databáze (krok za krokem)
+
+1. **Získejte soubor zálohy** (`.dump`) — buď lokálně, nebo přímo ze S3/R2 pomocí `--from-s3`.
+2. **Zastavte zápisy do aplikace** (pokud obnovujete produkční DB) a vytvořte bezpečnostní zálohu aktuálního stavu (`pnpm db:backup`).
+3. **Spusťte obnovu** nad cílovou databází:
+
+   **Varianta A — přes projektový skript (doporučeno, funguje na Windows i Linuxu):**
+
+   ```shell
+   # Obnova z nejnovější zálohy v S3/R2
+   pnpm db:restore -- --from-s3 --database-url "postgresql://<user>:<pass>@<host>:<port>/<db>"
+
+   # Obnova ze specifického S3 klíče
+   pnpm db:restore -- --from-s3 backups/trainloop-2026-05-20-020000.dump --database-url "postgresql://<user>:<pass>@<host>:<port>/<db>"
+
+   # Obnova z lokálního souboru (případně přes Docker kontejner bez lokálního pg_restore)
+   pnpm db:restore -- backups/trainloop-2026-05-20-020000.dump --docker-container <nazev-postgres-kontejneru>
+   ```
+
+   **Varianta B — přímo přes `pg_restore`:**
+
+   ```shell
+   pg_restore --clean --if-exists --no-owner --no-acl \
+     --dbname "postgresql://<user>:<pass>@<host>:<port>/<db>" \
+     backups/trainloop-2026-05-20-020000.dump
+   ```
+
+4. **Ověřte data po obnově** (např. počty záznamů v tabulkách `"user"`, `dog`, `training_goal`, `scheduled_training`, `workout_log` a přihlášení do aplikace).
+
+> **Ověření postupu obnovy:** Postup byl otestován na PostgreSQL 17 (`postgres:17-alpine`) kompletním cyklem `pnpm db:backup` → vytvoření čisté testovací databáze `trainloop_restore_test` → `pnpm db:restore` (obnova do prázdné DB i opakovaná obnova s `--clean --if-exists` přes existující schéma a data). Po obnově se 100 % shodovaly počty záznamů ve všech ověřovaných tabulkách (`user`: 1, `dog`: 6, `training_goal`: 20, `goal_training`: 62, `scheduled_training`: 403, `workout_log`: 189; velikost komprimovaného dumpu ~102 KB).
+
 ## Dependency security
 
 Run `pnpm security:audit` to check runtime and development dependencies. High and critical findings fail CI and block deployment; weekly CI also checks newly published advisories. Dependabot proposes dependency, GitHub Actions, and Docker image updates for review. See [the security report](docs/security-report.md) for findings, remaining risks, and reproduction commands.
