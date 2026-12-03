@@ -20,7 +20,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronUp, Target } from "lucide-react"
 import { useForm } from "react-hook-form"
-import { toast } from "sonner"
 
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
@@ -39,6 +38,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import { dogColorClass } from "@/lib/dogColors"
 import { dogKeys } from "@/lib/dogKeys"
 import { cn } from "@/lib/utils"
@@ -375,7 +375,10 @@ export function SessionEditor({
       setParentForNew(null)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Krok se nepodařilo uložit. Změny zůstaly ve formuláři."),
+    onError: (error) =>
+      toastApiError(error, "Krok se nepodařilo uložit. Změny zůstaly ve formuláři.", {
+        queryClient: client,
+      }),
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) =>
@@ -384,7 +387,8 @@ export function SessionEditor({
       await refresh()
       onPlanSaved?.()
     },
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
   })
   const remove = useMutation({
     mutationFn: (id: string) => deletePlanBlock(id),
@@ -393,7 +397,8 @@ export function SessionEditor({
       setDeleting(null)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Krok se nepodařilo odebrat."),
+    onError: (error) =>
+      toastApiError(error, "Krok se nepodařilo odebrat.", { queryClient: client }),
   })
   const rename = useMutation({
     mutationFn: () => api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
@@ -402,7 +407,8 @@ export function SessionEditor({
       setRenaming(false)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Název se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Název se nepodařilo uložit.", { queryClient: client }),
   })
   const pause = useMutation({
     mutationFn: () =>
@@ -418,7 +424,8 @@ export function SessionEditor({
       await refresh()
       onPlanSaved?.()
     },
-    onError: () => toast.error("Pauzu se nepodařilo přidat."),
+    onError: (error) =>
+      toastApiError(error, "Pauzu se nepodařilo přidat.", { queryClient: client }),
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),

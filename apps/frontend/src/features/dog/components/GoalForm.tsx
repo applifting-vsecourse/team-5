@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { setApiFieldErrors } from "@/lib/api-errors"
 
 import { goalFormSchema, type GoalFormValues } from "@/features/dog/api/dogSchemas"
 
@@ -39,6 +40,8 @@ type GoalFormProps = {
 // Radix Select rejects an empty item value, so "none" gets a stand-in that
 // is mapped back to "" (the API's "no discipline") on change.
 const NO_DISCIPLINE = "__none__"
+
+const GOAL_FIELDS = ["title", "discipline", "principle", "criterion", "deadline"] as const
 
 export function GoalForm({
   disciplines,
@@ -128,6 +131,18 @@ export function GoalForm({
     }
   }
 
+  // On failure the hook has already toasted; a 400 on a field is also shown
+  // next to that field.
+  const submitWith =
+    (handler: (values: GoalFormValues) => void | Promise<void>) =>
+    async (values: GoalFormValues) => {
+      try {
+        await handler(values)
+      } catch (error) {
+        setApiFieldErrors(error, form.setError, GOAL_FIELDS)
+      }
+    }
+
   return (
     <Form {...form}>
       <form
@@ -137,7 +152,7 @@ export function GoalForm({
             event.preventDefault()
             return
           }
-          void form.handleSubmit(onSubmit)(event)
+          void form.handleSubmit(submitWith(onSubmit))(event)
         }}
         className="flex flex-col gap-4"
       >
@@ -337,7 +352,7 @@ export function GoalForm({
               disabled={isPending || isSavingDiscipline}
               onClick={(event) => {
                 if (isPending || isSavingDiscipline) return
-                void form.handleSubmit(onSubmitAndSchedule)(event)
+                void form.handleSubmit(submitWith(onSubmitAndSchedule))(event)
               }}
             >
               {isPending ? <Loader2 className="size-4 animate-spin" /> : null}

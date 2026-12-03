@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 
 import { clientKeys } from "@/features/client/api/clientKeys"
 
@@ -16,8 +17,8 @@ export function useCancelInvitation() {
       toast.success("Pozvánka byla zrušena")
       void queryClient.invalidateQueries({ queryKey: clientKeys.invitations() })
     },
-    onError: () => {
-      toast.error("Zrušení pozvánky se nezdařilo")
+    onError: (error) => {
+      toastApiError(error, "Zrušení pozvánky se nezdařilo", { queryClient })
     },
   })
 }

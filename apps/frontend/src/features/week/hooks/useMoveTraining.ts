@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { HTTPError } from "ky"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { formatDayAccusative, type CalendarDate } from "@/lib/calendarDate"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
@@ -23,13 +23,13 @@ export function useMoveTraining(trainingId: string) {
     onError: (error) => {
       // 409: the goal already has a training on that day, or this one was
       // completed or skipped meanwhile (e.g. on another device).
-      const isConflict = error instanceof HTTPError && error.response.status === 409
-      if (isConflict) void queryClient.invalidateQueries({ queryKey: weekKeys.all })
-      toast.error(
-        isConflict
-          ? "Přesunout to nejde: cíl už má na ten den trénink, nebo tento trénink už není naplánovaný."
-          : "Trénink se nepodařilo přesunout. Zkuste to prosím znovu.",
-      )
+      toastApiError(error, "Trénink se nepodařilo přesunout. Zkuste to prosím znovu.", {
+        messages: {
+          409: "Přesunout to nejde: cíl už má na ten den trénink, nebo tento trénink už není naplánovaný.",
+        },
+        refresh: [weekKeys.all],
+        queryClient,
+      })
     },
   })
 }

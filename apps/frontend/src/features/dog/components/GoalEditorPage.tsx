@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
 
@@ -134,19 +135,18 @@ export function NewGoalPage({
             onDirtyChange={setFormDirty}
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}
-            onSubmit={(values) =>
-              create.mutate(values, {
-                onSuccess: (goal) => {
-                  blocker.allowNextNavigation()
-                  setFormDirty(false)
-                  void navigate({
-                    to: "/dogs/$dogId/goals/$goalId",
-                    params: { dogId, goalId: goal.id },
-                    replace: true,
-                  })
-                },
+            onSubmit={async (values) => {
+              const goal = await new Promise<{ id: string }>((resolve, reject) => {
+                create.mutate(values, { onSuccess: resolve, onError: reject })
               })
-            }
+              blocker.allowNextNavigation()
+              setFormDirty(false)
+              void navigate({
+                to: "/dogs/$dogId/goals/$goalId",
+                params: { dogId, goalId: goal.id },
+                replace: true,
+              })
+            }}
           />
         </EditorSheet>
       </QueryState>
@@ -244,7 +244,10 @@ export function EditGoalPage({
       setTitle("")
       setSessionId(session.id)
     },
-    onError: () => toast.error("Trénink se nepodařilo vytvořit. Zkus to znovu."),
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo vytvořit. Zkus to znovu.", {
+        queryClient: client,
+      }),
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) => api.put(`goals/${goalId}/sessions/order`, { json: { ids } }),
@@ -252,7 +255,8 @@ export function EditGoalPage({
       await refresh()
       markPlanSaved(true)
     },
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
   })
   const archiveSession = useMutation({
     mutationFn: (sessionId: string) =>
@@ -262,7 +266,8 @@ export function EditGoalPage({
       markPlanSaved(false)
       toast.success("Trénink byl odstraněn z cíle")
     },
-    onError: () => toast.error("Trénink se nepodařilo odstranit."),
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo odstranit.", { queryClient: client }),
   })
   const status = useMutation({
     mutationFn: (value: string) => api.patch(`goals/${goalId}`, { json: { status: value } }),
@@ -271,7 +276,8 @@ export function EditGoalPage({
       await client.invalidateQueries({ queryKey: weekKeys.all })
       markPlanSaved(true)
     },
-    onError: () => toast.error("Stav cíle se nepodařilo změnit."),
+    onError: (error) =>
+      toastApiError(error, "Stav cíle se nepodařilo změnit.", { queryClient: client }),
   })
   const isNewTrainingSheetOpen = isNewTrainingOpen || isNewTrainingRequested === true
   const isNewTrainingDirty = isNewTrainingSheetOpen && title.trim().length > 0 && !create.isPending
@@ -289,9 +295,11 @@ export function EditGoalPage({
   )
   const isGoalClosed = goal?.status === "ARCHIVED" || goal?.status === "COMPLETED"
   const schedulableSession = sessions.find((session) => !session.isArchived)
+  // A failed update rejects into GoalForm, which keeps the values and marks
+  // the fields the server refused.
   const save = async (values: GoalFormValues, shouldSchedule = false) => {
+    await updateGoal.mutateAsync(values)
     try {
-      await updateGoal.mutateAsync(values)
       await refresh()
       markPlanSaved(false)
       blocker.allowNextNavigation()
@@ -310,7 +318,7 @@ export function EditGoalPage({
         })
       }
     } catch {
-      /* Hook reports failure; keep values. */
+      /* The goal is saved; a failed refresh or navigation is not worth a toast. */
     }
   }
   const failure =
