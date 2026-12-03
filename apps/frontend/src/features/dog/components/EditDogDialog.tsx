@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { apiFieldErrors } from "@/lib/api-errors"
 import { todayCalendarDate } from "@/lib/calendarDate"
 import { validateDogPhoto } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
@@ -233,6 +234,8 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
         onClose()
         onSuccess?.(updatedDog)
       },
+      // The hook has toasted; a 400 on a field is also shown next to it.
+      onError: (error) => setErrors(apiFieldErrors(error, DOG_FIELDS)),
     })
   }
 
@@ -615,6 +618,8 @@ type EditDogDialogProps = {
   onOpenChange: (isOpen: boolean) => void
   onSuccess?: (dog: Dog) => void
 }
+
+const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
 
 export function EditDogDialog({ dog, isOpen, onOpenChange, onSuccess }: EditDogDialogProps) {
   return (

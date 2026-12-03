@@ -320,187 +320,161 @@ describe('DogsService', () => {
   });
 
   describe('uploadPhoto', () => {
-    it('successfully processes, saves, deletes old photo, and updates DB', async () => {
-      const existingDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: '/uploads/dogs/old-photo.webp',
-      });
-      const updatedDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: '/uploads/dogs/d1-new.webp',
-      });
+    const photo = {
+      data: Buffer.from('webp'),
+      mimeType: 'image/webp',
+      etag: 'abc123',
+    };
+    const file = {
+      buffer: Buffer.from('fake-image'),
+      mimetype: 'image/jpeg',
+      originalname: 'photo.jpg',
+      size: 1000,
+    } as Express.Multer.File;
 
+    it('processes the upload and stores it in the database with the dog', async () => {
+      const updatedDog = aDog({ photoUrl: '/dogs/d1/photo?v=abc123' });
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
       const photoService = mock<DogPhotoService>();
+      repository.getDogById.mockResolvedValue(aDog());
+      photoService.processPhoto.mockResolvedValue(photo);
+      repository.savePhoto.mockResolvedValue(updatedDog);
 
-      repository.getDogById.mockResolvedValue(existingDog);
-      photoService.processAndSavePhoto.mockResolvedValue(
-        '/uploads/dogs/d1-new.webp',
+      const service = new DogsService(
+        repository,
+        mock<DogAccessService>(),
+        photoService,
       );
-      repository.updatePhoto.mockResolvedValue(updatedDog);
-
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
-      const file = {
-        buffer: Buffer.from('fake-image'),
-        mimetype: 'image/jpeg',
-        originalname: 'photo.jpg',
-        size: 1000,
-      } as Express.Multer.File;
-
-      const result = await service.uploadPhoto(user, 'd1', file);
+      const result = await service.uploadPhoto(
+        { id: 'u1' } as Identity,
+        'd1',
+        file,
+      );
 
       expect(result).toEqual(updatedDog);
       expect(repository.getDogById).toHaveBeenCalledWith('d1', 'u1');
-      expect(photoService.processAndSavePhoto).toHaveBeenCalledWith('d1', file);
-      expect(photoService.deletePhotoFile).toHaveBeenCalledWith(
-        '/uploads/dogs/old-photo.webp',
-      );
-      expect(repository.updatePhoto).toHaveBeenCalledWith(
-        'd1',
-        'u1',
-        '/uploads/dogs/d1-new.webp',
-      );
+      expect(photoService.processPhoto).toHaveBeenCalledWith(file);
+      expect(repository.savePhoto).toHaveBeenCalledWith('d1', 'u1', photo);
     });
 
-    it('throws NotFoundException when dog is not owned by user', async () => {
+    it('throws NotFoundException and processes nothing when the dog is not owned by the user', async () => {
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
       const photoService = mock<DogPhotoService>();
       repository.getDogById.mockResolvedValue(null);
 
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
-      const file = {
-        buffer: Buffer.from('fake-image'),
-      } as Express.Multer.File;
-
-      await expect(service.uploadPhoto(user, 'd99', file)).rejects.toThrow(
-        NotFoundException,
+      const service = new DogsService(
+        repository,
+        mock<DogAccessService>(),
+        photoService,
       );
+
+      await expect(
+        service.uploadPhoto({ id: 'u1' } as Identity, 'd99', file),
+      ).rejects.toThrow(NotFoundException);
+      expect(photoService.processPhoto).not.toHaveBeenCalled();
+      expect(repository.savePhoto).not.toHaveBeenCalled();
     });
 
-    it('cleans up newly saved photo file when DB update fails', async () => {
-      const existingDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: '/uploads/dogs/old.webp',
-      });
+    it('throws NotFoundException when the dog was archived or deleted meanwhile', async () => {
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
       const photoService = mock<DogPhotoService>();
+      repository.getDogById.mockResolvedValue(aDog());
+      photoService.processPhoto.mockResolvedValue(photo);
+      repository.savePhoto.mockResolvedValue(null);
 
-      repository.getDogById.mockResolvedValue(existingDog);
-      photoService.processAndSavePhoto.mockResolvedValue(
-        '/uploads/dogs/new.webp',
+      const service = new DogsService(
+        repository,
+        mock<DogAccessService>(),
+        photoService,
       );
-      repository.updatePhoto.mockRejectedValue(new Error('DB failure'));
 
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
-      const file = { buffer: Buffer.from('img') } as Express.Multer.File;
-
-      await expect(service.uploadPhoto(user, 'd1', file)).rejects.toThrow(
-        'DB failure',
-      );
-      expect(photoService.deletePhotoFile).toHaveBeenCalledWith(
-        '/uploads/dogs/new.webp',
-      );
-      expect(photoService.deletePhotoFile).not.toHaveBeenCalledWith(
-        '/uploads/dogs/old.webp',
-      );
+      await expect(
+        service.uploadPhoto({ id: 'u1' } as Identity, 'd1', file),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('deletePhoto', () => {
-    it('deletes photo file and sets photoUrl to null in DB', async () => {
-      const existingDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: '/uploads/dogs/d1-photo.webp',
-      });
-      const updatedDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: null,
-      });
-
+    it('removes the stored photo and clears photoUrl', async () => {
+      const updatedDog = aDog({ photoUrl: null });
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
-      const photoService = mock<DogPhotoService>();
+      repository.removePhoto.mockResolvedValue(updatedDog);
 
-      repository.getDogById.mockResolvedValue(existingDog);
-      repository.updatePhoto.mockResolvedValue(updatedDog);
-
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
-
-      const result = await service.deletePhoto(user, 'd1');
+      const service = new DogsService(repository, mock<DogAccessService>());
+      const result = await service.deletePhoto({ id: 'u1' } as Identity, 'd1');
 
       expect(result).toEqual(updatedDog);
-      expect(repository.getDogById).toHaveBeenCalledWith('d1', 'u1');
-      expect(photoService.deletePhotoFile).toHaveBeenCalledWith(
-        '/uploads/dogs/d1-photo.webp',
-      );
-      expect(repository.updatePhoto).toHaveBeenCalledWith('d1', 'u1', null);
+      expect(repository.removePhoto).toHaveBeenCalledWith('d1', 'u1');
     });
 
     it('throws NotFoundException when dog is not owned by user', async () => {
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
-      const photoService = mock<DogPhotoService>();
-      repository.getDogById.mockResolvedValue(null);
+      repository.removePhoto.mockResolvedValue(null);
 
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
+      const service = new DogsService(repository, mock<DogAccessService>());
 
-      await expect(service.deletePhoto(user, 'd99')).rejects.toThrow(
-        NotFoundException,
+      await expect(
+        service.deletePhoto({ id: 'u1' } as Identity, 'd99'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getPhoto', () => {
+    it('returns the photo the user may see', async () => {
+      const photo = {
+        data: Buffer.from('webp'),
+        mimeType: 'image/webp',
+        etag: 'abc',
+      };
+      const repository = mock<DogRepository>();
+      repository.getPhotoWithAccess.mockResolvedValue(photo);
+
+      const service = new DogsService(repository, mock<DogAccessService>());
+
+      await expect(
+        service.getPhoto({ id: 'trainer' } as Identity, 'd1'),
+      ).resolves.toBe(photo);
+      expect(repository.getPhotoWithAccess).toHaveBeenCalledWith(
+        'd1',
+        'trainer',
       );
+    });
+
+    it('throws NotFoundException for a missing photo or a dog the user may not see', async () => {
+      const repository = mock<DogRepository>();
+      repository.getPhotoWithAccess.mockResolvedValue(null);
+
+      const service = new DogsService(repository, mock<DogAccessService>());
+
+      await expect(
+        service.getPhoto({ id: 'stranger' } as Identity, 'd1'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('deleteDog', () => {
-    it('deletes photo file and removes dog from repository', async () => {
-      const existingDog = aDog({
-        id: 'd1',
-        ownerId: 'u1',
-        photoUrl: '/uploads/dogs/d1-photo.webp',
-      });
+    it('removes the dog from the repository (the photo cascades with it)', async () => {
+      const existingDog = aDog({ photoUrl: '/dogs/d1/photo?v=abc' });
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
-      const photoService = mock<DogPhotoService>();
-
       repository.getDogById.mockResolvedValue(existingDog);
       repository.deleteDog.mockResolvedValue(existingDog);
 
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
-
-      const result = await service.deleteDog(user, 'd1');
+      const service = new DogsService(repository, mock<DogAccessService>());
+      const result = await service.deleteDog({ id: 'u1' } as Identity, 'd1');
 
       expect(result).toEqual(existingDog);
-      expect(photoService.deletePhotoFile).toHaveBeenCalledWith(
-        '/uploads/dogs/d1-photo.webp',
-      );
       expect(repository.deleteDog).toHaveBeenCalledWith('d1', 'u1');
     });
 
     it('throws NotFoundException when dog to delete is not found', async () => {
       const repository = mock<DogRepository>();
-      const dogAccess = mock<DogAccessService>();
-      const photoService = mock<DogPhotoService>();
       repository.getDogById.mockResolvedValue(null);
 
-      const service = new DogsService(repository, dogAccess, photoService);
-      const user = { id: 'u1' } as Identity;
+      const service = new DogsService(repository, mock<DogAccessService>());
 
-      await expect(service.deleteDog(user, 'd99')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.deleteDog({ id: 'u1' } as Identity, 'd99'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

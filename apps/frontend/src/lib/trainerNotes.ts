@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 
 export const GENERAL_NOTE_TARGET = "__general__"
 
@@ -106,8 +107,10 @@ export function useCreateTrainerNote(clientId: string) {
       void queryClient.invalidateQueries({ queryKey: trainerNoteKeys.client(clientId) })
       toast.success("Poznámka je uložená")
     },
-    onError: () => {
-      toast.error("Poznámku se nepodařilo uložit. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Poznámku se nepodařilo uložit. Zkuste to prosím znovu.", {
+        queryClient,
+      })
     },
   })
 }
@@ -122,8 +125,10 @@ export function useUpdateTrainerNote(clientId: string) {
       void queryClient.invalidateQueries({ queryKey: trainerNoteKeys.client(clientId) })
       toast.success("Poznámka je upravená")
     },
-    onError: () => {
-      toast.error("Poznámku se nepodařilo upravit. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Poznámku se nepodařilo upravit. Zkuste to prosím znovu.", {
+        queryClient,
+      })
     },
   })
 }
@@ -138,8 +143,10 @@ export function useTogglePinTrainerNote(clientId: string) {
       void queryClient.invalidateQueries({ queryKey: trainerNoteKeys.client(clientId) })
       toast.success(updated.isPinned ? "Poznámka je připnutá" : "Poznámka je odepnutá")
     },
-    onError: () => {
-      toast.error("Stav připnutí se nepodařilo změnit. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Stav připnutí se nepodařilo změnit. Zkuste to prosím znovu.", {
+        queryClient,
+      })
     },
   })
 }
@@ -153,8 +160,10 @@ export function useDeleteTrainerNote(clientId: string) {
       void queryClient.invalidateQueries({ queryKey: trainerNoteKeys.client(clientId) })
       toast.success("Poznámka je smazaná")
     },
-    onError: () => {
-      toast.error("Poznámku se nepodařilo smazat. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Poznámku se nepodařilo smazat. Zkuste to prosím znovu.", {
+        queryClient,
+      })
     },
   })
 }

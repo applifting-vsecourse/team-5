@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { toast } from "sonner"
 
 import { DesignIcon } from "@/components/DesignIcon"
 import { EditorIcon } from "@/components/EditorIcon"
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ReadReplyReceipt } from "@/components/UnreadReplies"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -195,7 +195,10 @@ function ThreadComposer({
         client.invalidateQueries({ queryKey: dogKeys.all }),
       ])
     },
-    onError: () => toast.error("Zprávu se nepodařilo odeslat. Text zůstal rozepsaný."),
+    onError: (error) =>
+      toastApiError(error, "Zprávu se nepodařilo odeslat. Text zůstal rozepsaný.", {
+        queryClient: client,
+      }),
   })
   const messages = detail.data?.messages ?? []
   const replyRef = useRef<HTMLTextAreaElement>(null)

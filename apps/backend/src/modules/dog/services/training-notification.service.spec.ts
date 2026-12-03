@@ -169,7 +169,13 @@ describe('TrainingNotificationService', () => {
           id: 'log-1',
           title: 'Přivolání v parku',
           dogId: 'dog-1',
-          dog: { id: 'dog-1', name: 'Rex' },
+          dog: {
+            id: 'dog-1',
+            name: 'Rex',
+            ownerId: 'owner-1',
+            isArchived: false,
+            shares: [{ trainerId: 'trainer-1' }],
+          },
         },
         pendingEvents: [
           {
@@ -235,7 +241,13 @@ describe('TrainingNotificationService', () => {
           id: 'log-1',
           title: 'Přivolání v parku',
           dogId: 'dog-1',
-          dog: { id: 'dog-1', name: 'Rex' },
+          dog: {
+            id: 'dog-1',
+            name: 'Rex',
+            ownerId: 'owner-1',
+            isArchived: false,
+            shares: [{ trainerId: 'trainer-1' }],
+          },
         },
         pendingEvents: [
           {
@@ -256,6 +268,167 @@ describe('TrainingNotificationService', () => {
     expect(sent).toBe(0);
     expect(emailService.sendEmail).not.toHaveBeenCalled();
     expect(repository.clearEvents).toHaveBeenCalledWith('notif-1', ['evt-1']);
+  });
+
+  it('drops pending digest events without emailing if the dog share was removed', async () => {
+    const { service, repository, emailService } = createService();
+    const flushTime = new Date('2026-11-19T13:01:00Z');
+    repository.findDueDigests.mockResolvedValue([
+      {
+        id: 'notif-1',
+        workoutLogId: 'log-1',
+        recipientId: 'trainer-1',
+        lastSentAt: new Date('2026-11-19T12:00:00Z'),
+        nextDigestAt: new Date('2026-11-19T13:00:00Z'),
+        createdAt: new Date('2026-11-19T12:00:00Z'),
+        updatedAt: new Date('2026-11-19T12:20:00Z'),
+        recipient: {
+          id: 'trainer-1',
+          name: 'Veronika Trenérka',
+          email: 'veronika@example.test',
+          emailNotificationsEnabled: true,
+        },
+        workoutLog: {
+          id: 'log-1',
+          title: 'Přivolání v parku',
+          dogId: 'dog-1',
+          dog: {
+            id: 'dog-1',
+            name: 'Rex',
+            ownerId: 'owner-1',
+            isArchived: false,
+            shares: [],
+          },
+        },
+        pendingEvents: [
+          {
+            id: 'evt-1',
+            notificationId: 'notif-1',
+            kind: TrainingNotificationKind.CLIENT_MESSAGE,
+            actorId: 'owner-1',
+            actor: { id: 'owner-1', name: 'Jan Novák' },
+            text: 'Soukromá poznámka',
+            createdAt: new Date('2026-11-19T12:20:00Z'),
+          },
+        ],
+      },
+    ]);
+
+    const sent = await service.flushDueDigests(flushTime);
+
+    expect(sent).toBe(0);
+    expect(emailService.sendEmail).not.toHaveBeenCalled();
+    expect(repository.clearEvents).toHaveBeenCalledWith('notif-1', ['evt-1']);
+    expect(repository.markDigestSent).not.toHaveBeenCalled();
+  });
+
+  it('drops pending trainer digest events without emailing if the dog was archived', async () => {
+    const { service, repository, emailService } = createService();
+    const flushTime = new Date('2026-11-19T13:01:00Z');
+    repository.findDueDigests.mockResolvedValue([
+      {
+        id: 'notif-1',
+        workoutLogId: 'log-1',
+        recipientId: 'trainer-1',
+        lastSentAt: new Date('2026-11-19T12:00:00Z'),
+        nextDigestAt: new Date('2026-11-19T13:00:00Z'),
+        createdAt: new Date('2026-11-19T12:00:00Z'),
+        updatedAt: new Date('2026-11-19T12:20:00Z'),
+        recipient: {
+          id: 'trainer-1',
+          name: 'Veronika Trenérka',
+          email: 'veronika@example.test',
+          emailNotificationsEnabled: true,
+        },
+        workoutLog: {
+          id: 'log-1',
+          title: 'Přivolání v parku',
+          dogId: 'dog-1',
+          dog: {
+            id: 'dog-1',
+            name: 'Rex',
+            ownerId: 'owner-1',
+            isArchived: true,
+            shares: [{ trainerId: 'trainer-1' }],
+          },
+        },
+        pendingEvents: [
+          {
+            id: 'evt-1',
+            notificationId: 'notif-1',
+            kind: TrainingNotificationKind.CLIENT_MESSAGE,
+            actorId: 'owner-1',
+            actor: { id: 'owner-1', name: 'Jan Novák' },
+            text: 'Zpráva před archivací',
+            createdAt: new Date('2026-11-19T12:20:00Z'),
+          },
+        ],
+      },
+    ]);
+
+    const sent = await service.flushDueDigests(flushTime);
+
+    expect(sent).toBe(0);
+    expect(emailService.sendEmail).not.toHaveBeenCalled();
+    expect(repository.clearEvents).toHaveBeenCalledWith('notif-1', ['evt-1']);
+    expect(repository.markDigestSent).not.toHaveBeenCalled();
+  });
+
+  it('still sends pending digest to the dog owner even when the dog is archived', async () => {
+    const { service, repository, emailService } = createService();
+    const flushTime = new Date('2026-11-19T13:01:00Z');
+    repository.findDueDigests.mockResolvedValue([
+      {
+        id: 'notif-owner',
+        workoutLogId: 'log-1',
+        recipientId: 'owner-1',
+        lastSentAt: new Date('2026-11-19T12:00:00Z'),
+        nextDigestAt: new Date('2026-11-19T13:00:00Z'),
+        createdAt: new Date('2026-11-19T12:00:00Z'),
+        updatedAt: new Date('2026-11-19T12:20:00Z'),
+        recipient: {
+          id: 'owner-1',
+          name: 'Jan Novák',
+          email: 'jan@example.test',
+          emailNotificationsEnabled: true,
+        },
+        workoutLog: {
+          id: 'log-1',
+          title: 'Přivolání v parku',
+          dogId: 'dog-1',
+          dog: {
+            id: 'dog-1',
+            name: 'Rex',
+            ownerId: 'owner-1',
+            isArchived: true,
+            shares: [],
+          },
+        },
+        pendingEvents: [
+          {
+            id: 'evt-owner-1',
+            notificationId: 'notif-owner',
+            kind: TrainingNotificationKind.TRAINER_REPLY,
+            actorId: 'trainer-1',
+            actor: { id: 'trainer-1', name: 'Veronika Trenérka' },
+            text: 'Zpětná vazba od trenéra',
+            createdAt: new Date('2026-11-19T12:20:00Z'),
+          },
+        ],
+      },
+    ]);
+
+    const sent = await service.flushDueDigests(flushTime);
+
+    expect(sent).toBe(1);
+    expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+    expect(emailService.sendEmail.mock.calls[0][0]).toBe('jan@example.test');
+    expect(repository.markDigestSent).toHaveBeenCalledWith(
+      'notif-owner',
+      ['evt-owner-1'],
+      flushTime,
+      new Date(flushTime.getTime() + NOTIFICATION_COOLDOWN_MS),
+    );
   });
 
   it('enqueues a digest when the immediate email send fails', async () => {

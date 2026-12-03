@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type CSSProperties } from "react"
+﻿import { useEffect, useRef, useState, type CSSProperties } from "react"
 import {
   closestCenter,
   DndContext,
@@ -20,7 +20,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronUp, Target } from "lucide-react"
 import { useForm } from "react-hook-form"
-import { toast } from "sonner"
 
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
@@ -39,6 +38,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import { dogColorClass } from "@/lib/dogColors"
 import { dogKeys } from "@/lib/dogKeys"
 import { cn } from "@/lib/utils"
@@ -188,11 +188,13 @@ function StepForm({
   initial,
   isPending,
   onSave,
+  onDirtyChange,
   isReadOnly,
 }: {
   initial?: PlanBlock
   isPending: boolean
   onSave: (values: ExerciseFormValues) => void
+  onDirtyChange?: (isDirty: boolean) => void
   isReadOnly: boolean
 }) {
   const form = useForm<ExerciseFormValues>({
@@ -204,6 +206,13 @@ function StepForm({
       durationMinutes: initial?.durationMinutes ?? 5,
     },
   })
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [isDirty, onDirtyChange])
   return (
     <Form {...form}>
       <form
@@ -314,6 +323,7 @@ export function SessionEditor({
   hasSavedPlanChanges = false,
   onPlanSaved,
   onReturnToRecord,
+  onDirtyChange,
 }: {
   session: TrainingSession
   sessions: TrainingSession[]
@@ -327,9 +337,11 @@ export function SessionEditor({
   hasSavedPlanChanges?: boolean
   onPlanSaved?: () => void
   onReturnToRecord?: () => void
+  onDirtyChange?: (isDirty: boolean) => void
 }) {
   const client = useQueryClient()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
+  const [isStepDirty, setStepDirty] = useState(false)
   const [parentForNew, setParentForNew] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<PlanBlock | null>(null)
   const [isLibraryOpen, setLibrary] = useState(false)
@@ -358,11 +370,15 @@ export function SessionEditor({
     },
     onSuccess: async () => {
       await refresh()
+      setStepDirty(false)
       setStep(null)
       setParentForNew(null)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Krok se nepodařilo uložit. Změny zůstaly ve formuláři."),
+    onError: (error) =>
+      toastApiError(error, "Krok se nepodařilo uložit. Změny zůstaly ve formuláři.", {
+        queryClient: client,
+      }),
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) =>
@@ -371,7 +387,8 @@ export function SessionEditor({
       await refresh()
       onPlanSaved?.()
     },
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
   })
   const remove = useMutation({
     mutationFn: (id: string) => deletePlanBlock(id),
@@ -380,7 +397,8 @@ export function SessionEditor({
       setDeleting(null)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Krok se nepodařilo odebrat."),
+    onError: (error) =>
+      toastApiError(error, "Krok se nepodařilo odebrat.", { queryClient: client }),
   })
   const rename = useMutation({
     mutationFn: () => api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
@@ -389,7 +407,8 @@ export function SessionEditor({
       setRenaming(false)
       onPlanSaved?.()
     },
-    onError: () => toast.error("Název se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Název se nepodařilo uložit.", { queryClient: client }),
   })
   const pause = useMutation({
     mutationFn: () =>
@@ -405,7 +424,8 @@ export function SessionEditor({
       await refresh()
       onPlanSaved?.()
     },
-    onError: () => toast.error("Pauzu se nepodařilo přidat."),
+    onError: (error) =>
+      toastApiError(error, "Pauzu se nepodařilo přidat.", { queryClient: client }),
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -415,6 +435,15 @@ export function SessionEditor({
   const roots = blocks.filter((block) => !block.parentId)
   const isBusy =
     save.isPending || remove.isPending || reorder.isPending || pause.isPending || isLibraryBusy
+  const isRenameDirty = isRenaming && title !== session.title
+  const hasUnsavedChanges =
+    (step !== null && isStepDirty && !save.isPending) || (isRenameDirty && !rename.isPending)
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [hasUnsavedChanges, onDirtyChange])
   const siblingsOf = (block: PlanBlock) =>
     blocks.filter((item) => (item.parentId ?? null) === (block.parentId ?? null))
   const moveSibling = (block: PlanBlock, delta: number) => {
@@ -723,8 +752,10 @@ export function SessionEditor({
 
         <EditorSheet
           isOpen={step !== null}
+          isDirty={isStepDirty && !save.isPending}
           onOpenChange={(isOpen) => {
             if (!isOpen && !save.isPending) {
+              setStepDirty(false)
               setStep(null)
               setParentForNew(null)
             }
@@ -750,6 +781,7 @@ export function SessionEditor({
               initial={step === "new" ? undefined : step}
               isPending={save.isPending}
               onSave={(values) => save.mutate(values)}
+              onDirtyChange={setStepDirty}
               isReadOnly={isReadOnly}
             />
           )}
@@ -838,7 +870,10 @@ export function SessionEditor({
         )}
         <EditorSheet
           isOpen={isRenaming}
-          onOpenChange={setRenaming}
+          isDirty={isRenameDirty && !rename.isPending}
+          onOpenChange={(isOpen) => {
+            if (!rename.isPending) setRenaming(isOpen)
+          }}
           title="Název tréninku"
           description={goal.title}
         >

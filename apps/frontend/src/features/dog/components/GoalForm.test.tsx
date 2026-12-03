@@ -51,7 +51,6 @@ describe("GoalForm", () => {
       await waitFor(() =>
         expect(mode === "schedule" ? onSchedule : onSubmit).toHaveBeenCalledWith(
           expect.objectContaining({ discipline: "Agility" }),
-          expect.anything(),
         ),
       )
     },
@@ -83,10 +82,7 @@ describe("GoalForm", () => {
     expect(screen.getByText("Disciplínu se nepodařilo přidat. Zkus to znovu.")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Uložit" }))
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({ discipline: "Poslušnost" }),
-        expect.anything(),
-      ),
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ discipline: "Poslušnost" })),
     )
   })
 
@@ -106,14 +102,11 @@ describe("GoalForm", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith(
-        {
-          title: "Spolehlivá chůze u nohy",
-          discipline: "Poslušnost",
-          principle: "Pes jde u levé nohy.",
-        },
-        expect.anything(),
-      )
+      expect(onSubmit).toHaveBeenCalledWith({
+        title: "Spolehlivá chůze u nohy",
+        discipline: "Poslušnost",
+        principle: "Pes jde u levé nohy.",
+      })
     })
   })
 
@@ -140,10 +133,11 @@ describe("GoalForm", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith(
-        { title: "Slalom", discipline: "Agility", principle: "" },
-        expect.anything(),
-      )
+      expect(onSubmit).toHaveBeenCalledWith({
+        title: "Slalom",
+        discipline: "Agility",
+        principle: "",
+      })
     })
   })
 
@@ -182,10 +176,7 @@ describe("GoalForm", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith(
-        { title: "Pac", discipline: "", principle: "" },
-        expect.anything(),
-      )
+      expect(onSubmit).toHaveBeenCalledWith({ title: "Pac", discipline: "", principle: "" })
     })
   })
 
@@ -206,10 +197,7 @@ describe("GoalForm", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith(
-        { title: "Chůze", discipline: "", principle: "" },
-        expect.anything(),
-      )
+      expect(onSubmit).toHaveBeenCalledWith({ title: "Chůze", discipline: "", principle: "" })
     })
   })
 
@@ -248,10 +236,7 @@ describe("GoalForm", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith(
-        { title: "Chůze", discipline: "", principle: "" },
-        expect.anything(),
-      )
+      expect(onSubmit).toHaveBeenCalledWith({ title: "Chůze", discipline: "", principle: "" })
     })
   })
 

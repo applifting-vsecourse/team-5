@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { apiFieldErrors } from "@/lib/api-errors"
 import { todayCalendarDate } from "@/lib/calendarDate"
 import { validateDogPhoto } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
@@ -41,6 +42,8 @@ export const DOG_COLORS = [
 
 export const DEFAULT_DISCIPLINES = ["Canicross", "Nosework", "Poslušnost"] as const
 export const AVAILABLE_DISCIPLINES = DEFAULT_DISCIPLINES
+
+const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
 
 export function getFirstUnusedColor(existingDogs?: { color: number }[]): number {
   if (!existingDogs || existingDogs.length === 0) return 1
@@ -239,6 +242,8 @@ export function CreateDogDialog({
         handleOpenChange(false)
         onSuccess?.(newDog)
       },
+      // The hook has toasted; a 400 on a field is also shown next to it.
+      onError: (error) => setErrors(apiFieldErrors(error, DOG_FIELDS)),
     })
   }
 

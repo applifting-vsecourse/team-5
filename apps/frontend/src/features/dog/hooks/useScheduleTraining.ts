@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { HTTPError } from "ky"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { formatDayAccusative, type CalendarDate } from "@/lib/calendarDate"
 import { weekKeys } from "@/lib/weekKeys"
 
@@ -23,15 +23,11 @@ export function useScheduleTraining(goalId: string) {
     },
     onError: (error) => {
       // 409: someone planned it meanwhile (e.g. in another tab).
-      const isAlreadyPlanned = error instanceof HTTPError && error.response.status === 409
-      toast.error(
-        isAlreadyPlanned
-          ? "Na tento den už má cíl trénink. Pro další trénink vyberte jiný den."
-          : "Trénink se nepodařilo naplánovat. Zkuste to prosím znovu.",
-      )
-      if (isAlreadyPlanned) {
-        void queryClient.invalidateQueries({ queryKey: dogKeys.goalTrainings(goalId) })
-      }
+      toastApiError(error, "Trénink se nepodařilo naplánovat. Zkuste to prosím znovu.", {
+        messages: { 409: "Na tento den už má cíl trénink. Pro další trénink vyberte jiný den." },
+        refresh: [dogKeys.goalTrainings(goalId)],
+        queryClient,
+      })
     },
   })
 }

@@ -114,7 +114,10 @@ model Dog {
   birthDate          String?             @db.VarChar(10)
   weightKg           Float?
   color              Int
+  // Versioned API path of the photo (`/dogs/<id>/photo?v=<etag>`), or null.
+  // The bytes live in DogPhoto (ADR 0003).
   photoUrl           String?             @db.VarChar(500)
+  photo              DogPhoto?
   ownerId            String
   owner              User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   isArchived         Boolean             @default(false)
@@ -132,6 +135,19 @@ model Dog {
 
   @@index([ownerId])
   @@map("dog")
+}
+
+// The dog's profile photo as a 500×500 WebP (ADR 0003). A separate table so
+// that loading dogs never pulls the image bytes along.
+model DogPhoto {
+  dogId     String   @id
+  dog       Dog      @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  data      Bytes
+  mimeType  String   @default("image/webp") @db.VarChar(50)
+  etag      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@map("dog_photo")
 }
 
 enum GoalStatus {

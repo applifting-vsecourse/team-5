@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { DesignIcon } from "@/components/DesignIcon"
@@ -8,6 +7,7 @@ import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { toastApiError } from "@/lib/api-errors"
 
 import { authAccountsQueryOptions } from "@/features/auth/api/authAccountsQueryOptions"
 import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
@@ -166,8 +166,11 @@ export function AccountPage() {
                   disabled={signOut.isPending}
                   onClick={() =>
                     signOut.mutate(undefined, {
-                      onError: () =>
-                        toast.error("Odhlášení se nezdařilo. Zkontrolujte připojení k síti."),
+                      onError: (error) =>
+                        toastApiError(
+                          error,
+                          "Odhlášení se nezdařilo. Zkontrolujte připojení k síti.",
+                        ),
                     })
                   }
                 >

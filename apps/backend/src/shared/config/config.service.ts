@@ -2,10 +2,12 @@ import { Env } from '@applifting-io/nestjs-decorated-config';
 import { Injectable } from '@nestjs/common';
 import {
   IsBoolean,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsSemVer,
   IsUrl,
+  Min,
 } from 'class-validator';
 
 /**
@@ -104,4 +106,45 @@ export class Config {
   @Env('GOOGLE_CLIENT_SECRET')
   @IsOptional()
   readonly googleClientSecret?: string;
+
+  @Env('DATABASE_URL')
+  @IsOptional()
+  readonly databaseUrl?: string;
+
+  @Env('BACKUP_S3_ENDPOINT')
+  @IsOptional()
+  readonly backupS3Endpoint?: string;
+
+  @Env('BACKUP_S3_BUCKET')
+  @IsOptional()
+  readonly backupS3Bucket?: string;
+
+  @Env('BACKUP_S3_REGION', { defaultValue: 'auto', expose: true })
+  @IsOptional()
+  readonly backupS3Region!: string;
+
+  @Env('BACKUP_S3_ACCESS_KEY_ID')
+  @IsOptional()
+  readonly backupS3AccessKeyId?: string;
+
+  @Env('BACKUP_S3_SECRET_ACCESS_KEY')
+  @IsOptional()
+  readonly backupS3SecretAccessKey?: string;
+
+  @Env('BACKUP_RETENTION_DAYS', { defaultValue: 14, expose: true })
+  @IsOptional()
+  readonly backupRetentionDays!: number;
+
+  @Env('BACKUP_INTERVAL_HOURS', { defaultValue: 24, expose: true })
+  @IsOptional()
+  readonly backupIntervalHours!: number;
+  @Env('RATE_LIMIT_TTL_MS', { expose: true, defaultValue: 60_000 })
+  @IsInt()
+  @Min(1)
+  readonly rateLimitTtlMs!: number;
+
+  @Env('RATE_LIMIT_MAX', { expose: true, defaultValue: 120 })
+  @IsInt()
+  @Min(1)
+  readonly rateLimitMax!: number;
 }

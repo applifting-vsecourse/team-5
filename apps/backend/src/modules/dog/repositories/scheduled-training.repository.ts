@@ -38,12 +38,16 @@ export class ScheduledTrainingRepository {
       },
       include: {
         workoutLog: { select: { id: true, successRate: true } },
-        dog: { select: { id: true, name: true, color: true } },
+        dog: {
+          select: { id: true, name: true, color: true, isArchived: true },
+        },
         goal: {
           select: {
             id: true,
             title: true,
             discipline: true,
+            status: true,
+            disciplineEntity: { select: { isArchived: true } },
             sessions: {
               where: { isArchived: false },
               select: { id: true },
@@ -55,6 +59,7 @@ export class ScheduledTrainingRepository {
           select: {
             id: true,
             title: true,
+            isArchived: true,
             steps: {
               select: {
                 id: true,
@@ -72,6 +77,16 @@ export class ScheduledTrainingRepository {
     });
     return rows.map((row) => ({
       ...row,
+      canScheduleAgain:
+        !row.dog.isArchived &&
+        row.goal.status === GoalStatus.ACTIVE &&
+        !row.goal.disciplineEntity.isArchived &&
+        !row.training.isArchived,
+      dog: {
+        id: row.dog.id,
+        name: row.dog.name,
+        color: row.dog.color,
+      },
       training: {
         ...row.training,
         position: Math.max(
