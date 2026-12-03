@@ -136,7 +136,9 @@ export function NewGoalPage({
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}
             onSubmit={async (values) => {
-              const goal = await create.mutateAsync(values)
+              const goal = await new Promise<{ id: string }>((resolve, reject) => {
+                create.mutate(values, { onSuccess: resolve, onError: reject })
+              })
               blocker.allowNextNavigation()
               setFormDirty(false)
               void navigate({
