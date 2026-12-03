@@ -53,6 +53,7 @@ type GoalFormProps = {
   onApplyTemplate?: (templateId: string) => void
   isApplyingTemplate?: boolean
   isDeadlineVisible?: boolean
+  isDisciplineRequired?: boolean
 }
 
 // Radix Select rejects an empty item value, so "none" gets a stand-in that
@@ -74,6 +75,7 @@ function GoalTemplateChoices({
     <div className="pt-3">
       <Button
         type="button"
+        variant="outline"
         className="min-h-11 w-full"
         disabled={isDisabled}
         onClick={() => setOpen(true)}
@@ -136,6 +138,7 @@ export function GoalForm({
   onApplyTemplate,
   isApplyingTemplate = false,
   isDeadlineVisible = true,
+  isDisciplineRequired = false,
 }: GoalFormProps) {
   const [addedDisciplines, setAddedDisciplines] = useState<string[]>([])
   const [isAddingDiscipline, setIsAddingDiscipline] = useState(false)
@@ -282,7 +285,9 @@ export function GoalForm({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
+                        {!isDisciplineRequired && (
+                          <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
+                        )}
                         {disciplineOptions.map((discipline) => (
                           <SelectItem
                             key={discipline}

@@ -738,9 +738,12 @@ const RECALL_TEMPLATE = {
   criterion: 'Z deseti přivolání přijde aspoň osm napoprvé.',
   trainings: [
     {
+      id: 'seed-template-training-1',
       title: 'Krátké přivolání',
+      isArchived: false,
       steps: [
         {
+          id: 'seed-template-step-1',
           title: 'Přivolání z krátké vzdálenosti',
           durationMinutes: 5,
           instruction: 'Pes sedí, odejdi pár kroků a zavolej.',
@@ -748,6 +751,7 @@ const RECALL_TEMPLATE = {
           subSteps: [],
         },
         {
+          id: 'seed-template-step-2',
           title: 'Přivolání s rozptýlením',
           durationMinutes: 8,
           instruction: 'Zavolej, když pes čichá k zemi.',

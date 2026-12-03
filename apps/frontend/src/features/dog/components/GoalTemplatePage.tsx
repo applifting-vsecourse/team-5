@@ -10,6 +10,9 @@ import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
+import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
+import { toastApiError } from "@/lib/api-errors"
 
 import type { Dog, DogGoal, GoalFormValues } from "@/features/dog/api/dogSchemas"
 import {
@@ -17,6 +20,8 @@ import {
   goalTemplateKeys,
   goalTemplateQueryOptions,
   isTemplatableDiscipline,
+  ownGoalTemplatesQueryOptions,
+  sameDiscipline,
   updateGoalTemplate,
   type GoalTemplateContent,
   type GoalTemplateDetail,
@@ -58,16 +63,29 @@ export function GoalTemplatePage({ templateId }: { templateId: string }) {
 function TemplateBody({ template }: { template: GoalTemplateDetail }) {
   const navigate = useNavigate()
   const client = useQueryClient()
+  const ownTemplates = useQuery(ownGoalTemplatesQueryOptions())
   const contentRef = useRef(template.content)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [isEditing, setEditing] = useState(false)
+  const [isGoalFormDirty, setGoalFormDirty] = useState(false)
+  const [isSessionDirty, setSessionDirty] = useState(false)
   const [isNewTrainingOpen, setNewTraining] = useState(false)
   const [title, setTitle] = useState("")
   const [titleError, setTitleError] = useState("")
-  const [disciplines, setDisciplines] = useState([template.discipline])
+  const [addedDisciplines, setAddedDisciplines] = useState<string[]>([])
   useEffect(() => {
     contentRef.current = template.content
   }, [template.content])
+
+  const disciplines = [
+    template.discipline,
+    ...(ownTemplates.data ?? []).map((item) => item.discipline),
+    ...addedDisciplines,
+  ].reduce<string[]>((list, name) => {
+    if (!isTemplatableDiscipline(name)) return list
+    if (list.some((existing) => sameDiscipline(existing, name))) return list
+    return [...list, name.trim()]
+  }, [])
 
   const persist = async (
     content: GoalTemplateContent,
@@ -121,16 +139,22 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       )
     },
     onSuccess: () => {
+      blocker.allowNextNavigation()
+      setGoalFormDirty(false)
       setEditing(false)
       toast.success("Změny jsou uložené")
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : ""
-      toast.error(
-        message.startsWith("Nastav")
-          ? message
-          : "Vzor se nepodařilo uložit. Zkontroluj název a disciplínu.",
-      )
+      if (error instanceof Error && error.message.startsWith("Nastav")) {
+        toast.error(error.message)
+        return
+      }
+      toastApiError(error, "Vzor se nepodařilo uložit. Zkontroluj název a disciplínu.", {
+        queryClient: client,
+        messages: {
+          409: "Vzor s tímhle názvem už v téhle disciplíně existuje.",
+        },
+      })
     },
   })
   const createTraining = useMutation({
@@ -139,20 +163,27 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       return persist(next.content).then(() => next.id)
     },
     onSuccess: (id) => {
+      blocker.allowNextNavigation()
       setNewTraining(false)
       setTitle("")
+      setTitleError("")
       setSessionId(id)
     },
-    onError: () => toast.error("Trénink se nepodařilo vytvořit. Zkus to znovu."),
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo vytvořit. Zkus to znovu.", {
+        queryClient: client,
+      }),
   })
   const archiveTraining = useMutation({
     mutationFn: (id: string) => persist(archiveTemplateTraining(contentRef.current, id)),
     onSuccess: () => toast.success("Trénink byl odstraněn ze vzoru"),
-    onError: () => toast.error("Trénink se nepodařilo odstranit."),
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo odstranit.", { queryClient: client }),
   })
   const reorderTrainings = useMutation({
     mutationFn: (ids: string[]) => persist(reorderTemplateTrainings(contentRef.current, ids)),
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
+    onError: (error) =>
+      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
   })
   const remove = useMutation({
     mutationFn: () => deleteGoalTemplate(template.id),
@@ -160,14 +191,30 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       await client.invalidateQueries({
         predicate: (query) => query.queryKey.includes("goal-templates"),
       })
+      blocker.allowNextNavigation()
       toast.success("Vzor je smazaný")
       void navigate({ to: "/templates" })
     },
-    onError: () => toast.error("Vzor se nepodařilo smazat."),
+    onError: (error) =>
+      toastApiError(error, "Vzor se nepodařilo smazat.", { queryClient: client }),
   })
 
   const sessions = contentToSessions(template.id, template.content)
   const selected = sessions.find((session) => session.id === sessionId)
+  const isNewTrainingDirty =
+    isNewTrainingOpen && title.trim().length > 0 && !createTraining.isPending
+  const hasUnsavedChanges =
+    (isEditing && isGoalFormDirty && !saveMeta.isPending) ||
+    isNewTrainingDirty ||
+    (Boolean(selected) && isSessionDirty)
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  const unsavedChangesDialog = (
+    <UnsavedChangesDialog
+      isOpen={blocker.isBlocked}
+      onCancel={blocker.reset}
+      onDiscard={blocker.proceed}
+    />
+  )
   const dog: Dog = {
     id: `template-${template.id}`,
     name: "Vzor",
@@ -195,17 +242,21 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
 
   if (selected) {
     return (
-      <SessionEditor
-        key={selected.id}
-        session={selected}
-        sessions={sessions}
-        dog={dog}
-        goal={goal}
-        isReadOnly={selected.isArchived}
-        canSchedule={false}
-        commands={commands}
-        onBack={() => setSessionId(null)}
-      />
+      <>
+        <SessionEditor
+          key={selected.id}
+          session={selected}
+          sessions={sessions}
+          dog={dog}
+          goal={goal}
+          isReadOnly={selected.isArchived}
+          canSchedule={false}
+          commands={commands}
+          onBack={() => setSessionId(null)}
+          onDirtyChange={setSessionDirty}
+        />
+        {unsavedChangesDialog}
+      </>
     )
   }
 
@@ -283,8 +334,12 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       />
       <EditorSheet
         isOpen={isEditing}
+        isDirty={isGoalFormDirty && !saveMeta.isPending}
         onOpenChange={(isOpen) => {
-          if (!saveMeta.isPending) setEditing(isOpen)
+          if (!saveMeta.isPending) {
+            if (!isOpen) setGoalFormDirty(false)
+            setEditing(isOpen)
+          }
         }}
         title="Upravit vzor"
         description={template.discipline}
@@ -293,13 +348,13 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
           key={template.updatedAt.toISOString()}
           disciplines={disciplines}
           onAddDiscipline={(name) =>
-            setDisciplines((current) =>
-              current.some((item) => item.toLowerCase() === name.toLowerCase())
-                ? current
-                : [...current, name],
+            setAddedDisciplines((current) =>
+              current.some((item) => sameDiscipline(item, name)) ? current : [...current, name],
             )
           }
+          onDirtyChange={setGoalFormDirty}
           isDeadlineVisible={false}
+          isDisciplineRequired
           defaultValues={{
             title: template.title,
             discipline: template.discipline,
@@ -307,14 +362,29 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
             criterion: template.content.criterion ?? "",
           }}
           isPending={saveMeta.isPending}
-          onSubmit={(values) => saveMeta.mutate(values)}
+          onSubmit={async (values) => {
+            await new Promise<void>((resolve, reject) => {
+              saveMeta.mutate(values, {
+                onSuccess: () => resolve(),
+                onError: reject,
+              })
+            })
+          }}
           submitLabel="Uložit změny"
         />
       </EditorSheet>
       <EditorSheet
         isOpen={isNewTrainingOpen}
+        isDirty={isNewTrainingDirty}
         onOpenChange={(isOpen) => {
-          if (!createTraining.isPending) setNewTraining(isOpen)
+          if (!createTraining.isPending) {
+            setNewTraining(isOpen)
+            if (!isOpen) {
+              setTitle("")
+              setTitleError("")
+              blocker.allowNextNavigation()
+            }
+          }
         }}
         title="Nový trénink"
         description={template.title}
@@ -358,6 +428,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
           </Button>
         </form>
       </EditorSheet>
+      {unsavedChangesDialog}
     </>
   )
 }

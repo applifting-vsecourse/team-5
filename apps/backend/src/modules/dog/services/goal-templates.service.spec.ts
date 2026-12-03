@@ -225,10 +225,6 @@ describe('GoalTemplatesService', () => {
 
   it('replaces only the template, not goals copied from it', async () => {
     const { service, templates } = setup();
-    templates.disciplineForName.mockResolvedValue({
-      id: 'discipline-poslusnost',
-      name: 'Poslušnost',
-    });
     templates.replaceOwned.mockResolvedValue({
       template: template({ title: 'Nový název', discipline: 'Poslušnost' }),
     });
@@ -257,7 +253,7 @@ describe('GoalTemplatesService', () => {
       expect.objectContaining({
         trainerId: 'trainer',
         templateId: 'tpl-1',
-        disciplineId: 'discipline-poslusnost',
+        disciplineName: 'Poslušnost',
         title: 'Nový název',
       }),
     );

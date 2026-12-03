@@ -104,8 +104,8 @@ describe('goal template content', () => {
     });
   });
 
-  it('fills missing template ids and keeps ones already stored', () => {
-    const parsed = parseGoalTemplateContent({
+  it('fills missing template ids deterministically and keeps ones already stored', () => {
+    const raw = {
       version: 1,
       principle: null,
       criterion: null,
@@ -124,9 +124,11 @@ describe('goal template content', () => {
           ],
         },
       ],
-    });
+    };
+    const parsed = parseGoalTemplateContent(raw);
+    const parsedAgain = parseGoalTemplateContent(raw);
 
-    expect(parsed.trainings[0]?.id).toEqual(expect.any(String));
+    expect(parsed.trainings[0]?.id).toBe(parsedAgain.trainings[0]?.id);
     expect(parsed.trainings[0]?.id).not.toBe('kept');
     expect(parsed.trainings[0]?.isArchived).toBe(true);
     expect(parsed.trainings[0]?.steps[0]?.id).toBe('kept');

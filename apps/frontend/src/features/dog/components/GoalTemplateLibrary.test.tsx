@@ -30,13 +30,21 @@ describe("groupTemplates", () => {
         stepCount: 1,
         updatedAt,
       },
+      {
+        id: "d",
+        title: "Delta",
+        discipline: "Přivolání",
+        trainingCount: 1,
+        stepCount: 1,
+        updatedAt,
+      },
     ])
 
     expect(
       groups.map(([discipline, items]) => [discipline, items.map((item) => item.title)]),
     ).toEqual([
       ["Poslušnost", ["Alfa", "Gama"]],
-      ["přivolání", ["Beta"]],
+      ["přivolání", ["Beta", "Delta"]],
     ])
   })
 })

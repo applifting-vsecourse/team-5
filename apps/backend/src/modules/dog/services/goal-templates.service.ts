@@ -134,12 +134,10 @@ export class GoalTemplatesService {
     }
     const owned = await this.templates.findOwned(user.id, templateId);
     if (!owned) throw new NotFoundException('Goal template not found');
-    const discipline = await this.templates.disciplineForName(input.discipline);
     const saved = await this.templates.replaceOwned({
       trainerId: user.id,
       templateId,
-      disciplineId: discipline.id,
-      disciplineName: discipline.name,
+      disciplineName: input.discipline.trim(),
       title: input.title.trim(),
       content: draftContent(input),
     });
@@ -247,7 +245,10 @@ function draftContent(input: TemplateDraft): GoalTemplateContent {
         })),
       })),
     });
-  } catch {
-    throw new BadRequestException('The template content is not valid');
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new BadRequestException('Obsah vzoru není platný.');
+    }
+    throw error;
   }
 }

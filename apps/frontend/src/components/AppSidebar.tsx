@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router"
-import { Volume2 } from "lucide-react"
+import { Library, Volume2 } from "lucide-react"
 
 import { ClickerToolDialog } from "@/components/ClickerToolDialog"
 import { DesignIcon } from "@/components/DesignIcon"
@@ -62,7 +62,14 @@ export function AppSidebar({
                   : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
-              <DesignIcon name={`sidebar-${item.icon}`} />
+              {item.to === "/templates" ? (
+                <Library
+                  className="size-5 shrink-0"
+                  aria-hidden
+                />
+              ) : (
+                <DesignIcon name={`sidebar-${item.icon}`} />
+              )}
               {item.label}
               {(item.to === "/history" || item.to === (isTrainer ? "/clients" : "/week")) && (
                 <UnreadNavDot />

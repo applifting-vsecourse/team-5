@@ -120,18 +120,20 @@ export function parseGoalTemplateContent(value: unknown): GoalTemplateContent {
     version: 1,
     principle: raw.principle,
     criterion: raw.criterion,
-    trainings: raw.trainings.map((training) => ({
-      id: training.id ?? randomUUID(),
+    trainings: raw.trainings.map((training, trainingIndex) => ({
+      id: training.id ?? `legacy-training-${trainingIndex}`,
       title: training.title,
       isArchived: training.isArchived,
-      steps: training.steps.map((step) => ({
-        id: step.id ?? randomUUID(),
+      steps: training.steps.map((step, stepIndex) => ({
+        id: step.id ?? `legacy-step-${trainingIndex}-${stepIndex}`,
         title: step.title,
         durationMinutes: step.durationMinutes,
         instruction: step.instruction,
         criterion: step.criterion,
-        subSteps: step.subSteps.map((subStep) => ({
-          id: subStep.id ?? randomUUID(),
+        subSteps: step.subSteps.map((subStep, subIndex) => ({
+          id:
+            subStep.id ??
+            `legacy-substep-${trainingIndex}-${stepIndex}-${subIndex}`,
           title: subStep.title,
           durationMinutes: subStep.durationMinutes,
           instruction: subStep.instruction,
@@ -142,7 +144,7 @@ export function parseGoalTemplateContent(value: unknown): GoalTemplateContent {
   });
 }
 
-function freshStep(step: SnapshotStep) {
+function freshStep(step: SnapshotStep): Omit<GoalTemplateStep, 'subSteps'> {
   return {
     id: randomUUID(),
     title: step.title,

@@ -12,18 +12,24 @@ import {
 } from "@/features/dog/api/goalTemplates"
 
 export function groupTemplates(templates: GoalTemplateSummary[]) {
-  const groups = new Map<string, GoalTemplateSummary[]>()
+  const groups = new Map<string, { label: string; items: GoalTemplateSummary[] }>()
   const sorted = [...templates].sort(
     (left, right) =>
-      left.discipline.localeCompare(right.discipline, "cs") ||
+      left.discipline.localeCompare(right.discipline, "cs", { sensitivity: "base" }) ||
       left.title.localeCompare(right.title, "cs"),
   )
   for (const template of sorted) {
-    const list = groups.get(template.discipline) ?? []
-    list.push(template)
-    groups.set(template.discipline, list)
+    const key = template.discipline.trim().toLocaleLowerCase("cs")
+    const entry = groups.get(key)
+    if (entry) {
+      entry.items.push(template)
+    } else {
+      groups.set(key, { label: template.discipline.trim(), items: [template] })
+    }
   }
-  return [...groups.entries()]
+  return [...groups.values()].map(
+    ({ label, items }) => [label, items] as [string, GoalTemplateSummary[]],
+  )
 }
 
 export function GoalTemplateLibrary() {

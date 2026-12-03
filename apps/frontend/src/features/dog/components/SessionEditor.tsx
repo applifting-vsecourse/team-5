@@ -357,6 +357,7 @@ export function SessionEditor({
   const libraryLock = useRef(false)
   const [libraryError, setLibraryError] = useState<string | null>(null)
   const refresh = async () => {
+    if (commands) return
     await Promise.all([
       client.invalidateQueries({ queryKey: dogKeys.all }),
       client.invalidateQueries({ queryKey: weekKeys.all }),

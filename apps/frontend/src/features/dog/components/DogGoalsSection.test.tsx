@@ -143,6 +143,12 @@ describe("DogGoalsSection archive", () => {
         discipline: { id: "d2", name: "Agility" },
         goals: [goalRow("gone", "Ukončená disciplína", "ACTIVE")],
       },
+      {
+        id: "nosework",
+        isArchived: false,
+        discipline: { id: "d3", name: "Nosework" },
+        goals: [goalRow("archived-only", "Archivovaný nosework", "ARCHIVED")],
+      },
     ]
     render(
       <DogGoalsSection
@@ -153,8 +159,10 @@ describe("DogGoalsSection archive", () => {
     const group = screen.getByRole("heading", { name: "Poslušnost" }).closest("section")!
     expect(within(group).getByText("Aktivní cíl")).toBeInTheDocument()
     expect(within(group).queryByText("Starý cíl")).not.toBeInTheDocument()
-    const archive = screen.getByText("Archiv (2)").closest("details")!
+    expect(screen.queryByRole("heading", { name: "Nosework" })).not.toBeInTheDocument()
+    const archive = screen.getByText("Archiv (3)").closest("details")!
     expect(within(archive).getByText("Starý cíl")).toBeInTheDocument()
     expect(within(archive).getByText("Ukončená disciplína")).toBeInTheDocument()
+    expect(within(archive).getByText("Archivovaný nosework")).toBeInTheDocument()
   })
 })

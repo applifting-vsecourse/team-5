@@ -56,27 +56,32 @@ export class ApplyGoalTemplateDto {
 }
 
 class TemplateSubStepDto {
+  @ApiPropertyOptional({ maxLength: 80 })
   @IsOptional()
   @IsString()
   @MaxLength(80)
   id?: string;
 
+  @ApiProperty({ maxLength: 100 })
   @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   title!: string;
 
+  @ApiProperty({ minimum: 0, maximum: 480 })
   @IsInt()
   @Min(0)
   @Max(480)
   durationMinutes!: number;
 
+  @ApiPropertyOptional({ maxLength: 2000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(2000)
   instruction?: string | null;
 
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -84,6 +89,7 @@ class TemplateSubStepDto {
 }
 
 class TemplateStepDto extends TemplateSubStepDto {
+  @ApiPropertyOptional({ type: [TemplateSubStepDto] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(50)
@@ -93,21 +99,25 @@ class TemplateStepDto extends TemplateSubStepDto {
 }
 
 class TemplateTrainingDto {
+  @ApiPropertyOptional({ maxLength: 80 })
   @IsOptional()
   @IsString()
   @MaxLength(80)
   id?: string;
 
+  @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
   isArchived?: boolean;
 
+  @ApiProperty({ maxLength: 100 })
   @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   title!: string;
 
+  @ApiProperty({ type: [TemplateStepDto] })
   @IsArray()
   @ArrayMaxSize(80)
   @ValidateNested({ each: true })
@@ -116,28 +126,33 @@ class TemplateTrainingDto {
 }
 
 export class UpdateGoalTemplateDto {
+  @ApiProperty({ maxLength: 100 })
   @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   title!: string;
 
+  @ApiProperty({ maxLength: 60 })
   @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(60)
   discipline!: string;
 
+  @ApiPropertyOptional({ maxLength: 2000 })
   @IsOptional()
   @IsString()
   @MaxLength(2000)
   principle?: string;
 
+  @ApiPropertyOptional({ maxLength: 1000 })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
   criterion?: string;
 
+  @ApiProperty({ type: [TemplateTrainingDto] })
   @IsArray()
   @ArrayMaxSize(40)
   @ValidateNested({ each: true })

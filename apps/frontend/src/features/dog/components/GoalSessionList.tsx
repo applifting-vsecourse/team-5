@@ -32,9 +32,13 @@ export function GoalSessionList({
   onArchive: (sessionId: string) => void
   onAdd: () => void
 }) {
+  const activeIndices = sessions
+    .map((item, index) => (item.isArchived ? -1 : index))
+    .filter((index) => index >= 0)
+
   return (
     <section className="space-y-3">
-      <h2 className="text-section font-extrabold">Tréninky · {sessions.length}</h2>
+      <h2 className="text-section font-extrabold">Tréninky · {activeIndices.length}</h2>
       {!sessions.length ? (
         <EmptyState
           icon={Target}
@@ -92,31 +96,32 @@ export function GoalSessionList({
                 </button>
                 {!isReadOnly && !session.isArchived && (
                   <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
-                    {sessions.filter((item) => !item.isArchived).length > 1 &&
-                      ([-1, 1] as const).map((direction) => (
-                        <Button
-                          key={direction}
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Posunout trénink ${session.title} ${direction === -1 ? "nahoru" : "dolů"}`}
-                          disabled={
-                            isReordering ||
-                            index + direction < 0 ||
-                            index + direction >= sessions.length
-                          }
-                          onClick={() => {
-                            const ids = sessions.map((item) => item.id)
-                            const target = ids[index + direction]
-                            const source = ids[index]
-                            if (!target || !source) return
-                            ids[index] = target
-                            ids[index + direction] = source
-                            onReorder(ids)
-                          }}
-                        >
-                          {direction === -1 ? <ChevronUp /> : <ChevronDown />}
-                        </Button>
-                      ))}
+                    {activeIndices.length > 1 &&
+                      ([-1, 1] as const).map((direction) => {
+                        const activePosition = activeIndices.indexOf(index)
+                        const targetIndex = activeIndices[activePosition + direction]
+                        return (
+                          <Button
+                            key={direction}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Posunout trénink ${session.title} ${direction === -1 ? "nahoru" : "dolů"}`}
+                            disabled={isReordering || targetIndex === undefined}
+                            onClick={() => {
+                              if (targetIndex === undefined) return
+                              const ids = sessions.map((item) => item.id)
+                              const target = ids[targetIndex]
+                              const source = ids[index]
+                              if (!target || !source) return
+                              ids[index] = target
+                              ids[targetIndex] = source
+                              onReorder(ids)
+                            }}
+                          >
+                            {direction === -1 ? <ChevronUp /> : <ChevronDown />}
+                          </Button>
+                        )
+                      })}
                     <ConfirmDestructiveDialog
                       title={`Odstranit trénink „${session.title}“?`}
                       description={archiveDescription}

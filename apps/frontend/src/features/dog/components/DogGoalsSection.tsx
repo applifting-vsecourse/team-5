@@ -160,7 +160,7 @@ export function DogGoalsSection({
           <div>
             <h2
               id="goals-heading"
-              className={shouldHideTitle ? "sr-only" : "text-section font-extrabold"}
+              className="text-section font-extrabold"
             >
               Cíle
             </h2>
@@ -203,7 +203,9 @@ export function DogGoalsSection({
       >
         <div className="space-y-6">
           {groups
-            .filter((group) => !group.isArchived)
+            .filter(
+              (group) => !group.isArchived && group.goals.some((goal) => goal.status !== "ARCHIVED"),
+            )
             .map((group) => (
               <section
                 key={group.id}
@@ -214,49 +216,30 @@ export function DogGoalsSection({
                     <h3 className="flex items-center gap-2 text-xs font-extrabold tracking-wide uppercase">
                       <Folder className="size-4 text-primary" />
                       {group.discipline.name}
-                      {group.isArchived ? " · Archiv" : ""}
                     </h3>
-                    {group.isArchived ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setDisciplineMutation.mutate({
-                            name: group.discipline.name,
-                            isArchived: false,
-                          })
-                        }
-                        disabled={setDisciplineMutation.isPending}
-                        className="h-7 px-2.5 text-xs font-semibold"
-                      >
-                        Obnovit disciplínu
-                      </Button>
-                    ) : (
-                      <ConfirmDestructiveDialog
-                        title={`Ukončit disciplínu ${group.discipline.name}?`}
-                        description="Disciplína se přesune do archivu. Všechny její cíle, tréninky a historie zůstanou zachovány a můžete ji kdykoliv znovu obnovit."
-                        confirmLabel="Ukončit disciplínu"
-                        tone="reversible"
-                        onConfirm={() =>
-                          setDisciplineMutation.mutate({
-                            name: group.discipline.name,
-                            isArchived: true,
-                          })
-                        }
-                        trigger={
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={setDisciplineMutation.isPending}
-                            className="h-7 px-2.5 text-xs font-semibold text-muted-foreground"
-                          >
-                            Ukončit
-                          </Button>
-                        }
-                      />
-                    )}
+                    <ConfirmDestructiveDialog
+                      title={`Ukončit disciplínu ${group.discipline.name}?`}
+                      description="Disciplína se přesune do archivu. Všechny její cíle, tréninky a historie zůstanou zachovány a můžete ji kdykoliv znovu obnovit."
+                      confirmLabel="Ukončit disciplínu"
+                      tone="reversible"
+                      onConfirm={() =>
+                        setDisciplineMutation.mutate({
+                          name: group.discipline.name,
+                          isArchived: true,
+                        })
+                      }
+                      trigger={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={setDisciplineMutation.isPending}
+                          className="h-7 px-2.5 text-xs font-semibold text-muted-foreground"
+                        >
+                          Ukončit
+                        </Button>
+                      }
+                    />
                   </div>
                   <span className="text-xs text-muted-foreground">
                     {group.goals.filter((g) => g.status === "ACTIVE").length} aktivní ·{" "}
