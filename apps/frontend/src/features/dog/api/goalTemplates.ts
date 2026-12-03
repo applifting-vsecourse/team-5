@@ -30,8 +30,12 @@ export function isTemplatableDiscipline(discipline: string | null | undefined): 
   return name.length > 0 && name.toLocaleLowerCase("cs") !== "obecné"
 }
 
-export function sameDiscipline(left: string, right: string): boolean {
+export function sameLabel(left: string, right: string): boolean {
   return left.trim().toLocaleLowerCase("cs") === right.trim().toLocaleLowerCase("cs")
+}
+
+export function sameDiscipline(left: string, right: string): boolean {
+  return sameLabel(left, right)
 }
 
 export async function listDogGoalTemplates(dogId: string): Promise<GoalTemplateSummary[]> {

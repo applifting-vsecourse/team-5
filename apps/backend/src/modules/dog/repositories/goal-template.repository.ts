@@ -140,6 +140,7 @@ export class GoalTemplateRepository {
     replaceTemplateId?: string;
   }): Promise<{ template: GoalTemplateRecord } | { clash: TemplateClash }> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`goal-template:${data.trainerId}`}))`;
       const clash = await tx.goalTemplate.findFirst({
         where: {
           trainerId: data.trainerId,
@@ -253,6 +254,18 @@ export class GoalTemplateRepository {
 
 function toSummary(row: TemplateRow): GoalTemplateSummary {
   const content = parseGoalTemplateContent(row.content);
+  return summaryFrom(row, content);
+}
+
+function toRecord(row: TemplateRow): GoalTemplateRecord {
+  const content = parseGoalTemplateContent(row.content);
+  return { ...summaryFrom(row, content), content };
+}
+
+function summaryFrom(
+  row: TemplateRow,
+  content: GoalTemplateContent,
+): GoalTemplateSummary {
   const counts = countTemplateContent(content);
   return {
     id: row.id,
@@ -263,8 +276,4 @@ function toSummary(row: TemplateRow): GoalTemplateSummary {
     stepCount: counts.stepCount,
     updatedAt: row.updatedAt,
   };
-}
-
-function toRecord(row: TemplateRow): GoalTemplateRecord {
-  return { ...toSummary(row), content: parseGoalTemplateContent(row.content) };
 }

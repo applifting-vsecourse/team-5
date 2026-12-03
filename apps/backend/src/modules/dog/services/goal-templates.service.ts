@@ -20,6 +20,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ZodError } from 'zod';
 
 @Injectable()
 export class GoalTemplatesService {
@@ -73,11 +74,21 @@ export class GoalTemplatesService {
       }
     }
 
-    const content = snapshotTrainings(
-      goal.principle,
-      goal.criterion,
-      await this.templates.trainingsOf(goalId),
-    );
+    let content: ReturnType<typeof snapshotTrainings>;
+    try {
+      content = snapshotTrainings(
+        goal.principle,
+        goal.criterion,
+        await this.templates.trainingsOf(goalId),
+      );
+    } catch (error) {
+      if (error instanceof ZodError) {
+        throw new BadRequestException(
+          'Obsah cíle překračuje povolené limity vzoru.',
+        );
+      }
+      throw error;
+    }
     const saved = await this.templates.save({
       trainerId: user.id,
       disciplineId: goal.disciplineId,
