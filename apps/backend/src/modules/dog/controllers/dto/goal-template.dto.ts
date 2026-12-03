@@ -1,10 +1,23 @@
+import { GoalTemplateContent } from '@/modules/dog/domain/goal-template-content';
 import {
   GoalTemplateRecord,
   GoalTemplateSummary,
 } from '@/modules/dog/repositories/goal-template.repository';
 import { Trim } from '@/shared/validation/trim';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 const TITLE_MAX_LENGTH = 100;
 const DISCIPLINE_MAX_LENGTH = 60;
@@ -41,6 +54,82 @@ export class ApplyGoalTemplateDto {
   templateId!: string;
 }
 
+class TemplateSubStepDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  title!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(480)
+  durationMinutes!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  instruction?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  criterion?: string | null;
+}
+
+class TemplateStepDto extends TemplateSubStepDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => TemplateSubStepDto)
+  subSteps?: TemplateSubStepDto[];
+}
+
+class TemplateTrainingDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  title!: string;
+
+  @IsArray()
+  @ArrayMaxSize(80)
+  @ValidateNested({ each: true })
+  @Type(() => TemplateStepDto)
+  steps!: TemplateStepDto[];
+}
+
+export class UpdateGoalTemplateDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  title!: string;
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  discipline!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  principle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  criterion?: string;
+
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => TemplateTrainingDto)
+  trainings!: TemplateTrainingDto[];
+}
+
 export class GoalTemplateResponseDto {
   @ApiProperty()
   id!: string;
@@ -70,6 +159,18 @@ export class GoalTemplateResponseDto {
       trainingCount: template.trainingCount,
       stepCount: template.stepCount,
       updatedAt: template.updatedAt,
+    };
+  }
+}
+
+export class GoalTemplateDetailDto extends GoalTemplateResponseDto {
+  @ApiProperty()
+  content!: GoalTemplateContent;
+
+  static fromRecord(template: GoalTemplateRecord): GoalTemplateDetailDto {
+    return {
+      ...GoalTemplateResponseDto.fromDomain(template),
+      content: template.content,
     };
   }
 }

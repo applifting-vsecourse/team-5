@@ -1,7 +1,9 @@
 import { Goal } from '@/modules/dog/domain/goal';
 import {
+  GoalTemplateContent,
   isGeneralDiscipline,
   matchingDisciplineName,
+  parseGoalTemplateContent,
   sameDisciplineName,
   snapshotTrainings,
 } from '@/modules/dog/domain/goal-template-content';
@@ -97,6 +99,56 @@ export class GoalTemplatesService {
     return saved.template;
   }
 
+  async getOwn(
+    user: Identity,
+    templateId: string,
+  ): Promise<GoalTemplateRecord> {
+    this.assertTrainer(user);
+    const template = await this.templates.findOwned(user.id, templateId);
+    if (!template) throw new NotFoundException('Goal template not found');
+    return template;
+  }
+
+  // Replaces the snapshot only. Goals already copied from it stay as they are.
+  async update(
+    user: Identity,
+    templateId: string,
+    input: TemplateDraft,
+  ): Promise<GoalTemplateRecord> {
+    this.assertTrainer(user);
+    if (isGeneralDiscipline(input.discipline)) {
+      throw new BadRequestException(
+        'A template needs a discipline other than Obecné',
+      );
+    }
+    const owned = await this.templates.findOwned(user.id, templateId);
+    if (!owned) throw new NotFoundException('Goal template not found');
+    const discipline = await this.templates.disciplineForName(input.discipline);
+    const saved = await this.templates.replaceOwned({
+      trainerId: user.id,
+      templateId,
+      disciplineId: discipline.id,
+      disciplineName: discipline.name,
+      title: input.title.trim(),
+      content: draftContent(input),
+    });
+    if ('clash' in saved) {
+      throw new ConflictException({
+        message:
+          'A template with this title already exists for this discipline',
+        templateId: saved.clash.id,
+        title: saved.clash.title,
+      });
+    }
+    return saved.template;
+  }
+
+  async remove(user: Identity, templateId: string): Promise<void> {
+    this.assertTrainer(user);
+    const removed = await this.templates.deleteOwned(user.id, templateId);
+    if (!removed) throw new NotFoundException('Goal template not found');
+  }
+
   async apply(
     user: Identity,
     dogId: string,
@@ -128,5 +180,56 @@ export class GoalTemplatesService {
     if (user.role !== 'trainer') {
       throw new ForbiddenException('Only a trainer can use goal templates');
     }
+  }
+}
+
+export type TemplateDraft = {
+  title: string;
+  discipline: string;
+  principle?: string | null;
+  criterion?: string | null;
+  trainings: {
+    title: string;
+    steps: TemplateDraftStep[];
+  }[];
+};
+
+type TemplateDraftStep = {
+  title: string;
+  durationMinutes: number;
+  instruction?: string | null;
+  criterion?: string | null;
+  subSteps?: Omit<TemplateDraftStep, 'subSteps'>[];
+};
+
+function blankToNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function draftContent(input: TemplateDraft): GoalTemplateContent {
+  try {
+    return parseGoalTemplateContent({
+      version: 1,
+      principle: blankToNull(input.principle),
+      criterion: blankToNull(input.criterion),
+      trainings: input.trainings.map((training) => ({
+        title: training.title,
+        steps: training.steps.map((step) => ({
+          title: step.title,
+          durationMinutes: step.durationMinutes,
+          instruction: blankToNull(step.instruction),
+          criterion: blankToNull(step.criterion),
+          subSteps: (step.subSteps ?? []).map((subStep) => ({
+            title: subStep.title,
+            durationMinutes: subStep.durationMinutes,
+            instruction: blankToNull(subStep.instruction),
+            criterion: blankToNull(subStep.criterion),
+          })),
+        })),
+      })),
+    });
+  } catch {
+    throw new BadRequestException('The template content is not valid');
   }
 }
