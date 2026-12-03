@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { HTTPError } from "ky"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
 
@@ -16,8 +16,6 @@ const refreshAfterSkip = (queryClient: QueryClient, training: SkippedTraining) =
   void queryClient.invalidateQueries({ queryKey: dogKeys.activities(training.dogId) })
 }
 
-const isConflict = (error: Error) => error instanceof HTTPError && error.response.status === 409
-
 export function useSkipTraining(trainingId: string) {
   const queryClient = useQueryClient()
 
@@ -29,12 +27,11 @@ export function useSkipTraining(trainingId: string) {
     },
     onError: (error) => {
       // 409: completed or skipped meanwhile (e.g. on another device).
-      if (isConflict(error)) void queryClient.invalidateQueries({ queryKey: weekKeys.all })
-      toast.error(
-        isConflict(error)
-          ? "Trénink už není naplánovaný, přeskočit ho nejde."
-          : "Trénink se nepodařilo přeskočit. Zkuste to prosím znovu.",
-      )
+      toastApiError(error, "Trénink se nepodařilo přeskočit. Zkuste to prosím znovu.", {
+        messages: { 409: "Trénink už není naplánovaný, přeskočit ho nejde." },
+        refresh: [weekKeys.all],
+        queryClient,
+      })
     },
   })
 }
@@ -50,12 +47,13 @@ export function useUndoSkip(trainingId: string) {
     },
     onError: (error) => {
       // 409: the week is over, or the goal has been planned again meanwhile.
-      if (isConflict(error)) void queryClient.invalidateQueries({ queryKey: weekKeys.all })
-      toast.error(
-        isConflict(error)
-          ? "Přeskočení už vrátit nejde. Cíl má na ten den jiný trénink, nebo týden skončil."
-          : "Přeskočení se nepodařilo vrátit. Zkuste to prosím znovu.",
-      )
+      toastApiError(error, "Přeskočení se nepodařilo vrátit. Zkuste to prosím znovu.", {
+        messages: {
+          409: "Přeskočení už vrátit nejde. Cíl má na ten den jiný trénink, nebo týden skončil.",
+        },
+        refresh: [weekKeys.all],
+        queryClient,
+      })
     },
   })
 }

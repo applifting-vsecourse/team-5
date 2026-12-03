@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { weekKeys } from "@/lib/weekKeys"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
@@ -32,8 +33,8 @@ export function useUpdateDog(dogId?: string) {
       void queryClient.invalidateQueries({ queryKey: dogKeys.detail(updatedDog.id) })
       toast.success("Pes byl úspěšně upraven")
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Při úpravě psa došlo k chybě")
+    onError: (error) => {
+      toastApiError(error, "Při úpravě psa došlo k chybě", { queryClient })
     },
   })
 }
@@ -46,8 +47,8 @@ export function useArchiveDog(dogId: string) {
       invalidateAfterArchiveChange(queryClient, dog)
       toast.success("Pes je v archivu")
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Archivaci psa se nepodařilo dokončit")
+    onError: (error) => {
+      toastApiError(error, "Archivaci psa se nepodařilo dokončit", { queryClient })
     },
   })
 }
@@ -60,8 +61,8 @@ export function useRestoreDog(dogId: string) {
       invalidateAfterArchiveChange(queryClient, dog)
       toast.success("Pes je zase aktivní")
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Vrácení psa z archivu se nepodařilo")
+    onError: (error) => {
+      toastApiError(error, "Vrácení psa z archivu se nepodařilo", { queryClient })
     },
   })
 }

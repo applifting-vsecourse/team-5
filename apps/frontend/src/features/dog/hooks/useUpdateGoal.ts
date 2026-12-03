@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { weekKeys } from "@/lib/weekKeys"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
@@ -19,8 +20,8 @@ export function useUpdateGoal(dogId: string, goalId: string) {
       void queryClient.invalidateQueries({ queryKey: weekKeys.all })
       toast.success("Změny jsou uložené")
     },
-    onError: () => {
-      toast.error("Změny se nepodařilo uložit. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Změny se nepodařilo uložit. Zkuste to prosím znovu.", { queryClient })
     },
   })
 }
