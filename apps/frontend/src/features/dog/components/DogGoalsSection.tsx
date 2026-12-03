@@ -204,7 +204,8 @@ export function DogGoalsSection({
         <div className="space-y-6">
           {groups
             .filter(
-              (group) => !group.isArchived && group.goals.some((goal) => goal.status !== "ARCHIVED"),
+              (group) =>
+                !group.isArchived && group.goals.some((goal) => goal.status !== "ARCHIVED"),
             )
             .map((group) => (
               <section

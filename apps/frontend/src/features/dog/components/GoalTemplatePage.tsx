@@ -195,8 +195,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       toast.success("Vzor je smazaný")
       void navigate({ to: "/templates" })
     },
-    onError: (error) =>
-      toastApiError(error, "Vzor se nepodařilo smazat.", { queryClient: client }),
+    onError: (error) => toastApiError(error, "Vzor se nepodařilo smazat.", { queryClient: client }),
   })
 
   const sessions = contentToSessions(template.id, template.content)
