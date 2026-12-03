@@ -63,6 +63,10 @@ for (const deletedRole of ['owner', 'trainer']) {
       const dog = await prisma.dog.create({
         data: { name: 'Test dog', color: 1, ownerId },
       });
+      // The photo lives in the database (ADR 0003) and goes with the dog.
+      await prisma.dogPhoto.create({
+        data: { dogId: dog.id, data: Buffer.from('webp'), etag: 'test' },
+      });
       const goal = await prisma.trainingGoal.create({
         data: { dogId: dog.id, createdById: trainerId, title: 'Trainer goal' },
       });
@@ -140,6 +144,11 @@ for (const deletedRole of ['owner', 'trainer']) {
           null,
           model,
         );
+      assert.equal(
+        await prisma.dogPhoto.findUnique({ where: { dogId: data.dog.id } }),
+        null,
+        'dogPhoto',
+      );
     }
     try {
       const owner = await register(false);

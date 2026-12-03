@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Dog as PrismaDog } from '@/generated/prisma/client';
 import { Dog } from '@/modules/dog/domain/dog';
+import { dogPhotoUrl, StoredDogPhoto } from '@/modules/dog/domain/dog-photo';
 import { Injectable } from '@nestjs/common';
 
 const dogRelations = {
@@ -187,23 +188,75 @@ export class DogRepository {
     return mapPrismaDogToDomain(dog);
   }
 
-  async updatePhoto(
+  // Stores the photo bytes and its versioned URL together, so the dog never
+  // points at a photo that is not there (ADR 0003).
+  async savePhoto(
     id: string,
     ownerId: string,
-    photoUrl: string | null,
+    photo: StoredDogPhoto,
   ): Promise<Dog | null> {
-    const existing = await this.prisma.dog.findFirst({
-      include: dogRelations,
-      where: { id, ownerId, isArchived: false },
-    });
-    if (!existing) return null;
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.dog.findFirst({
+        select: { id: true },
+        where: { id, ownerId, isArchived: false },
+      });
+      if (!existing) return null;
 
-    const dog = await this.prisma.dog.update({
-      include: dogRelations,
-      where: { id },
-      data: { photoUrl },
+      const data = new Uint8Array(photo.data);
+      await tx.dogPhoto.upsert({
+        where: { dogId: id },
+        create: { dogId: id, data, mimeType: photo.mimeType, etag: photo.etag },
+        update: { data, mimeType: photo.mimeType, etag: photo.etag },
+      });
+      const dog = await tx.dog.update({
+        include: dogRelations,
+        where: { id },
+        data: { photoUrl: dogPhotoUrl(id, photo.etag) },
+      });
+      return mapPrismaDogToDomain(dog);
     });
-    return mapPrismaDogToDomain(dog);
+  }
+
+  async removePhoto(id: string, ownerId: string): Promise<Dog | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.dog.findFirst({
+        select: { id: true },
+        where: { id, ownerId, isArchived: false },
+      });
+      if (!existing) return null;
+
+      await tx.dogPhoto.deleteMany({ where: { dogId: id } });
+      const dog = await tx.dog.update({
+        include: dogRelations,
+        where: { id },
+        data: { photoUrl: null },
+      });
+      return mapPrismaDogToDomain(dog);
+    });
+  }
+
+  // Same visibility as getDogByIdWithAccess: the owner, or a trainer with an
+  // active share of a dog that is not archived.
+  async getPhotoWithAccess(
+    id: string,
+    userId: string,
+  ): Promise<StoredDogPhoto | null> {
+    const photo = await this.prisma.dogPhoto.findFirst({
+      select: { data: true, mimeType: true, etag: true },
+      where: {
+        dogId: id,
+        dog: {
+          OR: [
+            { ownerId: userId },
+            {
+              isArchived: false,
+              shares: { some: { trainerId: userId } },
+            },
+          ],
+        },
+      },
+    });
+    return photo ? { ...photo, data: Buffer.from(photo.data) } : null;
   }
 
   async deleteDog(id: string, ownerId: string): Promise<Dog | null> {
