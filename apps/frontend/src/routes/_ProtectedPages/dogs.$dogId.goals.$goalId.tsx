@@ -47,6 +47,7 @@ function EditGoalRoute() {
         goalId={goalId}
         returnToActivityId={search.zaznam}
         currentUserId={user?.id}
+        isTrainer={user?.role === "trainer"}
         isNewTrainingRequested={search.novyTrenink === true}
         onNewTrainingRequestHandled={() =>
           void navigate({

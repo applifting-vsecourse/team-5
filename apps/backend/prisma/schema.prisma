@@ -95,6 +95,7 @@ model User {
   messages                        TrainingMessage[]
   trainingEmailNotifications      TrainingEmailNotification[]      @relation("NotificationRecipient")
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
+  goalTemplates                   GoalTemplate[]
   role                            UserRole                         @default(user)
   emailNotificationsEnabled       Boolean                          @default(true)
 
@@ -322,11 +323,30 @@ model WorkoutLog {
 }
 
 model Discipline {
-  id   String          @id @default(cuid())
-  name String          @unique @db.VarChar(60)
-  dogs DogDiscipline[]
+  id            String          @id @default(cuid())
+  name          String          @unique @db.VarChar(60)
+  dogs          DogDiscipline[]
+  goalTemplates GoalTemplate[]
 
   @@map("discipline")
+}
+
+// A trainer's reusable goal, stored as one JSON snapshot (#94, ADR 0001).
+// It belongs to the trainer, not to a client's dog, and goals copied from it
+// do not point back here.
+model GoalTemplate {
+  id           String     @id @default(cuid())
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  disciplineId String
+  discipline   Discipline @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  title        String     @db.VarChar(100)
+  content      Json
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @default(now()) @updatedAt
+
+  @@index([trainerId, disciplineId])
+  @@map("goal_template")
 }
 
 model DogDiscipline {
