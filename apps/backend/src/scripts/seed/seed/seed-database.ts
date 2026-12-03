@@ -532,7 +532,7 @@ export const seedClientData = async (
       breed: 'Border kolie',
       color: 1,
       ownerId: jan.id,
-      disciplines: ['Poslušnost', 'Canicross'],
+      disciplines: ['Poslušnost', 'Canicross', 'Přivolání'],
     },
   });
 
@@ -586,7 +586,7 @@ export const seedClientData = async (
       breed: 'Labradorský retrívr',
       color: 2,
       ownerId: lenka.id,
-      disciplines: ['Poslušnost'],
+      disciplines: ['Poslušnost', 'přivolání'],
     },
   });
 
@@ -777,21 +777,25 @@ async function addDiscipline(
 }
 
 // Two client dogs share the discipline under different spellings, so the
-// template is offered to both (#94).
+// template is offered to both (#94). Once seeded, reruns leave user edits alone.
 async function seedRecallTemplate(
   prisma: PrismaService,
   trainerId: string,
 ): Promise<void> {
+  const existing = await prisma.goalTemplate.findUnique({
+    where: { id: 'goal-template-privolani' },
+    select: { id: true },
+  });
+  if (existing) return;
+
   await addDiscipline(prisma, 'dog-rex-1', 'Přivolání');
   await addDiscipline(prisma, 'dog-bady-1', 'přivolání');
   const discipline = await prisma.discipline.findUnique({
     where: { name: 'Přivolání' },
   });
   if (!discipline) return;
-  await prisma.goalTemplate.upsert({
-    where: { id: 'goal-template-privolani' },
-    update: {},
-    create: {
+  await prisma.goalTemplate.create({
+    data: {
       id: 'goal-template-privolani',
       trainerId,
       disciplineId: discipline.id,

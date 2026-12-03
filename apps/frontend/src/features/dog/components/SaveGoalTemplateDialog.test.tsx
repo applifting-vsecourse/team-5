@@ -4,20 +4,13 @@ import userEvent from "@testing-library/user-event"
 import { HTTPError, type NormalizedOptions } from "ky"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import {
-  listDisciplineGoalTemplates,
-  saveGoalTemplate,
-  type GoalTemplateSummary,
-} from "@/features/dog/api/goalTemplates"
-import type * as GoalTemplatesModule from "@/features/dog/api/goalTemplates"
+import * as goalTemplatesApi from "@/features/dog/api/goalTemplates"
 
 import { SaveGoalTemplateButton } from "./SaveGoalTemplateDialog"
 
 vi.mock("@/features/dog/api/goalTemplates", async () => {
-  const actual = await vi.importActual<typeof GoalTemplatesModule>(
-    "@/features/dog/api/goalTemplates",
-  )
-  const listMock = vi.fn<(discipline: string) => Promise<GoalTemplateSummary[]>>()
+  const actual = await vi.importActual<typeof goalTemplatesApi>("@/features/dog/api/goalTemplates")
+  const listMock = vi.fn<(discipline: string) => Promise<goalTemplatesApi.GoalTemplateSummary[]>>()
   return {
     ...actual,
     listDisciplineGoalTemplates: listMock,
@@ -47,8 +40,8 @@ function renderButton(discipline: string | null = "Přivolání") {
 describe("SaveGoalTemplateButton", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(listDisciplineGoalTemplates).mockResolvedValue([])
-    vi.mocked(saveGoalTemplate).mockResolvedValue({
+    vi.mocked(goalTemplatesApi.listDisciplineGoalTemplates).mockResolvedValue([])
+    vi.mocked(goalTemplatesApi.saveGoalTemplate).mockResolvedValue({
       id: "tpl-new",
       title: "Přivolání – základ",
       discipline: "Přivolání",
@@ -66,7 +59,7 @@ describe("SaveGoalTemplateButton", () => {
 
   it("prompts to replace when a title clashes case-insensitively and saves after confirmation", async () => {
     const user = userEvent.setup()
-    vi.mocked(listDisciplineGoalTemplates).mockResolvedValue([
+    vi.mocked(goalTemplatesApi.listDisciplineGoalTemplates).mockResolvedValue([
       {
         id: "tpl-1",
         title: "přivolání – základ",
@@ -85,11 +78,11 @@ describe("SaveGoalTemplateButton", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Vzor „přivolání – základ“ už v téhle disciplíně je. Potvrď jeho nahrazení.",
     )
-    expect(saveGoalTemplate).not.toHaveBeenCalled()
+    expect(goalTemplatesApi.saveGoalTemplate).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole("button", { name: "Uložit vzor" }))
     await waitFor(() =>
-      expect(saveGoalTemplate).toHaveBeenCalledWith("g1", {
+      expect(goalTemplatesApi.saveGoalTemplate).toHaveBeenCalledWith("g1", {
         title: "Přivolání – základ",
         replaceTemplateId: "tpl-1",
       }),
@@ -106,11 +99,11 @@ describe("SaveGoalTemplateButton", () => {
     Object.defineProperty(conflict, "data", {
       value: { templateId: "tpl-race", title: "Přivolání – základ" },
     })
-    vi.mocked(saveGoalTemplate).mockRejectedValueOnce(conflict)
+    vi.mocked(goalTemplatesApi.saveGoalTemplate).mockRejectedValueOnce(conflict)
     renderButton("Přivolání")
 
     await user.click(screen.getByRole("button", { name: "Uložit jako vzor" }))
-    await waitFor(() => expect(listDisciplineGoalTemplates).toHaveBeenCalled())
+    await waitFor(() => expect(goalTemplatesApi.listDisciplineGoalTemplates).toHaveBeenCalled())
     await user.click(screen.getByRole("button", { name: "Uložit vzor" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -121,7 +114,9 @@ describe("SaveGoalTemplateButton", () => {
 
   it("shows an error and blocks saving when existing templates fail to load", async () => {
     const user = userEvent.setup()
-    vi.mocked(listDisciplineGoalTemplates).mockRejectedValueOnce(new Error("Offline"))
+    vi.mocked(goalTemplatesApi.listDisciplineGoalTemplates).mockRejectedValueOnce(
+      new Error("Offline"),
+    )
     renderButton("Přivolání")
 
     await user.click(screen.getByRole("button", { name: "Uložit jako vzor" }))
