@@ -220,11 +220,6 @@ export class GoalTemplateRepository {
     content: GoalTemplateContent;
   }): Promise<{ template: GoalTemplateRecord } | { clash: TemplateClash }> {
     return this.prisma.$transaction(async (tx) => {
-      const owned = await tx.goalTemplate.findFirst({
-        where: { id: data.templateId, trainerId: data.trainerId },
-        select: { id: true },
-      });
-      if (!owned) throw new NotFoundException('Goal template not found');
       const clash = await tx.goalTemplate.findFirst({
         where: {
           trainerId: data.trainerId,
@@ -237,13 +232,19 @@ export class GoalTemplateRepository {
         select: { id: true, title: true },
       });
       if (clash) return { clash };
-      const updated = await tx.goalTemplate.update({
-        where: { id: data.templateId },
+      const written = await tx.goalTemplate.updateMany({
+        where: { id: data.templateId, trainerId: data.trainerId },
         data: {
           title: data.title,
           disciplineId: data.disciplineId,
           content: data.content as Prisma.InputJsonValue,
         },
+      });
+      if (written.count !== 1) {
+        throw new NotFoundException('Goal template not found');
+      }
+      const updated = await tx.goalTemplate.findFirstOrThrow({
+        where: { id: data.templateId },
         include: templateInclude,
       });
       return { template: toRecord(updated) };

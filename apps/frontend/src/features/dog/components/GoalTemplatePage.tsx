@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useBlocker, useNavigate } from "@tanstack/react-router"
 import { ChevronDown, ChevronUp } from "lucide-react"
@@ -40,13 +40,29 @@ type Draft = {
   trainings: GoalTemplateContent["trainings"]
 }
 
+function blank(value: string | null | undefined): string {
+  return value ?? ""
+}
+
 function toDraft(template: GoalTemplateDetail): Draft {
   return {
     title: template.title,
     discipline: template.discipline,
-    principle: template.content.principle ?? "",
-    criterion: template.content.criterion ?? "",
-    trainings: template.content.trainings,
+    principle: blank(template.content.principle),
+    criterion: blank(template.content.criterion),
+    trainings: template.content.trainings.map((training) => ({
+      ...training,
+      steps: training.steps.map((step) => ({
+        ...step,
+        instruction: blank(step.instruction),
+        criterion: blank(step.criterion),
+        subSteps: step.subSteps.map((subStep) => ({
+          ...subStep,
+          instruction: blank(subStep.instruction),
+          criterion: blank(subStep.criterion),
+        })),
+      })),
+    })),
   }
 }
 
@@ -94,12 +110,12 @@ function TemplateBody({
   const client = useQueryClient()
   const [draft, setDraft] = useState(() => toDraft(template))
   const [saved, setSaved] = useState(() => JSON.stringify(toDraft(template)))
-  const [isLeaving, setLeaving] = useState(false)
-  const isDirty = isDesktop && !isLeaving && JSON.stringify(draft) !== saved
+  const isLeaving = useRef(false)
+  const isDirty = isDesktop && JSON.stringify(draft) !== saved
   const blocker = useBlocker({
-    shouldBlockFn: () => isDirty,
+    shouldBlockFn: () => isDirty && !isLeaving.current,
     withResolver: true,
-    enableBeforeUnload: () => isDirty,
+    enableBeforeUnload: () => isDirty && !isLeaving.current,
   })
   const save = useMutation({
     mutationFn: () =>
@@ -126,7 +142,7 @@ function TemplateBody({
   const remove = useMutation({
     mutationFn: () => deleteGoalTemplate(template.id),
     onSuccess: async () => {
-      setLeaving(true)
+      isLeaving.current = true
       await client.invalidateQueries({
         predicate: (query) => query.queryKey.includes("goal-templates"),
       })
@@ -451,6 +467,7 @@ function TemplateEditor({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label={`Posunout krok ${stepIndex + 1} výš`}
                       disabled={stepIndex === 0}
                       onClick={() =>
                         setTraining(trainingIndex, {
@@ -465,6 +482,7 @@ function TemplateEditor({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label={`Posunout krok ${stepIndex + 1} níž`}
                       disabled={stepIndex === training.steps.length - 1}
                       onClick={() =>
                         setTraining(trainingIndex, {
