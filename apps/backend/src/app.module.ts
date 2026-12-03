@@ -1,5 +1,7 @@
 import { ConfigModule } from '@applifting-io/nestjs-decorated-config';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ClientModule } from './modules/client/client.module';
 import { DogModule } from './modules/dog/dog.module';
 import { WelcomeModule } from './modules/welcome/welcome.module';
@@ -8,6 +10,17 @@ import { Config } from './shared/config/config.service';
 
 const imports = [
   ConfigModule.forRootAsync(Config, { validate: true }),
+  ThrottlerModule.forRootAsync({
+    inject: [Config],
+    useFactory: (config: Config) => ({
+      throttlers: [
+        {
+          ttl: config.rateLimitTtlMs,
+          limit: config.rateLimitMax,
+        },
+      ],
+    }),
+  }),
   AuthModule,
   WelcomeModule,
   DogModule,
@@ -16,5 +29,11 @@ const imports = [
 
 @Module({
   imports,
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

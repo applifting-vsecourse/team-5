@@ -6,6 +6,7 @@ import * as express from 'express';
 import { AppModule } from './app.module';
 import { BetterAuth } from './shared/auth/providers/better-auth.provider';
 import { Config } from './shared/config/config.service';
+import { createSecurityHeadersMiddleware } from './shared/security/security-headers';
 
 /**
  * Main application entry point
@@ -17,6 +18,14 @@ async function main(): Promise<void> {
 
   // Get configuration service
   const config = app.get(Config);
+  const isProduction = config.nodeEnv === 'production';
+
+  const appInstance = app.getHttpAdapter().getInstance();
+
+  // Trust the first reverse proxy hop in production so rate limiting uses the real client IP
+  if (isProduction) {
+    appInstance.set('trust proxy', 1);
+  }
 
   // Configure CORS - Allows cross-origin requests from specific origins
   app.enableCors({
@@ -24,10 +33,12 @@ async function main(): Promise<void> {
     credentials: true,
   });
 
+  // Set HTTP security headers (CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, HSTS in prod)
+  app.use(createSecurityHeadersMiddleware(isProduction));
+
   // Setup cookie parser middleware
   app.use(cookieParser());
 
-  const appInstance = app.getHttpAdapter().getInstance();
   const betterAuth = app.get<BetterAuth>('BetterAuth');
   // Express 5 (via NestJS 11) requires named wildcards — a bare `*` throws.
   appInstance.all('/api/auth/*splat', toNodeHandler(betterAuth));
