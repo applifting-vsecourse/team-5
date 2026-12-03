@@ -43,17 +43,14 @@ export function TrainerNotesSection({ clientId, dogs = [], lockedDog }: TrainerN
   const notes = notesQuery.data ?? []
   const headingId = lockedDog ? `trainer-notes-heading-${lockedDog.id}` : "trainer-notes-heading"
 
+  // A failure rejects into TrainerNoteDialog, which stays open and marks the fields.
   const handleSave = async (values: TrainerNoteFormValues) => {
-    try {
-      if (dialogMode?.kind === "edit") {
-        await updateNote.mutateAsync({ noteId: dialogMode.note.id, values })
-      } else {
-        await createNote.mutateAsync(values)
-      }
-      setDialogMode(null)
-    } catch {
-      // The hook already informed the user; keep the dialog open.
+    if (dialogMode?.kind === "edit") {
+      await updateNote.mutateAsync({ noteId: dialogMode.note.id, values })
+    } else {
+      await createNote.mutateAsync(values)
     }
+    setDialogMode(null)
   }
 
   return (

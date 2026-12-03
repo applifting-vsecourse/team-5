@@ -12,12 +12,14 @@ import { DogRepository } from '../dist/modules/dog/repositories/dog.repository.j
 import { GoalRepository } from '../dist/modules/dog/repositories/goal.repository.js';
 import { PlanBlockRepository } from '../dist/modules/dog/repositories/plan-block.repository.js';
 import { ScheduledTrainingRepository } from '../dist/modules/dog/repositories/scheduled-training.repository.js';
+import { TrainingNotificationRepository } from '../dist/modules/dog/repositories/training-notification.repository.js';
 import { ActivitiesService } from '../dist/modules/dog/services/activities.service.js';
 import { DogAccessService } from '../dist/modules/dog/services/dog-access.service.js';
 import { DogNotesService } from '../dist/modules/dog/services/dog-notes.service.js';
 import { DogsService } from '../dist/modules/dog/services/dogs.service.js';
 import { GoalsService } from '../dist/modules/dog/services/goals.service.js';
 import { PlanBlocksService } from '../dist/modules/dog/services/plan-blocks.service.js';
+import { TrainingNotificationService } from '../dist/modules/dog/services/training-notification.service.js';
 import { TrainingsService } from '../dist/modules/dog/services/trainings.service.js';
 
 const connectionString = process.env.AUTH_TEST_DATABASE_URL;
@@ -357,5 +359,165 @@ describe('when the collaboration ends (#61)', () => {
     assert.equal(await clients.getClientById(owner.id, trainer.id), null);
     assert.ok(await dogs.getDogById(otherTrainer, dog.id));
     assert.ok(await dogs.getDogById(owner, secondDog.id));
+  });
+});
+
+describe('training notification digests after unshare or archive (#293)', () => {
+  const createNotificationHarness = () => {
+    const sentEmails = [];
+    const emailService = {
+      sendEmail: async (to, subject, html) => {
+        sentEmails.push({ to, subject, html });
+      },
+    };
+    const notificationRepo = new TrainingNotificationRepository(prisma);
+    const notifications = new TrainingNotificationService(
+      notificationRepo,
+      emailService,
+      { frontendUrl: 'https://trainloop.test', nodeEnv: 'test' },
+    );
+    return { notifications, sentEmails };
+  };
+
+  test('queued message -> endSharing -> flushDueDigests sends no email', async () => {
+    const { notifications, sentEmails } = createNotificationHarness();
+    const digestDog = await prisma.dog.create({
+      data: { name: 'DigestRex', color: 1, ownerId: owner.id },
+    });
+    await prisma.clientConnection.upsert({
+      where: {
+        trainerId_clientId: { trainerId: trainer.id, clientId: owner.id },
+      },
+      create: { trainerId: trainer.id, clientId: owner.id },
+      update: {},
+    });
+    await prisma.dogShare.create({
+      data: { dogId: digestDog.id, trainerId: trainer.id },
+    });
+    const log = await prisma.workoutLog.create({
+      data: { dogId: digestDog.id, authorId: owner.id, title: 'Přivolání' },
+    });
+
+    const t0 = new Date('2026-11-19T10:00:00Z');
+    const t1 = new Date('2026-11-19T10:20:00Z');
+    const tFlush = new Date('2026-11-19T11:05:00Z');
+
+    await notifications.notifyNewRecord(log.id, owner.id, 'První zpráva', t0);
+    assert.equal(sentEmails.length, 1);
+
+    await notifications.notifyMessage(log.id, owner.id, 'Soukromá zpráva', t1);
+    assert.equal(
+      await prisma.trainingEmailNotificationEvent.count({
+        where: {
+          notification: { workoutLogId: log.id, recipientId: trainer.id },
+        },
+      }),
+      1,
+    );
+
+    await dogs.endSharing(owner, digestDog.id, trainer.id);
+    assert.equal(
+      await prisma.trainingEmailNotification.count({
+        where: { workoutLogId: log.id, recipientId: trainer.id },
+      }),
+      0,
+    );
+
+    const flushed = await notifications.flushDueDigests(tFlush);
+    assert.equal(flushed, 0);
+    assert.equal(sentEmails.length, 1);
+  });
+
+  test('queued message -> endCollaboration -> flushDueDigests sends no email', async () => {
+    const { notifications, sentEmails } = createNotificationHarness();
+    const clients = new ClientRepository(prisma);
+    const digestDog = await prisma.dog.create({
+      data: { name: 'CollabRex', color: 2, ownerId: owner.id },
+    });
+    await prisma.clientConnection.upsert({
+      where: {
+        trainerId_clientId: { trainerId: trainer.id, clientId: owner.id },
+      },
+      create: { trainerId: trainer.id, clientId: owner.id },
+      update: {},
+    });
+    await prisma.dogShare.create({
+      data: { dogId: digestDog.id, trainerId: trainer.id },
+    });
+    const log = await prisma.workoutLog.create({
+      data: { dogId: digestDog.id, authorId: owner.id, title: 'Chůze' },
+    });
+
+    const t0 = new Date('2026-11-19T10:00:00Z');
+    const t1 = new Date('2026-11-19T10:20:00Z');
+    const tFlush = new Date('2026-11-19T11:05:00Z');
+
+    await notifications.notifyNewRecord(log.id, owner.id, 'Záznam', t0);
+    await notifications.notifyMessage(log.id, owner.id, 'Tajná zpráva', t1);
+
+    assert.equal(await clients.endCollaboration(owner.id, trainer.id), true);
+    assert.equal(
+      await prisma.trainingEmailNotification.count({
+        where: { workoutLogId: log.id, recipientId: trainer.id },
+      }),
+      0,
+    );
+
+    const flushed = await notifications.flushDueDigests(tFlush);
+    assert.equal(flushed, 0);
+    assert.equal(sentEmails.length, 1);
+  });
+
+  test('queued message -> archive dog -> flushDueDigests skips trainer and clears queue, owner still receives digest', async () => {
+    const { notifications, sentEmails } = createNotificationHarness();
+    const archiveDog = await prisma.dog.create({
+      data: { name: 'ArchiveRex', color: 3, ownerId: owner.id },
+    });
+    await prisma.clientConnection.upsert({
+      where: {
+        trainerId_clientId: { trainerId: trainer.id, clientId: owner.id },
+      },
+      create: { trainerId: trainer.id, clientId: owner.id },
+      update: {},
+    });
+    await prisma.dogShare.create({
+      data: { dogId: archiveDog.id, trainerId: trainer.id },
+    });
+    const log = await prisma.workoutLog.create({
+      data: { dogId: archiveDog.id, authorId: owner.id, title: 'Odložení' },
+    });
+
+    const t0 = new Date('2026-11-19T10:00:00Z');
+    const t1 = new Date('2026-11-19T10:20:00Z');
+    const tFlush = new Date('2026-11-19T11:05:00Z');
+
+    // Queue a digest for the trainer
+    await notifications.notifyNewRecord(log.id, owner.id, 'První', t0);
+    await notifications.notifyMessage(
+      log.id,
+      owner.id,
+      'Druhá pro trenéra',
+      t1,
+    );
+    // Queue a digest for the owner
+    await notifications.notifyMessage(log.id, trainer.id, 'Odpověď 1', t0);
+    await notifications.notifyMessage(log.id, trainer.id, 'Odpověď 2', t1);
+    assert.equal(sentEmails.length, 2);
+
+    // Owner archives the dog before the digest flushes
+    await dogs.archiveDog(owner, archiveDog.id);
+
+    const flushed = await notifications.flushDueDigests(tFlush);
+    assert.equal(flushed, 1);
+    assert.equal(sentEmails.length, 3);
+    assert.equal(sentEmails[2].to, owner.email);
+    assert.equal(
+      await prisma.trainingEmailNotificationEvent.count({
+        where: {
+          notification: { workoutLogId: log.id, recipientId: trainer.id },
+        },
+      }),
+      0,
+    );
   });
 });

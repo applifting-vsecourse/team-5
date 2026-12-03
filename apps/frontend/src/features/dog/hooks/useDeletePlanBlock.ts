@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { weekKeys } from "@/lib/weekKeys"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
@@ -17,8 +18,8 @@ export function useDeletePlanBlock(goalId: string) {
       void queryClient.invalidateQueries({ queryKey: weekKeys.all })
       toast.success("Cvik je smazaný")
     },
-    onError: () => {
-      toast.error("Cvik se nepodařilo smazat. Zkuste to prosím znovu.")
+    onError: (error) => {
+      toastApiError(error, "Cvik se nepodařilo smazat. Zkuste to prosím znovu.", { queryClient })
     },
   })
 }
