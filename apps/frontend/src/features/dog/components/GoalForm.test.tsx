@@ -255,6 +255,43 @@ describe("GoalForm", () => {
     })
   })
 
+  it("puts the discipline first and starts a goal from a matching template", async () => {
+    const user = userEvent.setup()
+    const onApply = vi.fn()
+    const onSubmit = vi.fn()
+    render(
+      <GoalForm
+        disciplines={["Poslušnost", "Agility"]}
+        isDisciplineFirst
+        templates={[
+          {
+            id: "t1",
+            title: "Přivolání – základ",
+            discipline: "poslušnost",
+            trainingCount: 1,
+            stepCount: 2,
+            updatedAt: new Date("2026-12-01"),
+          },
+        ]}
+        isPending={false}
+        onApplyTemplate={onApply}
+        onSubmit={onSubmit}
+      />,
+    )
+
+    expect(
+      screen.getByText("Disciplína").compareDocumentPosition(screen.getByText("Název cíle")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: /Přivolání – základ/ }))
+    expect(onApply).toHaveBeenCalledWith("t1")
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("combobox"))
+    await user.click(await screen.findByRole("option", { name: "Agility" }))
+    expect(screen.queryByRole("button", { name: /Přivolání – základ/ })).not.toBeInTheDocument()
+  })
+
   it("disables the submit button while saving", () => {
     render(
       <GoalForm

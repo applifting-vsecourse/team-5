@@ -1,0 +1,157 @@
+import { z } from 'zod';
+
+const TITLE_MAX = 100;
+const TEXT_MAX = 2000;
+const CRITERION_MAX = 1000;
+const DURATION_MAX = 480;
+
+const stepFields = {
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  durationMinutes: z.number().int().min(0).max(DURATION_MAX),
+  instruction: z.string().max(TEXT_MAX).nullable(),
+  criterion: z.string().max(CRITERION_MAX).nullable(),
+};
+
+const subStepSchema = z.object(stepFields);
+
+const stepSchema = z.object({
+  ...stepFields,
+  subSteps: z.array(subStepSchema).default([]),
+});
+
+// Version 1 is the only shape. A later version is converted here before use.
+export const goalTemplateContentSchema = z.object({
+  version: z.literal(1),
+  principle: z.string().max(TEXT_MAX).nullable(),
+  criterion: z.string().max(CRITERION_MAX).nullable(),
+  trainings: z.array(
+    z.object({
+      title: z.string().trim().min(1).max(TITLE_MAX),
+      steps: z.array(stepSchema),
+    }),
+  ),
+});
+
+export type GoalTemplateContent = z.infer<typeof goalTemplateContentSchema>;
+export type GoalTemplateStep =
+  GoalTemplateContent['trainings'][number]['steps'][number];
+
+export type SnapshotStep = {
+  id: string;
+  parentId: string | null;
+  position: number;
+  title: string;
+  durationMinutes: number;
+  instruction: string | null;
+  criterion: string | null;
+};
+
+export type SnapshotTraining = {
+  title: string;
+  position: number;
+  isArchived: boolean;
+  steps: SnapshotStep[];
+};
+
+const byPosition = <T extends { position: number; id: string }>(
+  a: T,
+  b: T,
+): number => a.position - b.position || a.id.localeCompare(b.id);
+
+export function isGeneralDiscipline(name: string | null | undefined): boolean {
+  const trimmed = name?.trim() ?? '';
+  return trimmed.length === 0 || trimmed.toLocaleLowerCase('cs') === 'obecné';
+}
+
+// One place that pairs disciplines across dogs (ADR 0002).
+export function sameDisciplineName(left: string, right: string): boolean {
+  return (
+    left.trim().toLocaleLowerCase('cs') === right.trim().toLocaleLowerCase('cs')
+  );
+}
+
+// Prefer the dog's own spelling when both casings are active.
+export function matchingDisciplineName(
+  templateDiscipline: string,
+  activeNames: string[],
+): string | null {
+  const exact = activeNames.find(
+    (name) => name.trim() === templateDiscipline.trim(),
+  );
+  if (exact) return exact;
+  return (
+    activeNames.find((name) => sameDisciplineName(name, templateDiscipline)) ??
+    null
+  );
+}
+
+export function parseGoalTemplateContent(value: unknown): GoalTemplateContent {
+  return goalTemplateContentSchema.parse(value);
+}
+
+function stepContent(step: SnapshotStep): Omit<GoalTemplateStep, 'subSteps'> & {
+  subSteps: GoalTemplateStep['subSteps'];
+} {
+  return {
+    title: step.title,
+    durationMinutes: step.durationMinutes,
+    instruction: step.instruction,
+    criterion: step.criterion,
+    subSteps: [],
+  };
+}
+
+// Active trainings and their steps only. Archived trainings, dates, results
+// and any id from the source goal stay out.
+export function snapshotTrainings(
+  principle: string | null,
+  criterion: string | null,
+  trainings: SnapshotTraining[],
+): GoalTemplateContent {
+  const active = [...trainings]
+    .filter((training) => !training.isArchived)
+    .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
+
+  return {
+    version: 1,
+    principle,
+    criterion,
+    trainings: active.map((training) => {
+      const roots = training.steps
+        .filter((step) => step.parentId == null)
+        .sort(byPosition);
+      const childrenOf = (parentId: string): SnapshotStep[] =>
+        training.steps
+          .filter((step) => step.parentId === parentId)
+          .sort(byPosition);
+      return {
+        title: training.title,
+        steps: roots.map((root) => ({
+          ...stepContent(root),
+          subSteps: childrenOf(root.id).map((child) => ({
+            title: child.title,
+            durationMinutes: child.durationMinutes,
+            instruction: child.instruction,
+            criterion: child.criterion,
+          })),
+        })),
+      };
+    }),
+  };
+}
+
+export function countTemplateContent(content: GoalTemplateContent): {
+  trainingCount: number;
+  stepCount: number;
+} {
+  const stepCount = content.trainings.reduce(
+    (sum, training) =>
+      sum +
+      training.steps.reduce(
+        (steps, step) => steps + 1 + step.subSteps.length,
+        0,
+      ),
+    0,
+  );
+  return { trainingCount: content.trainings.length, stepCount };
+}

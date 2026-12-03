@@ -19,6 +19,7 @@ function NewGoalRoute() {
       <NewGoalPage
         dogId={dogId}
         currentUserId={user?.id}
+        isTrainer={user?.role === "trainer"}
       />
     </>
   )

@@ -18,6 +18,11 @@ import { weekKeys } from "@/lib/weekKeys"
 
 import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import { dogDetailQueryOptions, goalQueryOptions } from "@/features/dog/api/dogsQueryOptions"
+import {
+  createGoalFromTemplate,
+  dogGoalTemplatesQueryOptions,
+  goalTemplateKeys,
+} from "@/features/dog/api/goalTemplates"
 import { setDogDiscipline } from "@/features/dog/api/setDogDiscipline"
 import { createSession, dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
@@ -26,6 +31,7 @@ import { useUpdateGoal } from "@/features/dog/hooks/useUpdateGoal"
 import { EditorSheet } from "./EditorSheet"
 import { GoalForm } from "./GoalForm"
 import { ReturnToRecordBanner } from "./ReturnToRecordBanner"
+import { SaveGoalTemplateButton } from "./SaveGoalTemplateDialog"
 import { SessionEditor } from "./SessionEditor"
 
 /** Replace the editor with the record. history.back() lands on whatever was previous, not this record. */
@@ -81,14 +87,42 @@ function GoalShell({
 export function NewGoalPage({
   dogId,
   currentUserId,
+  isTrainer = false,
 }: {
   dogId: string
   currentUserId?: string | null
+  isTrainer?: boolean
 }) {
   const client = useQueryClient()
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
+  const templatesQuery = useQuery({
+    ...dogGoalTemplatesQueryOptions(dogId),
+    enabled: isTrainer,
+  })
   const create = useCreateGoal(dogId)
   const navigate = useNavigate()
+  const openGoal = (goalId: string) => {
+    void navigate({
+      to: "/dogs/$dogId/goals/$goalId",
+      params: { dogId, goalId },
+      replace: true,
+    })
+  }
+  const applyTemplate = useMutation({
+    mutationFn: (templateId: string) => createGoalFromTemplate(dogId, templateId),
+    onSuccess: async (goal) => {
+      client.setQueryData(dogKeys.goal(goal.id), goal)
+      await Promise.all([
+        client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
+        client.invalidateQueries({ queryKey: goalTemplateKeys.forDog(dogId) }),
+      ])
+      toast.success("Cíl je vytvořený ze vzoru")
+      openGoal(goal.id)
+    },
+    onError: () => {
+      toast.error("Cíl se ze vzoru nepodařilo vytvořit. Zkuste to prosím znovu.")
+    },
+  })
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
   const addDiscipline = async (name: string) => {
     await setDogDiscipline(dogId, { name, isArchived: false })
@@ -123,16 +157,17 @@ export function NewGoalPage({
           <GoalForm
             disciplines={dogQuery.data?.disciplines ?? []}
             isPending={create.isPending}
+            isDisciplineFirst
+            templates={isTrainer ? templatesQuery.data : undefined}
+            onApplyTemplate={
+              isTrainer ? (templateId) => applyTemplate.mutate(templateId) : undefined
+            }
+            isApplyingTemplate={applyTemplate.isPending}
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}
             onSubmit={(values) =>
               create.mutate(values, {
-                onSuccess: (goal) =>
-                  void navigate({
-                    to: "/dogs/$dogId/goals/$goalId",
-                    params: { dogId, goalId: goal.id },
-                    replace: true,
-                  }),
+                onSuccess: (goal) => openGoal(goal.id),
               })
             }
           />
@@ -147,6 +182,7 @@ export function EditGoalPage({
   goalId,
   returnToActivityId,
   currentUserId,
+  isTrainer = false,
   isNewTrainingRequested,
   onNewTrainingRequestHandled,
   selectedSessionId,
@@ -158,6 +194,7 @@ export function EditGoalPage({
   goalId: string
   returnToActivityId?: string
   currentUserId?: string | null
+  isTrainer?: boolean
   isNewTrainingRequested?: boolean
   onNewTrainingRequestHandled?: () => void
   selectedSessionId?: string
@@ -338,15 +375,24 @@ export function EditGoalPage({
                     ? "Archiv"
                     : "Aktivní cíl"}
               </StatusChip>
-              {!isReadOnly && (
-                <Button
-                  variant="outline"
-                  onClick={() => setEditing(true)}
-                >
-                  <EditorIcon name="Edit" />
-                  Upravit cíl
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {isTrainer && (
+                  <SaveGoalTemplateButton
+                    goalId={goal.id}
+                    goalTitle={goal.title}
+                    discipline={goal.discipline}
+                  />
+                )}
+                {!isReadOnly && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setEditing(true)}
+                  >
+                    <EditorIcon name="Edit" />
+                    Upravit cíl
+                  </Button>
+                )}
+              </div>
             </div>
             <section className="space-y-1.5 rounded-card bg-accent p-4">
               <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
