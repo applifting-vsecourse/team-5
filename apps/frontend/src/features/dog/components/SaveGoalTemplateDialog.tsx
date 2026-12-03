@@ -17,7 +17,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 import {
   disciplineGoalTemplatesQueryOptions,
-  goalTemplateKeys,
   isTemplatableDiscipline,
   sameDiscipline,
   saveGoalTemplate,
@@ -44,10 +43,16 @@ export function SaveGoalTemplateButton({
           type="button"
           variant="outline"
           disabled
+          aria-describedby="save-template-hint"
         >
           Uložit jako vzor
         </Button>
-        <p className="text-sm text-muted-foreground">Nastav cíli disciplínu</p>
+        <p
+          id="save-template-hint"
+          className="text-sm text-muted-foreground"
+        >
+          Nastav cíli disciplínu
+        </p>
       </div>
     )
   }
@@ -132,7 +137,9 @@ function SaveGoalTemplateForm({
         replaceTemplateId: replaceId,
       }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: goalTemplateKeys.forDiscipline(discipline) })
+      await client.invalidateQueries({
+        predicate: (query) => query.queryKey.includes("goal-templates"),
+      })
       toast.success(replaceId ? "Vzor je nahrazený" : "Vzor je uložený")
       onSaved()
     },
@@ -188,18 +195,34 @@ function SaveGoalTemplateForm({
             setError(null)
           }}
         >
-          <Label className="flex items-center gap-2 font-normal">
-            <RadioGroupItem value={NEW_TEMPLATE} />
-            Nový vzor
-          </Label>
-          {existing.map((item) => (
+          <div className="flex items-center gap-2">
+            <RadioGroupItem
+              id="template-choice-new"
+              value={NEW_TEMPLATE}
+            />
             <Label
-              key={item.id}
-              className="flex items-center gap-2 font-normal"
+              htmlFor="template-choice-new"
+              className="font-normal"
             >
-              <RadioGroupItem value={item.id} />
-              Nahradit: {item.title}
+              Nový vzor
             </Label>
+          </div>
+          {existing.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-2"
+            >
+              <RadioGroupItem
+                id={`template-choice-${item.id}`}
+                value={item.id}
+              />
+              <Label
+                htmlFor={`template-choice-${item.id}`}
+                className="font-normal"
+              >
+                Nahradit: {item.title}
+              </Label>
+            </div>
           ))}
         </RadioGroup>
         {error && (
