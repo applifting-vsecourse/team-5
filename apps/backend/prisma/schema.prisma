@@ -97,6 +97,8 @@ model User {
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
   role                            UserRole                         @default(user)
   emailNotificationsEnabled       Boolean                          @default(true)
+  onboardingCompleted             Boolean                          @default(false)
+  onboardingChecklistHidden       Boolean                          @default(false)
 
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)

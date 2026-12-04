@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { differenceInCalendarDays } from "date-fns"
@@ -363,7 +363,13 @@ function OverviewShortcuts() {
   )
 }
 
-export function TrainerOverview({ userName }: { userName?: string }) {
+type TrainerOverviewProps = {
+  userName?: string
+  /** Shown right under the greeting, e.g. the "Začínáme" checklist. */
+  checklist?: ReactNode
+}
+
+export function TrainerOverview({ userName, checklist }: TrainerOverviewProps) {
   const [isInviteOpen, setIsInviteOpen] = useState(false)
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null)
   const [selectedDogId, setSelectedDogId] = useState<string | null>(null)
@@ -408,6 +414,7 @@ export function TrainerOverview({ userName }: { userName?: string }) {
           Pozvat klienta
         </Button>
       </header>
+      {checklist}
 
       <QueryState
         isLoading={query.isLoading}

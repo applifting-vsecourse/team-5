@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Calendar } from "lucide-react"
@@ -126,12 +127,14 @@ function NextTrainingHero({ training, today }: NextTrainingHeroProps) {
 }
 
 type TodayViewProps = {
+  /** Shown right under the greeting, e.g. the "Začínáme" checklist. */
+  checklist?: ReactNode
   userName?: string
   userId?: string | null
   isSessionPending?: boolean
 }
 
-export function TodayView({ userName, userId, isSessionPending }: TodayViewProps) {
+export function TodayView({ checklist, userName, userId, isSessionPending }: TodayViewProps) {
   const updates = useTrainingUpdates({ id: userId, isPending: isSessionPending })
   const today = todayCalendarDate()
   const weekStart = startOfWeekOf(today)
@@ -175,6 +178,7 @@ export function TodayView({ userName, userId, isSessionPending }: TodayViewProps
         <ClickerToolDialog />
         <LogFreeTrainingDialog dogs={dogs} />
       </header>
+      {checklist}
       <UnreadReplyList zpet="dnes" />
 
       <QueryState
