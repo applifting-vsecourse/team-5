@@ -21,7 +21,7 @@ export const EMAIL_THEME = {
     background: '#faf8f5',
     foreground: '#1c2628',
     card: '#ffffff',
-    primary: '#8b5a2b',
+    primary: '#1b5e4a',
     primaryForeground: '#ffffff',
     muted: '#f2eee5',
     mutedForeground: '#616e74',
