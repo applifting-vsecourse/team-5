@@ -42,6 +42,9 @@ export async function createUser(
     data: {
       username,
       role: role as UserRole,
+      // Seeded accounts are not new users; they skip the onboarding guide.
+      onboardingCompleted: true,
+      onboardingChecklistHidden: true,
     },
   });
 

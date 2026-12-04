@@ -94,6 +94,8 @@ export async function seedDemoDatabase(
           email,
           role,
           emailVerified: true,
+          onboardingCompleted: true,
+          onboardingChecklistHidden: true,
           username: `demo_${key.replaceAll('-', '_')}`,
           updatedAt: now,
         };
