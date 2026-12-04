@@ -95,6 +95,7 @@ model User {
   messages                        TrainingMessage[]
   trainingEmailNotifications      TrainingEmailNotification[]      @relation("NotificationRecipient")
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
+  handledRecords                  HandledRecord[]
   role                            UserRole                         @default(user)
   emailNotificationsEnabled       Boolean                          @default(true)
 
@@ -309,6 +310,7 @@ model WorkoutLog {
   videoUrl            String?                     @db.VarChar(500)
   messages            TrainingMessage[]
   emailNotifications  TrainingEmailNotification[]
+  handledBy           HandledRecord[]
   // The planned training this record closes (#75): undoing a skip removes
   // exactly this record. Null for records written without a plan.
   scheduledTrainingId String?            @unique
@@ -520,4 +522,19 @@ model TrainingReply {
   @@index([workoutLogId])
   @@index([scheduledTrainingId])
   @@map("training_reply")
+}
+
+// A trainer took a client's record out of their "čeká na reakci" queue without
+// replying (#83, Vyřízeno). Only client activity after handledAt brings the
+// record back; a trainer's reply in the thread needs no row here.
+model HandledRecord {
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  handledAt    DateTime   @default(now())
+
+  @@id([trainerId, workoutLogId])
+  @@index([workoutLogId])
+  @@map("handled_record")
 }

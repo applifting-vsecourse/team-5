@@ -23,6 +23,9 @@ export class TrainerOverviewRepository {
                 name: true,
                 color: true,
                 createdAt: true,
+                // When this trainer got the dog: older client activity never
+                // waits for their reaction (#83).
+                shares: { where: { trainerId }, select: { createdAt: true } },
                 goals: {
                   where: { status: 'ACTIVE' },
                   select: { id: true },
@@ -37,10 +40,15 @@ export class TrainerOverviewRepository {
                     status: true,
                     successRate: true,
                     note: true,
+                    authorId: true,
+                    // Newest first: messages[0] is the latest word in the thread.
                     messages: {
                       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-                      take: 1,
-                      select: { authorId: true },
+                      select: { authorId: true, createdAt: true },
+                    },
+                    handledBy: {
+                      where: { trainerId },
+                      select: { handledAt: true },
                     },
                   },
                 },

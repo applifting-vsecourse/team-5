@@ -1,3 +1,4 @@
+import { awaitingReactionSince } from '@/modules/dog/domain/awaiting-reaction';
 import {
   fromCalendarDate,
   lastDayOfWeek,
@@ -70,6 +71,14 @@ export class TrainerOverviewService {
         .flatMap((dog) => dog.workoutLogs)
         .filter((log) => log.completedAt <= now);
       const metrics = calculateTrainingMetrics(logs, 0, now);
+      const awaiting: {
+        activityId: string;
+        title: string;
+        status: 'COMPLETED' | 'SKIPPED';
+        completedAt: Date;
+        since: Date;
+        dog: { id: string; name: string; color: number };
+      }[] = [];
       const last = logs
         .filter((log) => log.status === 'COMPLETED')
         .sort((a, b) => b.completedAt.getTime() - a.completedAt.getTime())[0];
@@ -88,13 +97,32 @@ export class TrainerOverviewService {
               86400000,
           ),
         );
-        // Only recent records: an old note nobody answered is no longer news.
-        const unanswered = dogLogs.find((log) => {
-          if (log.completedAt.getTime() < now.getTime() - REPLY_WINDOW_MS)
-            return false;
-          const message = log.messages[0];
-          return message ? message.authorId === client.id : Boolean(log.note);
+        const sharedSince = dog.shares[0]?.createdAt ?? dog.createdAt;
+        const dogAwaiting = dogLogs.flatMap((log) => {
+          const since = awaitingReactionSince(log, {
+            ownerId: client.id,
+            trainerId: user.id,
+            sharedSince,
+          });
+          return since ? [{ log, since }] : [];
         });
+        awaiting.push(
+          ...dogAwaiting.map(({ log, since }) => ({
+            activityId: log.id,
+            title: log.title,
+            status: log.status,
+            completedAt: log.completedAt,
+            since,
+            dog: { id: dog.id, name: dog.name, color: dog.color },
+          })),
+        );
+        // The overview only flags recent ones: an old note nobody answered is
+        // no longer news, though it stays in the client's queue.
+        const unanswered = dogAwaiting
+          .filter(
+            ({ since }) => since.getTime() >= now.getTime() - REPLY_WINDOW_MS,
+          )
+          .sort((a, b) => b.since.getTime() - a.since.getTime())[0]?.log;
         const common = {
           dog: { id: dog.id, name: dog.name, color: dog.color },
           client: { id: client.id, name: client.name },
@@ -147,6 +175,12 @@ export class TrainerOverviewService {
         lastTraining: last
           ? { id: last.id, title: last.title, completedAt: last.completedAt }
           : null,
+        // Records waiting for this trainer's reaction (#83), oldest first.
+        awaiting: awaiting.sort(
+          (a, b) =>
+            a.since.getTime() - b.since.getTime() ||
+            a.activityId.localeCompare(b.activityId),
+        ),
       };
     });
     const active = connections.filter(
