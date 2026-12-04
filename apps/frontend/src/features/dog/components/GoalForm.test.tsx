@@ -289,4 +289,75 @@ describe("GoalForm", () => {
 
     expect(screen.getByRole("button", { name: "Uložit" })).toBeDisabled()
   })
+
+  it("hides optional criterion and deadline on a new goal until requested", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(
+      <GoalForm
+        disciplines={["Poslušnost"]}
+        isPending={false}
+        onSubmit={onSubmit}
+      />,
+    )
+
+    expect(screen.queryByLabelText("Hotovo, když…")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Termín (nepovinný)")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Hotovo, když…" }))
+    const criterionInput = screen.getByLabelText("Hotovo, když…")
+    expect(criterionInput).toHaveFocus()
+    await user.type(criterionInput, "Přiběhne do 3 s")
+    await user.click(screen.getByRole("button", { name: "Termín" }))
+    const deadlineInput = screen.getByLabelText("Termín (nepovinný)")
+    expect(deadlineInput).toHaveFocus()
+    await user.type(deadlineInput, "2026-12-31")
+    await user.type(screen.getByLabelText("Název cíle"), "Přivolání")
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({
+        title: "Přivolání",
+        discipline: "Poslušnost",
+        principle: "",
+        criterion: "Přiběhne do 3 s",
+        deadline: "2026-12-31",
+      })
+    })
+  })
+
+  it("shows criterion and deadline immediately when editing a goal that already has them", () => {
+    render(
+      <GoalForm
+        disciplines={["Poslušnost"]}
+        defaultValues={{
+          title: "Přivolání",
+          discipline: "Poslušnost",
+          principle: "Odměňuj u nohy",
+          criterion: "Přiběhne na první povel",
+          deadline: "2026-12-31",
+        }}
+        isPending={false}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText("Hotovo, když…")).toHaveValue("Přiběhne na první povel")
+    expect(screen.getByLabelText("Termín (nepovinný)")).toHaveValue("2026-12-31")
+  })
+
+  it("omits both the deadline field and its disclosure button when isDeadlineVisible is false", () => {
+    render(
+      <GoalForm
+        disciplines={["Poslušnost"]}
+        isPending={false}
+        isDeadlineVisible={false}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByLabelText("Termín (nepovinný)")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Termín" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Hotovo, když…" })).toBeInTheDocument()
+  })
 })

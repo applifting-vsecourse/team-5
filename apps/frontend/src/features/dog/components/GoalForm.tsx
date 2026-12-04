@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Loader2, Plus } from "lucide-react"
+import { Calendar, Loader2, Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
 
 import { Button } from "@/components/ui/button"
@@ -145,6 +145,9 @@ export function GoalForm({
   const [newDiscipline, setNewDiscipline] = useState("")
   const [isSavingDiscipline, setIsSavingDiscipline] = useState(false)
   const [disciplineError, setDisciplineError] = useState<string | null>(null)
+  const [isCriterionOpen, setCriterionOpen] = useState(Boolean(defaultValues?.criterion?.trim()))
+  const [isDeadlineOpen, setDeadlineOpen] = useState(Boolean(defaultValues?.deadline?.trim()))
+  const pendingFocusRef = useRef<"criterion" | "deadline" | null>(null)
 
   // Keep a discipline the goal already has selectable even if the dog no
   // longer lists it, so opening the form never silently changes the goal.
@@ -248,6 +251,18 @@ export function GoalForm({
         setApiFieldErrors(error, form.setError, GOAL_FIELDS)
       }
     }
+
+  const shouldShowCriterion = isCriterionOpen || Boolean(form.formState.errors.criterion)
+  const shouldShowDeadline =
+    isDeadlineVisible && (isDeadlineOpen || Boolean(form.formState.errors.deadline))
+  const { setFocus } = form
+
+  useEffect(() => {
+    const fieldName = pendingFocusRef.current
+    if (!fieldName) return
+    pendingFocusRef.current = null
+    setFocus(fieldName)
+  }, [shouldShowCriterion, shouldShowDeadline, setFocus])
 
   return (
     <Form {...form}>
@@ -395,7 +410,7 @@ export function GoalForm({
               <FormControl>
                 <Textarea
                   placeholder="např. Pes jde u levé nohy s hlavou u kolena. Pozor na předbíhání v zatáčkách."
-                  className="min-h-field rounded-field"
+                  className="min-h-20 rounded-field"
                   {...field}
                 />
               </FormControl>
@@ -404,25 +419,27 @@ export function GoalForm({
           )}
         />
 
-        <FormField
-          control={form.control}
-          name="criterion"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Hotovo, když…</FormLabel>
-              <FormControl>
-                <Textarea
-                  {...field}
-                  value={field.value ?? ""}
-                  placeholder="Pes udrží pozici 30 s mezi psy a lidmi."
-                  className="min-h-20 rounded-field"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        {isDeadlineVisible && (
+        {shouldShowCriterion && (
+          <FormField
+            control={form.control}
+            name="criterion"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Hotovo, když…</FormLabel>
+                <FormControl>
+                  <Textarea
+                    {...field}
+                    value={field.value ?? ""}
+                    placeholder="Pes udrží pozici 30 s mezi psy a lidmi."
+                    className="min-h-20 rounded-field"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        {shouldShowDeadline && (
           <FormField
             control={form.control}
             name="deadline"
@@ -441,6 +458,42 @@ export function GoalForm({
               </FormItem>
             )}
           />
+        )}
+        {(!shouldShowCriterion || (isDeadlineVisible && !shouldShowDeadline)) && (
+          <div className="flex flex-wrap gap-2">
+            {!shouldShowCriterion && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-touch rounded-full"
+                disabled={isPending || isSavingDiscipline}
+                onClick={() => {
+                  pendingFocusRef.current = "criterion"
+                  setCriterionOpen(true)
+                }}
+              >
+                <Plus className="size-4" />
+                Hotovo, když…
+              </Button>
+            )}
+            {isDeadlineVisible && !shouldShowDeadline && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-touch rounded-full"
+                disabled={isPending || isSavingDiscipline}
+                onClick={() => {
+                  pendingFocusRef.current = "deadline"
+                  setDeadlineOpen(true)
+                }}
+              >
+                <Calendar className="size-4" />
+                Termín
+              </Button>
+            )}
+          </div>
         )}
         {onSubmitAndSchedule ? (
           <div className="grid grid-cols-2 gap-2">

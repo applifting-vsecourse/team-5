@@ -379,6 +379,7 @@ export function EditGoalPage({
           goal={goal}
           isReadOnly={isReadOnly || selected.isArchived}
           canSchedule={!isReadOnly && !selected.isArchived}
+          viewerRole={isOwner ? "owner" : "trainer"}
           onBack={() => setSessionId(null)}
           isScheduleRequested={isScheduleRequested}
           onScheduleRequestHandled={onScheduleRequestHandled}
@@ -443,12 +444,12 @@ export function EditGoalPage({
                 )}
               </div>
             </div>
-            <section className="space-y-1.5 rounded-card bg-accent p-4">
-              <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
-              <p className="leading-relaxed whitespace-pre-wrap">
-                {goal.principle?.trim() ? goal.principle : "Princip zatím není doplněný."}
-              </p>
-            </section>
+            {goal.principle?.trim() && (
+              <section className="space-y-1.5 rounded-card bg-accent p-4">
+                <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
+                <p className="leading-relaxed whitespace-pre-wrap">{goal.principle}</p>
+              </section>
+            )}
             {goal.criterion && (
               <div className="flex items-start gap-2.5 rounded-field bg-secondary p-4">
                 <span className="mt-0.5 shrink-0">
@@ -473,7 +474,7 @@ export function EditGoalPage({
               onAdd={() => setNewTraining(true)}
             />
             {!isReadOnly && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <Button
                   variant="outline"
                   disabled={status.isPending}

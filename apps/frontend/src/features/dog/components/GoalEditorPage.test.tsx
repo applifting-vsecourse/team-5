@@ -217,12 +217,18 @@ describe("save and schedule goal", () => {
         />
       </QueryClientProvider>,
     )
-    await user.click(screen.getByRole("button", { name: "Odstranit trénink Nový trénink" }))
+    await user.click(screen.getByRole("button", { name: "Další akce pro trénink Nový trénink" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Odstranit trénink…" }))
     await user.click(screen.getByRole("button", { name: "Odstranit trénink" }))
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("goal-trainings/s2", { json: { isArchived: true } }),
     )
     patch.mockRestore()
+  })
+  it("hides the goal principle box when no principle is filled", () => {
+    mount()
+    expect(screen.queryByText("Princip cíle")).not.toBeInTheDocument()
+    expect(screen.queryByText("Princip zatím není doplněný.")).not.toBeInTheDocument()
   })
   it("preserves zaznam param when saving and scheduling", async () => {
     const user = userEvent.setup()
@@ -274,7 +280,7 @@ describe("save and schedule goal", () => {
         />
       </QueryClientProvider>,
     )
-    expect(screen.getByRole("heading", { name: "Tvorba tréninku" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "V parku" })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Zpět na cíl" }))
     expect(onSessionChange).toHaveBeenCalledWith(undefined)
     rerender(
@@ -288,7 +294,7 @@ describe("save and schedule goal", () => {
       </QueryClientProvider>,
     )
     expect(screen.getByRole("heading", { name: "Přivolání" })).toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: "Tvorba tréninku" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "V parku" })).not.toBeInTheDocument()
   })
 
   it("blocks navigation when editing a goal with unsaved changes and allows it after save", async () => {
