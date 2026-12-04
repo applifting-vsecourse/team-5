@@ -15,6 +15,7 @@ type SessionOwnerPreviewProps = {
   sessionsTotal: number
   /** Steps in walkthrough order (sub-steps before their parent), as on Dnes. */
   steps: PlanBlock[]
+  viewerRole?: "owner" | "trainer"
   onStart: () => void
 }
 
@@ -31,6 +32,7 @@ export function SessionOwnerPreview({
   sessionIndex,
   sessionsTotal,
   steps,
+  viewerRole = "trainer",
   onStart,
 }: SessionOwnerPreviewProps) {
   const meta = [goal.discipline, session.title !== goal.title ? goal.title : null]
@@ -44,7 +46,9 @@ export function SessionOwnerPreview({
     >
       <div className="flex items-center gap-2 text-label font-bold text-muted-foreground">
         <EditorIcon name="Eye1" />
-        <span>Takhle to uvidí psovod</span>
+        <span>
+          {viewerRole === "owner" ? "Takhle to uvidíš na Dnes" : "Takhle to uvidí psovod"}
+        </span>
       </div>
       <div className="flex flex-col gap-3 rounded-sheet border-4 border-border bg-background p-3.5">
         <section
