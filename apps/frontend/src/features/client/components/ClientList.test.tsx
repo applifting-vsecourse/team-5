@@ -113,6 +113,25 @@ describe("ClientCard", () => {
     },
   )
 
+  it("shows how many records wait for the trainer's reaction (#83)", () => {
+    const { rerender } = render(
+      <ClientCard
+        client={mockClients[0]!}
+        extras={{ successRate: 80, lastActivity: "Dnes", awaitingCount: 2 }}
+      />,
+      { wrapper: createWrapper() },
+    )
+    expect(screen.getByText("Čeká na reakci: 2")).toBeInTheDocument()
+
+    rerender(
+      <ClientCard
+        client={mockClients[0]!}
+        extras={{ successRate: 80, lastActivity: "Dnes", awaitingCount: 0 }}
+      />,
+    )
+    expect(screen.queryByText(/Čeká na reakci/)).not.toBeInTheDocument()
+  })
+
   it("renders client name, dog chips and link", () => {
     render(<ClientCard client={mockClients[0]!} />, { wrapper: createWrapper() })
 

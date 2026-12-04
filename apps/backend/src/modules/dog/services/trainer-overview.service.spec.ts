@@ -16,7 +16,9 @@ type Log = {
   status: 'COMPLETED' | 'SKIPPED';
   successRate: number | null;
   note: string | null;
-  messages: { authorId: string | null }[];
+  authorId: string | null;
+  messages: { authorId: string | null; createdAt: Date }[];
+  handledBy: { handledAt: Date }[];
 };
 const log = (
   id: string,
@@ -30,7 +32,9 @@ const log = (
   status: 'COMPLETED',
   successRate: rate,
   note: null,
+  authorId: 'c1',
   messages: [],
+  handledBy: [],
   ...extra,
 });
 const dog = (id: string, logs: Log[]) => ({
@@ -38,6 +42,7 @@ const dog = (id: string, logs: Log[]) => ({
   name: id,
   color: 1,
   createdAt: daysAgo(60),
+  shares: [{ createdAt: daysAgo(60) }],
   goals: [{ id: `goal-${id}` }],
   workoutLogs: logs,
 });
@@ -57,7 +62,11 @@ describe('TrainerOverviewService', () => {
           id: 'c1',
           name: 'Jana',
           dogs: [
-            dog('Rex', [log('r1', 1, 80, { messages: [{ authorId: 'c1' }] })]),
+            dog('Rex', [
+              log('r1', 1, 80, {
+                messages: [{ authorId: 'c1', createdAt: daysAgo(1) }],
+              }),
+            ]),
             dog('Luna', [log('l1', 6, 90)]),
             dog('Max', [log('m1', 1, 40), log('m2', 8, 70)]),
             dog('Bára', [log('b1', 1, 90)]),
@@ -88,7 +97,9 @@ describe('TrainerOverviewService', () => {
           name: 'Jana',
           dogs: [
             dog('Rex', [
-              log('r1', 1, 80, { messages: [{ authorId: 't1' }] }),
+              log('r1', 1, 80, {
+                messages: [{ authorId: 't1', createdAt: daysAgo(1) }],
+              }),
               log('r2', 20, 80, { note: 'stará poznámka' }),
             ]),
           ],
@@ -99,6 +110,50 @@ describe('TrainerOverviewService', () => {
     const result = await service.overview(trainer, now);
 
     expect(result.attention).toEqual([]);
+  });
+
+  it('queues every unanswered client record, oldest first, without handled ones', async () => {
+    const service = setup([
+      {
+        createdAt: daysAgo(40),
+        client: {
+          id: 'c1',
+          name: 'Jana',
+          dogs: [
+            dog('Rex', [
+              log('r1', 1, 80, {
+                messages: [{ authorId: 'c1', createdAt: daysAgo(1) }],
+              }),
+              log('r2', 20, 80, { note: 'stará poznámka' }),
+              log('r3', 3, 80, {
+                note: 'vyřízeno',
+                handledBy: [{ handledAt: daysAgo(2) }],
+              }),
+              log('r4', 4, 80),
+            ]),
+            dog('Luna', [log('l1', 2, 90, { note: 'otázka' })]),
+          ],
+        },
+      },
+    ]);
+
+    const result = await service.overview(trainer, now);
+
+    expect(
+      result.clients[0].awaiting.map((item) => [
+        item.activityId,
+        item.dog.name,
+      ]),
+    ).toEqual([
+      ['r2', 'Rex'],
+      ['l1', 'Luna'],
+      ['r1', 'Rex'],
+    ]);
+    expect(
+      result.attention
+        .filter((item) => item.kind === 'reply')
+        .map((item) => item.activityId),
+    ).toEqual(['r1', 'l1']);
   });
 
   it('counts active clients, this week trainings and new clients this month', async () => {

@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ReadReplyReceipt } from "@/components/UnreadReplies"
 import { api } from "@/lib/api-client"
 import { toastApiError } from "@/lib/api-errors"
+import { clientKeys } from "@/lib/clientKeys"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/conversations"
 import { dogColorClass } from "@/lib/dogColors"
 import { dogKeys } from "@/lib/dogKeys"
+import { useMarkRecordHandled } from "@/lib/useMarkRecordHandled"
 import { cn } from "@/lib/utils"
 
 const QUICK_REPLIES = ["👍 Díky!", "Zkusíme zítra", "Mám otázku"] as const
@@ -193,6 +195,7 @@ function ThreadComposer({
         client.invalidateQueries({ queryKey: ["training-updates"] }),
         client.invalidateQueries({ queryKey: ["unread-training-replies"] }),
         client.invalidateQueries({ queryKey: dogKeys.all }),
+        client.invalidateQueries({ queryKey: clientKeys.all }),
       ])
     },
     onError: (error) =>
@@ -200,6 +203,7 @@ function ThreadComposer({
         queryClient: client,
       }),
   })
+  const markHandled = useMarkRecordHandled()
   const messages = detail.data?.messages ?? []
   const replyRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -256,6 +260,23 @@ function ThreadComposer({
         })}
       </ol>
       {!messages.length && <p className="text-sm text-muted-foreground">Zatím žádná zpráva.</p>}
+      {detail.data?.awaitingReaction && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-field bg-warning p-3 text-warning-foreground">
+          <p className="min-w-0 flex-1 text-sm font-semibold">
+            Psovod čeká na vaši reakci. Odpovězte, nebo záznam označte jako vyřízený.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 bg-card font-bold text-foreground"
+            disabled={markHandled.isPending}
+            onClick={() => markHandled.mutate(activityId)}
+          >
+            {markHandled.isPending ? "Ukládám…" : "Vyřízeno"}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {QUICK_REPLIES.map((reply) => (
           <Button

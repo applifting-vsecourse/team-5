@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api-client"
 import { toastApiError } from "@/lib/api-errors"
+import { clientKeys } from "@/lib/clientKeys"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -35,6 +36,7 @@ function Thread({ activityId }: { activityId: string }) {
         client.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
         client.invalidateQueries({ queryKey: ["training-updates"] }),
         client.invalidateQueries({ queryKey: dogKeys.all }),
+        client.invalidateQueries({ queryKey: clientKeys.all }),
       ])
     },
     onError: (error) =>

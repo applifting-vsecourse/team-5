@@ -80,6 +80,7 @@ const overview: TrainerDashboard = {
         { from: "2026-10-26", successRate: 80 },
       ],
       lastTraining: { id: "a-1", title: "Přivolání v parku", completedAt: new Date() },
+      awaiting: [],
     },
   ],
   activityMatrix: {
