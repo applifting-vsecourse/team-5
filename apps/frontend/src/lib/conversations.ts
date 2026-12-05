@@ -17,7 +17,7 @@ const dog = z.object({
   color: z.number(),
   ownerId: z.string().optional(),
 })
-const message = z.object({
+export const trainingMessageSchema = z.object({
   id: z.string(),
   workoutLogId: z.string(),
   text: z.string(),
@@ -54,10 +54,12 @@ const conversationDetail = z.object({
   // True only for a sharing trainer the client is waiting on (#83).
   awaitingReaction: z.boolean().default(false),
   unreadReplyIds: z.array(z.string()).default([]),
-  messages: z.array(message),
+  messages: z.array(trainingMessageSchema),
 })
 export type ConversationDetail = z.infer<typeof conversationDetail>
-const update = message.extend({ activity: z.object({ id: z.string(), title: z.string(), dog }) })
+const update = trainingMessageSchema.extend({
+  activity: z.object({ id: z.string(), title: z.string(), dog }),
+})
 export type TrainingUpdate = z.infer<typeof update>
 export const updatesQueryOptions = () =>
   queryOptions({
