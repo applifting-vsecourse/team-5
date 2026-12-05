@@ -68,18 +68,31 @@ export class GoalRepository {
       order?: number;
     },
   ): Promise<Goal> {
-    return this.prisma.trainingGoal.update({
-      where: { id },
-      data: {
-        deadline: data.deadline,
-        criterion: data.criterion,
-        ...(data.title !== undefined && { title: data.title }),
-        ...(data.discipline !== undefined && { discipline: data.discipline }),
-        ...(data.principle !== undefined && { principle: data.principle }),
-        ...(data.status !== undefined && { status: data.status }),
-        ...(data.order !== undefined && { order: data.order }),
-      },
-      include: withAuthor,
+    return this.prisma.$transaction(async (tx) => {
+      // The update locks the goal row, serializing with training creation.
+      // Status and calendar cleanup must commit together, including paused goals.
+      const updated = await tx.trainingGoal.update({
+        where: { id },
+        data: {
+          deadline: data.deadline,
+          criterion: data.criterion,
+          ...(data.title !== undefined && { title: data.title }),
+          ...(data.discipline !== undefined && { discipline: data.discipline }),
+          ...(data.principle !== undefined && { principle: data.principle }),
+          ...(data.status !== undefined && { status: data.status }),
+          ...(data.order !== undefined && { order: data.order }),
+        },
+        include: withAuthor,
+      });
+      if (
+        data.status === GoalStatus.COMPLETED ||
+        data.status === GoalStatus.ARCHIVED
+      ) {
+        await tx.scheduledTraining.deleteMany({
+          where: { goalId: id, status: 'PLANNED' },
+        });
+      }
+      return updated;
     });
   }
 
