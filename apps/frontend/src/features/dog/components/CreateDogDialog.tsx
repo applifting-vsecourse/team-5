@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { apiFieldErrors } from "@/lib/api-errors"
 import { todayCalendarDate } from "@/lib/calendarDate"
 import { validateDogPhoto } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
@@ -42,6 +43,8 @@ export const DOG_COLORS = [
 export const DEFAULT_DISCIPLINES = ["Canicross", "Nosework", "Poslušnost"] as const
 export const AVAILABLE_DISCIPLINES = DEFAULT_DISCIPLINES
 
+const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
+
 export function getFirstUnusedColor(existingDogs?: { color: number }[]): number {
   if (!existingDogs || existingDogs.length === 0) return 1
   const used = new Set(existingDogs.map((d) => d.color))
@@ -57,6 +60,8 @@ type CreateDogDialogProps = {
   onOpenChange?: (isOpen: boolean) => void
   onSuccess?: (dog: Dog) => void
   trigger?: ReactNode
+  /** Disciplines selected when the form opens, e.g. answered in the onboarding guide. */
+  defaultDisciplines?: string[]
 }
 
 export function CreateDogDialog({
@@ -65,6 +70,7 @@ export function CreateDogDialog({
   onOpenChange: onControlledOpenChange,
   onSuccess,
   trigger,
+  defaultDisciplines,
 }: CreateDogDialogProps) {
   const [isInternalOpen, setIsInternalOpen] = useState(false)
   const isControlled = isControlledOpen !== undefined
@@ -77,7 +83,7 @@ export function CreateDogDialog({
   const [birthDate, setBirthDate] = useState("")
   const [weight, setWeight] = useState("")
   const [color, setColor] = useState<number>(defaultColor)
-  const [disciplines, setDisciplines] = useState<string[]>([])
+  const [disciplines, setDisciplines] = useState<string[]>(defaultDisciplines ?? [])
   const [customDiscipline, setCustomDiscipline] = useState("")
   const [customDisciplineError, setCustomDisciplineError] = useState<string | null>(null)
   const [errors, setErrors] = useState<{
@@ -106,7 +112,7 @@ export function CreateDogDialog({
     setWeight("")
     setBreed("")
     setColor(defaultColor)
-    setDisciplines([])
+    setDisciplines(defaultDisciplines ?? [])
     setCustomDiscipline("")
     setCustomDisciplineError(null)
     setPhotoFile(null)
@@ -117,7 +123,7 @@ export function CreateDogDialog({
     setPreviewUrl(null)
     if (fileInputRef.current) fileInputRef.current.value = ""
     setErrors({})
-  }, [defaultColor, previewUrl])
+  }, [defaultColor, defaultDisciplines, previewUrl])
 
   const handleOpenChange = useCallback(
     (isNextOpen: boolean) => {
@@ -239,6 +245,8 @@ export function CreateDogDialog({
         handleOpenChange(false)
         onSuccess?.(newDog)
       },
+      // The hook has toasted; a 400 on a field is also shown next to it.
+      onError: (error) => setErrors(apiFieldErrors(error, DOG_FIELDS)),
     })
   }
 

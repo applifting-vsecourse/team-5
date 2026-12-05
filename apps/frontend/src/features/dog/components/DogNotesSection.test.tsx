@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { HTTPError, type NormalizedOptions } from "ky"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
@@ -131,6 +132,30 @@ describe("DogNotesSection", () => {
       })
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
+  })
+
+  it("keeps the dialog open and marks the field the server refused", async () => {
+    const user = userEvent.setup()
+    const error = new HTTPError(
+      new Response(null, { status: 400 }),
+      new Request("http://localhost/api/dogs/d-123/notes"),
+      {} as NormalizedOptions,
+    )
+    Object.defineProperty(error, "data", {
+      value: { message: ["title must be shorter than or equal to 120 characters"] },
+    })
+    vi.mocked(api.post).mockReturnValue({ json: () => Promise.reject(error) } as never)
+
+    renderSection()
+    await screen.findByText("Seminář poslušnosti")
+    await user.click(screen.getByRole("button", { name: /nová poznámka/i }))
+    await user.type(screen.getByLabelText("Název"), "Lekce agility")
+    await user.type(screen.getByLabelText("Text"), "Nejdřív kontakt, pak překážka.")
+    await user.click(screen.getByRole("button", { name: /přidat poznámku/i }))
+
+    expect(await screen.findByText("Může mít nejvýše 120 znaků.")).toBeInTheDocument()
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(screen.getByLabelText("Název")).toHaveAttribute("aria-invalid", "true")
   })
 
   it("opens edit dialog with the note prefilled and saves changes", async () => {

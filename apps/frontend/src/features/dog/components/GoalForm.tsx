@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2, Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { setApiFieldErrors } from "@/lib/api-errors"
 
 import { goalFormSchema, type GoalFormValues } from "@/features/dog/api/dogSchemas"
 
@@ -29,6 +30,7 @@ type GoalFormProps = {
   disciplines: string[]
   defaultValues?: Partial<GoalFormValues>
   isPending: boolean
+  onDirtyChange?: (isDirty: boolean) => void
   onAddDiscipline?: (name: string) => void | Promise<void>
   onSubmit: (values: GoalFormValues) => void | Promise<void>
   // When given, the form offers "Uložit a naplánovat" as its main action (#71).
@@ -39,10 +41,13 @@ type GoalFormProps = {
 // is mapped back to "" (the API's "no discipline") on change.
 const NO_DISCIPLINE = "__none__"
 
+const GOAL_FIELDS = ["title", "discipline", "principle", "criterion", "deadline"] as const
+
 export function GoalForm({
   disciplines,
   defaultValues,
   isPending,
+  onDirtyChange,
   onAddDiscipline,
   onSubmit,
   onSubmitAndSchedule,
@@ -82,6 +87,16 @@ export function GoalForm({
     },
   })
 
+  const hasUnsavedChanges =
+    form.formState.isDirty || (isAddingDiscipline && newDiscipline.trim().length > 0)
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [hasUnsavedChanges, onDirtyChange])
+
   const handleAddDiscipline = async () => {
     if (!onAddDiscipline || isPending || isSavingDiscipline) return
     const trimmed = newDiscipline.trim()
@@ -116,6 +131,18 @@ export function GoalForm({
     }
   }
 
+  // On failure the hook has already toasted; a 400 on a field is also shown
+  // next to that field.
+  const submitWith =
+    (handler: (values: GoalFormValues) => void | Promise<void>) =>
+    async (values: GoalFormValues) => {
+      try {
+        await handler(values)
+      } catch (error) {
+        setApiFieldErrors(error, form.setError, GOAL_FIELDS)
+      }
+    }
+
   return (
     <Form {...form}>
       <form
@@ -125,7 +152,7 @@ export function GoalForm({
             event.preventDefault()
             return
           }
-          void form.handleSubmit(onSubmit)(event)
+          void form.handleSubmit(submitWith(onSubmit))(event)
         }}
         className="flex flex-col gap-4"
       >
@@ -325,7 +352,7 @@ export function GoalForm({
               disabled={isPending || isSavingDiscipline}
               onClick={(event) => {
                 if (isPending || isSavingDiscipline) return
-                void form.handleSubmit(onSubmitAndSchedule)(event)
+                void form.handleSubmit(submitWith(onSubmitAndSchedule))(event)
               }}
             >
               {isPending ? <Loader2 className="size-4 animate-spin" /> : null}

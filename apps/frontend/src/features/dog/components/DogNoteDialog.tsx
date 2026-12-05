@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { setApiFieldErrors } from "@/lib/api-errors"
 import { todayCalendarDate } from "@/lib/calendarDate"
 
 import {
@@ -64,6 +65,16 @@ export function DogNoteDialog({ mode, onClose, isPending, onSubmit }: DogNoteDia
 
   const isEdit = mode?.kind === "edit"
 
+  // The parent closes the dialog on success. On failure the hook has already
+  // toasted; a 400 on a field is also shown next to that field.
+  const submit = async (values: DogNoteFormValues) => {
+    try {
+      await onSubmit(values)
+    } catch (error) {
+      setApiFieldErrors(error, form.setError, ["date", "title", "text"])
+    }
+  }
+
   return (
     <Dialog
       open={mode !== null}
@@ -75,7 +86,7 @@ export function DogNoteDialog({ mode, onClose, isPending, onSubmit }: DogNoteDia
         <Form {...form}>
           <form
             noValidate
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={form.handleSubmit(submit)}
             className="flex flex-col gap-6"
           >
             <DialogHeader>

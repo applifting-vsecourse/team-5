@@ -50,7 +50,22 @@ export class ConversationRepository {
           },
         },
         author: { select: { id: true, name: true } },
-        dog: { select: { id: true, name: true, color: true, ownerId: true } },
+        dog: {
+          select: {
+            id: true,
+            name: true,
+            color: true,
+            ownerId: true,
+            shares: {
+              where: { trainerId: userId ?? '' },
+              select: { createdAt: true },
+            },
+          },
+        },
+        handledBy: {
+          where: { trainerId: userId ?? '' },
+          select: { handledAt: true },
+        },
         training: {
           select: {
             title: true,
@@ -71,6 +86,17 @@ export class ConversationRepository {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
       },
+    });
+  }
+
+  // Vyřízeno (#83): takes the record out of this trainer's queue until the
+  // client writes again. Repeating it only moves the moment forward.
+  async markHandled(workoutLogId: string, trainerId: string) {
+    const handledAt = new Date();
+    await this.prisma.handledRecord.upsert({
+      where: { trainerId_workoutLogId: { trainerId, workoutLogId } },
+      create: { trainerId, workoutLogId, handledAt },
+      update: { handledAt },
     });
   }
 

@@ -7,13 +7,21 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiOperation,
+  ApiProperty,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class ReplyDto {
@@ -47,6 +55,21 @@ export class ConversationController {
   @Get('activities/:id')
   detail(@User() user: Identity, @Param('id') id: string) {
     return this.service.detail(user, id);
+  }
+
+  @Post('activities/:id/handled')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Take a client record out of the trainer queue (Vyřízeno, #83)',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'The dog owner has no queue' })
+  @ApiResponse({ status: 404, description: 'Record not found' })
+  async markHandled(
+    @User() user: Identity,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.service.markHandled(user, id);
   }
 
   @Post('activities/:id/messages')

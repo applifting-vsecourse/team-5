@@ -1,3 +1,4 @@
+import { GoalStatus } from '@/generated/prisma/client';
 import { todayInAppZone } from '@/modules/dog/domain/calendar-date';
 import {
   HistoryFilters,
@@ -34,7 +35,18 @@ export class HistoryService {
     return {
       items: result.items.map((row) => ({
         id: row.id,
-        dog: row.dog,
+        dog: { id: row.dog.id, name: row.dog.name, color: row.dog.color },
+        goalId: row.goalId ?? null,
+        trainingId: row.trainingId ?? null,
+        canScheduleAgain: Boolean(
+          row.goalId &&
+          row.trainingId &&
+          !row.dog.isArchived &&
+          row.goal?.status === GoalStatus.ACTIVE &&
+          !row.goal.disciplineEntity?.isArchived &&
+          row.training &&
+          !row.training.isArchived,
+        ),
         title: row.title,
         status: row.status,
         completedAt: row.completedAt,

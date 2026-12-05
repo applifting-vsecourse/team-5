@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import { authKeys } from "@/lib/auth-keys"
 
 type Props =
@@ -49,7 +50,8 @@ export function EndCollaborationButton(props: Props) {
       await queryClient.invalidateQueries()
       toast.success("Spolupráce byla ukončena.")
     },
-    onError: () => toast.error("Spolupráci se nepodařilo ukončit. Zkuste to znovu."),
+    onError: (error) =>
+      toastApiError(error, "Spolupráci se nepodařilo ukončit. Zkuste to znovu.", { queryClient }),
   })
 
   return (

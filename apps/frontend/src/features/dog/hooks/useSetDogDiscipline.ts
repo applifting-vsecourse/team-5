@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
 
 import { setDogDiscipline, type SetDisciplineInput } from "@/features/dog/api/setDogDiscipline"
@@ -20,8 +21,8 @@ export function useSetDogDiscipline(dogId: string) {
         toast.success(`Disciplína „${variables.name}“ byla obnovena`)
       }
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Při změně stavu disciplíny došlo k chybě")
+    onError: (error) => {
+      toastApiError(error, "Při změně stavu disciplíny došlo k chybě", { queryClient })
     },
   })
 }

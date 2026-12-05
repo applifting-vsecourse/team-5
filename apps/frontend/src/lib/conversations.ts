@@ -51,6 +51,8 @@ const conversationDetail = z.object({
     })
     .nullable()
     .optional(),
+  // True only for a sharing trainer the client is waiting on (#83).
+  awaitingReaction: z.boolean().default(false),
   unreadReplyIds: z.array(z.string()).default([]),
   messages: z.array(message),
 })
@@ -68,3 +70,8 @@ export const conversationQueryOptions = (id: string) =>
     enabled: Boolean(id),
     queryFn: async () => conversationDetail.parse(await api.get(`activities/${id}`).json()),
   })
+
+// Vyřízeno (#83): takes a client's record out of the trainer's queue without a reply.
+export async function markRecordHandled(activityId: string): Promise<void> {
+  await api.post(`activities/${activityId}/handled`)
+}

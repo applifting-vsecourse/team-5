@@ -38,12 +38,16 @@ export class ScheduledTrainingRepository {
       },
       include: {
         workoutLog: { select: { id: true, successRate: true } },
-        dog: { select: { id: true, name: true, color: true } },
+        dog: {
+          select: { id: true, name: true, color: true, isArchived: true },
+        },
         goal: {
           select: {
             id: true,
             title: true,
             discipline: true,
+            status: true,
+            disciplineEntity: { select: { isArchived: true } },
             sessions: {
               where: { isArchived: false },
               select: { id: true },
@@ -55,6 +59,7 @@ export class ScheduledTrainingRepository {
           select: {
             id: true,
             title: true,
+            isArchived: true,
             steps: {
               select: {
                 id: true,
@@ -72,6 +77,16 @@ export class ScheduledTrainingRepository {
     });
     return rows.map((row) => ({
       ...row,
+      canScheduleAgain:
+        !row.dog.isArchived &&
+        row.goal.status === GoalStatus.ACTIVE &&
+        !row.goal.disciplineEntity.isArchived &&
+        !row.training.isArchived,
+      dog: {
+        id: row.dog.id,
+        name: row.dog.name,
+        color: row.dog.color,
+      },
       training: {
         ...row.training,
         position: Math.max(
@@ -297,15 +312,6 @@ export class ScheduledTrainingRepository {
       await tx.workoutLog.deleteMany({ where: { scheduledTrainingId: id } });
       return tx.scheduledTraining.findUniqueOrThrow({ where: { id } });
     });
-  }
-
-  // Removes future calendar slots when a goal is completed or archived (#69).
-  // Completed and skipped records stay for the dog's history.
-  async deletePlannedForGoal(goalId: string): Promise<number> {
-    const { count } = await this.prisma.scheduledTraining.deleteMany({
-      where: { goalId, status: TrainingStatus.PLANNED },
-    });
-    return count;
   }
 
   // A dog's trainings still to be done, for its Activities (#74): the owner
