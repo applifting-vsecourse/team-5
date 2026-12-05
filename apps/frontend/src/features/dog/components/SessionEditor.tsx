@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import {
   closestCenter,
   DndContext,
@@ -17,7 +17,6 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronUp, Target } from "lucide-react"
 import { useForm } from "react-hook-form"
 
@@ -37,12 +36,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api-client"
-import { toastApiError } from "@/lib/api-errors"
 import { dogColorClass } from "@/lib/dogColors"
-import { dogKeys } from "@/lib/dogKeys"
 import { cn } from "@/lib/utils"
-import { weekKeys } from "@/lib/weekKeys"
 
 import {
   exerciseFormSchema,
@@ -51,8 +46,9 @@ import {
   type ExerciseFormValues,
   type PlanBlock,
 } from "@/features/dog/api/dogSchemas"
-import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
-import { stepTemplates, type TrainingSession } from "@/features/dog/api/trainingEditor"
+import { type TrainingSession } from "@/features/dog/api/trainingEditor"
+import { useInsertStepTemplates } from "@/features/dog/hooks/useInsertStepTemplates"
+import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditorMutations"
 import { walkOrder } from "@/features/dog/lib/stepOrder"
 
 import { EditorSheet } from "./EditorSheet"
@@ -339,7 +335,6 @@ export function SessionEditor({
   onReturnToRecord?: () => void
   onDirtyChange?: (isDirty: boolean) => void
 }) {
-  const client = useQueryClient()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
   const [isStepDirty, setStepDirty] = useState(false)
   const [parentForNew, setParentForNew] = useState<string | null>(null)
@@ -350,82 +345,25 @@ export function SessionEditor({
   const [isRenaming, setRenaming] = useState(false)
   const [title, setTitle] = useState(session.title)
   const [selected, setSelected] = useState<string[]>([])
-  const [isLibraryBusy, setLibraryBusy] = useState(false)
-  const libraryLock = useRef(false)
-  const [libraryError, setLibraryError] = useState<string | null>(null)
-  const refresh = async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-      client.invalidateQueries({ queryKey: weekKeys.all }),
-    ])
-  }
-  const save = useMutation({
-    mutationFn: async (values: ExerciseFormValues) => {
-      if (step && step !== "new") await updatePlanBlock(step.id, values)
-      else {
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: { ...values, ...(parentForNew ? { parentId: parentForNew } : {}) },
-        })
-      }
-    },
-    onSuccess: async () => {
-      await refresh()
-      setStepDirty(false)
-      setStep(null)
-      setParentForNew(null)
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Krok se nepodařilo uložit. Změny zůstaly ve formuláři.", {
-        queryClient: client,
-      }),
+  const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+    session,
+    step,
+    parentForNew,
+    title,
+    setStepDirty,
+    setStep,
+    setParentForNew,
+    setDeleting,
+    setRenaming,
+    onPlanSaved,
   })
-  const reorder = useMutation({
-    mutationFn: (ids: string[]) =>
-      api.put(`goal-trainings/${session.id}/steps/order`, { json: { ids } }),
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
-  })
-  const remove = useMutation({
-    mutationFn: (id: string) => deletePlanBlock(id),
-    onSuccess: async () => {
-      await refresh()
-      setDeleting(null)
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Krok se nepodařilo odebrat.", { queryClient: client }),
-  })
-  const rename = useMutation({
-    mutationFn: () => api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
-    onSuccess: async () => {
-      await refresh()
-      setRenaming(false)
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Název se nepodařilo uložit.", { queryClient: client }),
-  })
-  const pause = useMutation({
-    mutationFn: () =>
-      api.post(`goal-trainings/${session.id}/steps`, {
-        json: {
-          title: "Pauza",
-          instruction: "Nech psa odpočinout a nabídni mu vodu.",
-          criterion: "Pes je připravený pokračovat.",
-          durationMinutes: 2,
-        },
-      }),
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Pauzu se nepodařilo přidat.", { queryClient: client }),
+  const { isLibraryBusy, libraryError, insertTemplates } = useInsertStepTemplates({
+    sessionId: session.id,
+    selected,
+    setSelected,
+    setLibrary,
+    refresh,
+    onPlanSaved,
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -467,39 +405,6 @@ export function SessionEditor({
   }
   const rootIndex = (block: PlanBlock) =>
     roots.findIndex((root) => root.id === (block.parentId ?? block.id))
-  const insertTemplates = async () => {
-    if (libraryLock.current || !selected.length) return
-    libraryLock.current = true
-    setLibraryBusy(true)
-    setLibraryError(null)
-    const inserted = new Set<string>()
-    try {
-      for (const id of selected) {
-        const template = stepTemplates.find((t) => t.id === id)
-        if (!template) continue
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: {
-            title: template.title,
-            instruction: template.instruction,
-            criterion: template.criterion,
-            durationMinutes: template.durationMinutes,
-          },
-        })
-        inserted.add(id)
-      }
-      setLibrary(false)
-    } catch {
-      setLibraryError(
-        "Některé kroky se nepodařilo vložit. Úspěšně vložené jsou v tréninku; zkus zbývající znovu.",
-      )
-    } finally {
-      setSelected((current) => current.filter((id) => !inserted.has(id)))
-      await refresh()
-      if (inserted.size > 0) onPlanSaved?.()
-      setLibraryBusy(false)
-      libraryLock.current = false
-    }
-  }
   const totalMinutes = blocks.reduce((n, b) => n + (b.durationMinutes ?? 0), 0)
   // One order for the live preview and the walkthrough preview, as on Dnes (#162).
   const walkSteps = walkOrder(

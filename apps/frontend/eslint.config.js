@@ -179,4 +179,28 @@ export default [
       ...importRules,
     },
   },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          ...commonRules["no-restricted-imports"][1],
+          paths: [
+            ...commonRules["no-restricted-imports"][1].paths,
+            {
+              name: "@/lib/api-client",
+              message: "Keep requests in feature API modules and call them from hooks.",
+            },
+            {
+              name: "@tanstack/react-query",
+              importNames: ["useMutation"],
+              message: "Keep mutations in feature hooks, not JSX components.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]

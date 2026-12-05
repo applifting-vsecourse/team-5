@@ -1,10 +1,8 @@
-import { useEffect, useRef } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { MessageCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { api } from "@/lib/api-client"
 import {
   collapseUnreadReplies,
   replyDog,
@@ -61,45 +59,6 @@ export function UnreadNavDot() {
       <span className="sr-only">Nové odpovědi</span>
     </span>
   )
-}
-
-// The IDs come from the loaded content snapshot, never a later global query.
-export function ReadReplyReceipt({ ids }: { ids: string[] }) {
-  const client = useQueryClient()
-  const attempted = useRef("")
-  const key = [...ids].sort().join(",")
-  const { mutate, isError, isPending } = useMutation({
-    mutationFn: async (snapshot: string[]) => {
-      for (let i = 0; i < snapshot.length; i += 500) {
-        await api.post("training-replies/read", { json: { ids: snapshot.slice(i, i + 500) } })
-      }
-    },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["unread-training-replies"] })
-      void client.invalidateQueries({ queryKey: ["training-updates"] })
-    },
-  })
-  useEffect(() => {
-    if (key && attempted.current !== key) {
-      attempted.current = key
-      mutate(key.split(","))
-    }
-  }, [key, mutate])
-  return isError ? (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-    >
-      Odpověď se nepodařilo označit jako přečtenou.
-      <Button
-        variant="outline"
-        disabled={isPending}
-        onClick={() => mutate(ids)}
-      >
-        Zkusit znovu
-      </Button>
-    </div>
-  ) : null
 }
 
 export function UnreadReplyList({

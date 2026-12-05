@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronDown, ChevronRight, ChevronUp, Target } from "lucide-react"
 import { toast } from "sonner"
@@ -14,16 +14,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
-import { api } from "@/lib/api-client"
-import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
-import { weekKeys } from "@/lib/weekKeys"
 
 import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import { dogDetailQueryOptions, goalQueryOptions } from "@/features/dog/api/dogsQueryOptions"
-import { setDogDiscipline } from "@/features/dog/api/setDogDiscipline"
-import { createSession, dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
+import { dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
+import { useAddDogDiscipline } from "@/features/dog/hooks/useAddDogDiscipline"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
+import { useGoalEditorMutations } from "@/features/dog/hooks/useGoalEditorMutations"
 import { useUpdateGoal } from "@/features/dog/hooks/useUpdateGoal"
 
 import { EditorSheet } from "./EditorSheet"
@@ -88,7 +86,6 @@ export function NewGoalPage({
   dogId: string
   currentUserId?: string | null
 }) {
-  const client = useQueryClient()
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
   const create = useCreateGoal(dogId)
   const navigate = useNavigate()
@@ -96,14 +93,7 @@ export function NewGoalPage({
   const hasUnsavedChanges = isFormDirty && !create.isPending
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
-  const addDiscipline = async (name: string) => {
-    await setDogDiscipline(dogId, { name, isArchived: false })
-    await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-    ])
-    toast.success(`Disciplína „${name}“ byla přidána`)
-  }
+  const { mutateAsync: addDiscipline } = useAddDogDiscipline(dogId)
   return (
     <GoalShell
       dogId={dogId}
@@ -188,14 +178,7 @@ export function EditGoalPage({
   const client = useQueryClient()
   const navigate = useNavigate()
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
-  const addDiscipline = async (name: string) => {
-    await setDogDiscipline(dogId, { name, isArchived: false })
-    await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-    ])
-    toast.success(`Disciplína „${name}“ byla přidána`)
-  }
+  const { mutateAsync: addDiscipline } = useAddDogDiscipline(dogId)
   const [isEditing, setEditing] = useState(false)
   const [isGoalFormDirty, setGoalFormDirty] = useState(false)
   const [isSessionDirty, setSessionDirty] = useState(false)
@@ -233,51 +216,17 @@ export function EditGoalPage({
       })
     }
   }
-  const create = useMutation({
-    mutationFn: () => createSession(goalId, title.trim()),
-    onSuccess: async (session) => {
-      await refresh()
-      markPlanSaved(true)
+  const { create, reorder, archiveSession, status } = useGoalEditorMutations({
+    goalId,
+    title,
+    markPlanSaved,
+    onCreated: (id) => {
       blocker.allowNextNavigation()
       setNewTraining(false)
       onNewTrainingRequestHandled?.()
       setTitle("")
-      setSessionId(session.id)
+      setSessionId(id)
     },
-    onError: (error) =>
-      toastApiError(error, "Trénink se nepodařilo vytvořit. Zkus to znovu.", {
-        queryClient: client,
-      }),
-  })
-  const reorder = useMutation({
-    mutationFn: (ids: string[]) => api.put(`goals/${goalId}/sessions/order`, { json: { ids } }),
-    onSuccess: async () => {
-      await refresh()
-      markPlanSaved(true)
-    },
-    onError: (error) =>
-      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
-  })
-  const archiveSession = useMutation({
-    mutationFn: (sessionId: string) =>
-      api.patch(`goal-trainings/${sessionId}`, { json: { isArchived: true } }),
-    onSuccess: async () => {
-      await refresh()
-      markPlanSaved(false)
-      toast.success("Trénink byl odstraněn z cíle")
-    },
-    onError: (error) =>
-      toastApiError(error, "Trénink se nepodařilo odstranit.", { queryClient: client }),
-  })
-  const status = useMutation({
-    mutationFn: (value: string) => api.patch(`goals/${goalId}`, { json: { status: value } }),
-    onSuccess: async () => {
-      await refresh()
-      await client.invalidateQueries({ queryKey: weekKeys.all })
-      markPlanSaved(true)
-    },
-    onError: (error) =>
-      toastApiError(error, "Stav cíle se nepodařilo změnit.", { queryClient: client }),
   })
   const isNewTrainingSheetOpen = isNewTrainingOpen || isNewTrainingRequested === true
   const isNewTrainingDirty = isNewTrainingSheetOpen && title.trim().length > 0 && !create.isPending
