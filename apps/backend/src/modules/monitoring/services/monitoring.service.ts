@@ -303,7 +303,10 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private recordFallbackTimestamp(fingerprint: string, timestamp: number): void {
+  private recordFallbackTimestamp(
+    fingerprint: string,
+    timestamp: number,
+  ): void {
     if (
       !this.fallbackAlertTimestamps.has(fingerprint) &&
       this.fallbackAlertTimestamps.size >= MAX_FALLBACK_ALERT_KEYS

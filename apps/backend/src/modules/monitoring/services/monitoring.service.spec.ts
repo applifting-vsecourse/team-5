@@ -83,7 +83,9 @@ describe('MonitoringService', () => {
       const t5Min = new Date(t0.getTime() + 5 * 60 * 1000);
       const t15Min = new Date(t0.getTime() + ALERT_COOLDOWN_MS);
 
-      repository.createErrorLog.mockRejectedValue(new Error('DB connection refused'));
+      repository.createErrorLog.mockRejectedValue(
+        new Error('DB connection refused'),
+      );
       repository.claimAlertWindow.mockRejectedValue(
         new Error('DB connection refused'),
       );

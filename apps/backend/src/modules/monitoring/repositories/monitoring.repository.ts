@@ -1,9 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import {
-  ErrorLog,
-  ErrorSource,
-  Prisma,
-} from '@/generated/prisma/client';
+import { ErrorLog, ErrorSource, Prisma } from '@/generated/prisma/client';
 import { Injectable } from '@nestjs/common';
 
 export interface CreateErrorLogInput {
