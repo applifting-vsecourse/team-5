@@ -223,6 +223,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([createdById])
   @@map("training_goal")
 }
 
@@ -283,6 +284,7 @@ model ScheduledTraining {
   @@index([dogId, date])
   @@index([goalId, status])
   @@index([trainingId, date])
+  @@index([createdById])
   @@map("scheduled_training")
 }
 
@@ -322,6 +324,9 @@ model WorkoutLog {
   updatedAt           DateTime           @default(now()) @updatedAt
 
   @@index([dogId, completedAt(sort: Desc)])
+  @@index([goalId])
+  @@index([trainingId])
+  @@index([authorId])
   @@map("workout_log")
 }
 
@@ -345,6 +350,7 @@ model DogDiscipline {
   updatedAt    DateTime       @default(now()) @updatedAt
 
   @@unique([dogId, disciplineId])
+  @@index([disciplineId])
   @@map("dog_discipline")
 }
 
@@ -491,6 +497,7 @@ model TrainingEmailNotification {
 
   @@unique([workoutLogId, recipientId])
   @@index([nextDigestAt])
+  @@index([recipientId])
   @@map("training_email_notification")
 }
 
@@ -505,6 +512,7 @@ model TrainingEmailNotificationEvent {
   createdAt      DateTime                  @default(now())
 
   @@index([notificationId, createdAt])
+  @@index([actorId])
   @@map("training_email_notification_event")
 }
 

@@ -1,3 +1,4 @@
+import { awaitingReactionSince } from '@/modules/dog/domain/awaiting-reaction';
 import { TrainerOverviewRepository } from '@/modules/dog/repositories/trainer-overview.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import { mock } from 'jest-mock-extended';
@@ -44,7 +45,25 @@ const dog = (id: string, logs: Log[]) => ({
   createdAt: daysAgo(60),
   shares: [{ createdAt: daysAgo(60) }],
   goals: [{ id: `goal-${id}` }],
-  workoutLogs: logs,
+  workoutLogs: logs.filter(
+    (log) => log.completedAt >= daysAgo(56) && log.completedAt <= now,
+  ),
+  lastTraining:
+    logs.find((log) => log.status === 'COMPLETED' && log.completedAt <= now) ??
+    null,
+  lastActivity: logs.find((log) => log.completedAt <= now) ?? null,
+  awaiting: logs
+    .filter((log) => log.completedAt <= now)
+    .flatMap((log) => {
+      const since = awaitingReactionSince(log, {
+        ownerId: 'c1',
+        trainerId: 't1',
+        sharedSince: daysAgo(60),
+      });
+      return since
+        ? [{ ...log, dogId: id, since, hasMessages: log.messages.length > 0 }]
+        : [];
+    }),
 });
 
 const setup = (connections: unknown[]) => {
@@ -54,6 +73,37 @@ const setup = (connections: unknown[]) => {
 };
 
 describe('TrainerOverviewService', () => {
+  it('preserves old last training, inactivity links and unanswered records outside the metrics window', async () => {
+    const service = setup([
+      {
+        createdAt: daysAgo(100),
+        client: {
+          id: 'c1',
+          name: 'Jana',
+          dogs: [
+            dog('Rex', [
+              log('future', -1, 100),
+              log('skip', 57, 0, { status: 'SKIPPED' }),
+              log('old', 59, 80, { note: 'otázka' }),
+            ]),
+          ],
+        },
+      },
+    ]);
+    const result = await service.overview(trainer, now);
+    expect(result.clients[0].lastTraining?.id).toBe('old');
+    expect(result.clients[0].awaiting.map((item) => item.activityId)).toEqual([
+      'old',
+    ]);
+    expect(
+      result.clients[0].weeks.every((week) => week.successRate === null),
+    ).toBe(true);
+    expect(result.attention[0]).toMatchObject({
+      kind: 'inactive',
+      activityId: 'skip',
+      label: 'Bez tréninku 59 dní',
+    });
+  });
   it('flags a reply, a quiet dog and falling success with real reasons', async () => {
     const service = setup([
       {
