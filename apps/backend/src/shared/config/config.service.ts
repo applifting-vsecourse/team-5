@@ -107,6 +107,17 @@ export class Config {
   @IsOptional()
   readonly googleClientSecret?: string;
 
+  @Env('ALERT_EMAIL')
+  @IsOptional()
+  readonly alertEmail?: string;
+
+  @Env('ALERT_WEBHOOK_URL')
+  @IsOptional()
+  readonly alertWebhookUrl?: string;
+
+  @Env('ERROR_LOG_RETENTION_DAYS', { defaultValue: 14, expose: true })
+  readonly errorLogRetentionDays!: number;
+
   @Env('DATABASE_URL')
   @IsOptional()
   readonly databaseUrl?: string;
@@ -138,6 +149,7 @@ export class Config {
   @Env('BACKUP_INTERVAL_HOURS', { defaultValue: 24, expose: true })
   @IsOptional()
   readonly backupIntervalHours!: number;
+
   @Env('RATE_LIMIT_TTL_MS', { expose: true, defaultValue: 60_000 })
   @IsInt()
   @Min(1)

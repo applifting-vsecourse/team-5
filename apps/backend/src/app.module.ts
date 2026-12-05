@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BackupModule } from './core/backup/backup.module';
 import { ClientModule } from './modules/client/client.module';
 import { DogModule } from './modules/dog/dog.module';
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { WelcomeModule } from './modules/welcome/welcome.module';
 import { AuthModule } from './shared/auth/auth.module';
@@ -28,6 +29,7 @@ const imports = [
   WelcomeModule,
   DogModule,
   ClientModule,
+  MonitoringModule,
   OnboardingModule,
 ];
 
