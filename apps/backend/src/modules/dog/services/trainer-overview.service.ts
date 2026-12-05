@@ -1,4 +1,3 @@
-import { awaitingReactionSince } from '@/modules/dog/domain/awaiting-reaction';
 import {
   fromCalendarDate,
   lastDayOfWeek,
@@ -48,7 +47,7 @@ export class TrainerOverviewService {
   constructor(private readonly repository: TrainerOverviewRepository) {}
 
   async overview(user: Identity, now = new Date()) {
-    const connections = await this.repository.inputs(user.id);
+    const connections = await this.repository.inputs(user.id, now);
     const today = todayInAppZone(now);
     const attention: {
       id: string;
@@ -79,14 +78,14 @@ export class TrainerOverviewService {
         since: Date;
         dog: { id: string; name: string; color: number };
       }[] = [];
-      const last = logs
-        .filter((log) => log.status === 'COMPLETED')
+      const last = client.dogs
+        .flatMap((dog) => (dog.lastTraining ? [dog.lastTraining] : []))
         .sort((a, b) => b.completedAt.getTime() - a.completedAt.getTime())[0];
       for (const dog of client.dogs) {
         const dogLogs = dog.workoutLogs.filter((log) => log.completedAt <= now);
         const dogMetrics = calculateTrainingMetrics(dogLogs, 0, now);
-        const completed = dogLogs.find((log) => log.status === 'COMPLETED');
-        const activity = dogLogs[0];
+        const completed = dog.lastTraining;
+        const activity = dog.lastActivity;
         const quietDays = Math.max(
           0,
           Math.round(
@@ -97,15 +96,10 @@ export class TrainerOverviewService {
               86400000,
           ),
         );
-        const sharedSince = dog.shares[0]?.createdAt ?? dog.createdAt;
-        const dogAwaiting = dogLogs.flatMap((log) => {
-          const since = awaitingReactionSince(log, {
-            ownerId: client.id,
-            trainerId: user.id,
-            sharedSince,
-          });
-          return since ? [{ log, since }] : [];
-        });
+        const dogAwaiting = dog.awaiting.map((log) => ({
+          log,
+          since: log.since,
+        }));
         awaiting.push(
           ...dogAwaiting.map(({ log, since }) => ({
             activityId: log.id,
@@ -134,7 +128,7 @@ export class TrainerOverviewService {
             ...common,
             id: `reply-${dog.id}`,
             kind: 'reply',
-            label: unanswered.messages.length
+            label: unanswered.hasMessages
               ? 'Nová zpráva u tréninku'
               : 'Nová poznámka u tréninku',
             activityId: unanswered.id,
