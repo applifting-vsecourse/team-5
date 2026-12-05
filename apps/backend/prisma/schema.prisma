@@ -95,8 +95,11 @@ model User {
   messages                        TrainingMessage[]
   trainingEmailNotifications      TrainingEmailNotification[]      @relation("NotificationRecipient")
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
+  handledRecords                  HandledRecord[]
   role                            UserRole                         @default(user)
   emailNotificationsEnabled       Boolean                          @default(true)
+  onboardingCompleted             Boolean                          @default(false)
+  onboardingChecklistHidden       Boolean                          @default(false)
 
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
@@ -113,7 +116,10 @@ model Dog {
   birthDate          String?             @db.VarChar(10)
   weightKg           Float?
   color              Int
+  // Versioned API path of the photo (`/dogs/<id>/photo?v=<etag>`), or null.
+  // The bytes live in DogPhoto (ADR 0003).
   photoUrl           String?             @db.VarChar(500)
+  photo              DogPhoto?
   ownerId            String
   owner              User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   isArchived         Boolean             @default(false)
@@ -131,6 +137,19 @@ model Dog {
 
   @@index([ownerId])
   @@map("dog")
+}
+
+// The dog's profile photo as a 500×500 WebP (ADR 0003). A separate table so
+// that loading dogs never pulls the image bytes along.
+model DogPhoto {
+  dogId     String   @id
+  dog       Dog      @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  data      Bytes
+  mimeType  String   @default("image/webp") @db.VarChar(50)
+  etag      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@map("dog_photo")
 }
 
 enum GoalStatus {
@@ -204,6 +223,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([createdById])
   @@map("training_goal")
 }
 
@@ -264,6 +284,7 @@ model ScheduledTraining {
   @@index([dogId, date])
   @@index([goalId, status])
   @@index([trainingId, date])
+  @@index([createdById])
   @@map("scheduled_training")
 }
 
@@ -293,6 +314,7 @@ model WorkoutLog {
   videoUrl            String?                     @db.VarChar(500)
   messages            TrainingMessage[]
   emailNotifications  TrainingEmailNotification[]
+  handledBy           HandledRecord[]
   // The planned training this record closes (#75): undoing a skip removes
   // exactly this record. Null for records written without a plan.
   scheduledTrainingId String?            @unique
@@ -302,6 +324,9 @@ model WorkoutLog {
   updatedAt           DateTime           @default(now()) @updatedAt
 
   @@index([dogId, completedAt(sort: Desc)])
+  @@index([goalId])
+  @@index([trainingId])
+  @@index([authorId])
   @@map("workout_log")
 }
 
@@ -325,6 +350,7 @@ model DogDiscipline {
   updatedAt    DateTime       @default(now()) @updatedAt
 
   @@unique([dogId, disciplineId])
+  @@index([disciplineId])
   @@map("dog_discipline")
 }
 
@@ -471,6 +497,7 @@ model TrainingEmailNotification {
 
   @@unique([workoutLogId, recipientId])
   @@index([nextDigestAt])
+  @@index([recipientId])
   @@map("training_email_notification")
 }
 
@@ -485,6 +512,7 @@ model TrainingEmailNotificationEvent {
   createdAt      DateTime                  @default(now())
 
   @@index([notificationId, createdAt])
+  @@index([actorId])
   @@map("training_email_notification_event")
 }
 
@@ -540,4 +568,19 @@ model ErrorAlertState {
   updatedAt       DateTime @updatedAt
 
   @@map("error_alert_state")
+}
+
+// A trainer took a client's record out of their "čeká na reakci" queue without
+// replying (#83, Vyřízeno). Only client activity after handledAt brings the
+// record back; a trainer's reply in the thread needs no row here.
+model HandledRecord {
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  handledAt    DateTime   @default(now())
+
+  @@id([trainerId, workoutLogId])
+  @@index([workoutLogId])
+  @@map("handled_record")
 }

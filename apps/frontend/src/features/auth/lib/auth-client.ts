@@ -11,6 +11,8 @@ export const authClient = createAuthClient({
       user: {
         role: { type: "string", required: true, input: false },
         emailNotificationsEnabled: { type: "boolean", required: false, input: true },
+        onboardingCompleted: { type: "boolean", required: false, input: true },
+        onboardingChecklistHidden: { type: "boolean", required: false, input: true },
       },
     }),
   ],

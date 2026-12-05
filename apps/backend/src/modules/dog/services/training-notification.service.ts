@@ -96,6 +96,16 @@ export class TrainingNotificationService
           continue;
         }
 
+        const dog = row.workoutLog.dog;
+        const canSee =
+          row.recipientId === dog.ownerId ||
+          (!dog.isArchived &&
+            dog.shares.some((share) => share.trainerId === row.recipientId));
+        if (!canSee) {
+          await this.repository.clearEvents(row.id, eventIds);
+          continue;
+        }
+
         const items: TrainingNotificationItem[] = row.pendingEvents.map(
           (event) => ({
             kind: event.kind,

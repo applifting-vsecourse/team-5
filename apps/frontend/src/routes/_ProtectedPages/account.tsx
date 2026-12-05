@@ -1,6 +1,7 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { toast } from "sonner"
+import { CircleHelp } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { DesignIcon } from "@/components/DesignIcon"
@@ -8,6 +9,8 @@ import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { toastApiError } from "@/lib/api-errors"
+import { OnboardingGuide } from "@/routes/-onboarding/OnboardingGuide"
 
 import { authAccountsQueryOptions } from "@/features/auth/api/authAccountsQueryOptions"
 import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
@@ -23,6 +26,7 @@ export const Route = createFileRoute("/_ProtectedPages/account")({ component: Ac
 export function AccountPage() {
   const { user } = useSession()
   const signOut = useSignOut()
+  const [isGuideOpen, setGuideOpen] = useState(false)
   const isTrainer = user?.role === "trainer" || user?.role === "admin"
   const accounts = useQuery({ ...authAccountsQueryOptions(), enabled: Boolean(user) })
   const hasPassword = accounts.data
@@ -140,6 +144,32 @@ export function AccountPage() {
               isTrainer={isTrainer}
             />
 
+            <section
+              className="space-y-2 rounded-card border border-border bg-card p-4"
+              aria-labelledby="account-help"
+            >
+              <h2
+                id="account-help"
+                className="text-sm font-bold text-muted-foreground"
+              >
+                Nápověda
+              </h2>
+              <Button
+                variant="ghost"
+                className="w-full justify-start"
+                onClick={() => setGuideOpen(true)}
+              >
+                <CircleHelp aria-hidden="true" />
+                Úvodní průvodce
+              </Button>
+              <OnboardingGuide
+                isOpen={isGuideOpen}
+                isTrainer={isTrainer}
+                user={user}
+                onClose={() => setGuideOpen(false)}
+              />
+            </section>
+
             <section className="space-y-2 rounded-card border border-border bg-card p-4">
               <h2 className="text-sm font-bold text-muted-foreground">Přihlášení</h2>
               {isOAuthOnly && (
@@ -166,8 +196,11 @@ export function AccountPage() {
                   disabled={signOut.isPending}
                   onClick={() =>
                     signOut.mutate(undefined, {
-                      onError: () =>
-                        toast.error("Odhlášení se nezdařilo. Zkontrolujte připojení k síti."),
+                      onError: (error) =>
+                        toastApiError(
+                          error,
+                          "Odhlášení se nezdařilo. Zkontrolujte připojení k síti.",
+                        ),
                     })
                   }
                 >

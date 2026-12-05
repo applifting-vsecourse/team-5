@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
@@ -14,6 +13,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
+import { clientKeys } from "@/lib/clientKeys"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -35,9 +36,13 @@ function Thread({ activityId }: { activityId: string }) {
         client.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
         client.invalidateQueries({ queryKey: ["training-updates"] }),
         client.invalidateQueries({ queryKey: dogKeys.all }),
+        client.invalidateQueries({ queryKey: clientKeys.all }),
       ])
     },
-    onError: () => toast.error("Zprávu se nepodařilo odeslat. Text zůstal rozepsaný."),
+    onError: (error) =>
+      toastApiError(error, "Zprávu se nepodařilo odeslat. Text zůstal rozepsaný.", {
+        queryClient: client,
+      }),
   })
   return (
     <QueryState

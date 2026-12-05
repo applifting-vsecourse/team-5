@@ -1,6 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router"
 import { LogOut, UserRound } from "lucide-react"
-import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -13,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { toastApiError } from "@/lib/api-errors"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -125,7 +125,8 @@ export function HeaderMenu({ isNavigation = false }: { isNavigation?: boolean })
           onSelect={(event) => {
             event.preventDefault()
             signOut.mutate(undefined, {
-              onError: () => toast.error("Odhlášení se nezdařilo. Zkuste to prosím znovu."),
+              onError: (error) =>
+                toastApiError(error, "Odhlášení se nezdařilo. Zkuste to prosím znovu."),
             })
           }}
         >

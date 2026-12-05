@@ -1,8 +1,8 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import {
-  ErrorAlertState,
   ErrorLog,
   ErrorSource,
+  Prisma,
 } from '@/generated/prisma/client';
 import { Injectable } from '@nestjs/common';
 
@@ -38,37 +38,35 @@ export class MonitoringRepository {
     });
   }
 
-  async findAlertState(fingerprint: string): Promise<ErrorAlertState | null> {
-    return this.prisma.errorAlertState.findUnique({
-      where: { fingerprint },
-    });
-  }
-
-  async recordAlertSent(
+  /**
+   * Atomically reserves the 15-minute alert window for a fingerprint in a
+   * single SQL statement so concurrent 5xx errors cannot dispatch duplicates.
+   */
+  async claimAlertWindow(
     fingerprint: string,
-    lastAlertedAt: Date,
-  ): Promise<ErrorAlertState> {
-    return this.prisma.errorAlertState.upsert({
-      where: { fingerprint },
-      create: {
-        fingerprint,
-        lastAlertedAt,
-        occurrenceCount: 1,
-      },
-      update: {
-        lastAlertedAt,
-        occurrenceCount: 1,
-      },
-    });
-  }
-
-  async incrementAlertOccurrence(fingerprint: string): Promise<void> {
-    await this.prisma.errorAlertState.update({
-      where: { fingerprint },
-      data: {
-        occurrenceCount: { increment: 1 },
-      },
-    });
+    now: Date,
+    cooldownMs: number,
+  ): Promise<boolean> {
+    const cutoff = new Date(now.getTime() - cooldownMs);
+    const rows = await this.prisma.$queryRaw<Array<{ shouldAlert: boolean }>>(
+      Prisma.sql`
+        INSERT INTO "error_alert_state" ("fingerprint", "lastAlertedAt", "occurrenceCount", "updatedAt")
+        VALUES (${fingerprint}, ${now}, 1, ${now})
+        ON CONFLICT ("fingerprint") DO UPDATE
+        SET
+          "lastAlertedAt" = CASE
+            WHEN "error_alert_state"."lastAlertedAt" <= ${cutoff} THEN ${now}
+            ELSE "error_alert_state"."lastAlertedAt"
+          END,
+          "occurrenceCount" = CASE
+            WHEN "error_alert_state"."lastAlertedAt" <= ${cutoff} THEN 1
+            ELSE "error_alert_state"."occurrenceCount" + 1
+          END,
+          "updatedAt" = ${now}
+        RETURNING ("lastAlertedAt" = ${now} AND "occurrenceCount" = 1) AS "shouldAlert"
+      `,
+    );
+    return Boolean(rows[0]?.shouldAlert);
   }
 
   async deleteOldErrorLogs(cutoff: Date): Promise<number> {

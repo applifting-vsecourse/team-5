@@ -6,6 +6,7 @@ import { Calendar, Ellipsis } from "lucide-react"
 import { DesignIcon } from "@/components/DesignIcon"
 import { EmptyState } from "@/components/EmptyState"
 import { QueryState } from "@/components/QueryState"
+import { ScheduleAgainDialog } from "@/components/ScheduleAgainDialog"
 import { StripCard } from "@/components/StripCard"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -44,12 +45,14 @@ function WeekTrainingCard({
   hasUnread: boolean
 }) {
   const [isMoveOpen, setMoveOpen] = useState(false)
+  const [isScheduleAgainOpen, setScheduleAgainOpen] = useState(false)
   const undo = useUndoSkip(training.id)
   const isPlanned = training.status === "PLANNED"
   const isOverdue = isPlanned && training.date < today
   const isTodayOrOverdue = training.date <= today
   const canUndo =
     training.status === "SKIPPED" && startOfWeekOf(training.date) >= startOfWeekOf(today)
+  const canScheduleAgain = Boolean(training.training?.id) && training.canScheduleAgain !== false
   const title = training.training?.title ?? training.goal.title
   const heading = `${training.dog.name} · ${title}`
   const duration = training.exercises.every((exercise) => exercise.durationMinutes !== undefined)
@@ -152,12 +155,35 @@ function WeekTrainingCard({
             Vrátit přeskočení
           </Button>
         )}
+        {!isPlanned && canScheduleAgain && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Možnosti tréninku ${heading}`}
+            className="shrink-0"
+            onClick={() => setScheduleAgainOpen(true)}
+          >
+            <Ellipsis />
+          </Button>
+        )}
       </div>
       <MoveTrainingDialog
         training={training}
         isOpen={isMoveOpen}
         onOpenChange={setMoveOpen}
       />
+      {!isPlanned && canScheduleAgain && training.training && (
+        <ScheduleAgainDialog
+          target={{
+            goalTrainingId: training.training.id,
+            goalId: training.goal.id,
+            dog: training.dog,
+            title,
+          }}
+          isOpen={isScheduleAgainOpen}
+          onOpenChange={setScheduleAgainOpen}
+        />
+      )}
     </StripCard>
   )
 }

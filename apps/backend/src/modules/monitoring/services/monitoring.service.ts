@@ -22,6 +22,7 @@ export const DEFAULT_RETENTION_DAYS = 14;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEBHOOK_TIMEOUT_MS = 5000;
+const MAX_FALLBACK_ALERT_KEYS = 1000;
 
 export interface RecordBackendErrorInput {
   statusCode: number;
@@ -53,6 +54,8 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MonitoringService.name);
   private cleanupTimer: ReturnType<typeof setInterval> | null = null;
   private isCleaning = false;
+  // In-memory cooldown fallback used only when DB alert state is unreachable.
+  private readonly fallbackAlertTimestamps = new Map<string, number>();
 
   constructor(
     private readonly repository: MonitoringRepository,
@@ -115,8 +118,22 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
       }),
     );
 
+    const fallbackLog: ErrorLog = {
+      id: 'unsaved',
+      source: ErrorSource.BACKEND,
+      fingerprint,
+      statusCode: input.statusCode,
+      method,
+      path,
+      message,
+      stack,
+      userId,
+      createdAt: now,
+    };
+
+    let saved: ErrorLog | null = null;
     try {
-      const saved = await this.repository.createErrorLog({
+      saved = await this.repository.createErrorLog({
         source: ErrorSource.BACKEND,
         fingerprint,
         statusCode: input.statusCode,
@@ -127,9 +144,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
         userId,
         createdAt: now,
       });
-
-      await this.maybeSendAlert(saved, now);
-      return saved;
     } catch (error) {
       this.logger.error(
         JSON.stringify({
@@ -138,8 +152,10 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
           reason: error instanceof Error ? error.message : String(error),
         }),
       );
-      return null;
     }
+
+    await this.maybeSendAlert(saved ?? fallbackLog, now);
+    return saved;
   }
 
   async recordClientError(
@@ -208,17 +224,13 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     now: Date = new Date(),
   ): Promise<boolean> {
     try {
-      const state = await this.repository.findAlertState(errorLog.fingerprint);
-      if (
-        state &&
-        now.getTime() - state.lastAlertedAt.getTime() < ALERT_COOLDOWN_MS
-      ) {
-        await this.repository.incrementAlertOccurrence(errorLog.fingerprint);
+      const shouldAlert = await this.claimAlertWindow(
+        errorLog.fingerprint,
+        now,
+      );
+      if (!shouldAlert) {
         return false;
       }
-
-      const previousOccurrences = state?.occurrenceCount ?? 0;
-      await this.repository.recordAlertSent(errorLog.fingerprint, now);
 
       const alertEmail = this.config.alertEmail?.trim();
       const alertWebhookUrl = this.config.alertWebhookUrl?.trim();
@@ -240,21 +252,11 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (alertEmail) {
-        await this.sendAlertEmail(
-          alertEmail,
-          errorLog,
-          previousOccurrences,
-          now,
-        );
+        await this.sendAlertEmail(alertEmail, errorLog, now);
       }
 
       if (alertWebhookUrl) {
-        await this.sendAlertWebhook(
-          alertWebhookUrl,
-          errorLog,
-          previousOccurrences,
-          now,
-        );
+        await this.sendAlertWebhook(alertWebhookUrl, errorLog, now);
       }
 
       return true;
@@ -268,6 +270,50 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
       );
       return false;
     }
+  }
+
+  private async claimAlertWindow(
+    fingerprint: string,
+    now: Date,
+  ): Promise<boolean> {
+    try {
+      const claimed = await this.repository.claimAlertWindow(
+        fingerprint,
+        now,
+        ALERT_COOLDOWN_MS,
+      );
+      if (claimed) {
+        this.recordFallbackTimestamp(fingerprint, now.getTime());
+      }
+      return claimed;
+    } catch (error) {
+      this.logger.error(
+        JSON.stringify({
+          event: 'error_alert_state_unavailable',
+          fingerprint,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      const last = this.fallbackAlertTimestamps.get(fingerprint);
+      if (last !== undefined && now.getTime() - last < ALERT_COOLDOWN_MS) {
+        return false;
+      }
+      this.recordFallbackTimestamp(fingerprint, now.getTime());
+      return true;
+    }
+  }
+
+  private recordFallbackTimestamp(fingerprint: string, timestamp: number): void {
+    if (
+      !this.fallbackAlertTimestamps.has(fingerprint) &&
+      this.fallbackAlertTimestamps.size >= MAX_FALLBACK_ALERT_KEYS
+    ) {
+      const oldestKey = this.fallbackAlertTimestamps.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.fallbackAlertTimestamps.delete(oldestKey);
+      }
+    }
+    this.fallbackAlertTimestamps.set(fingerprint, timestamp);
   }
 
   async cleanupExpiredLogs(now: Date = new Date()): Promise<number> {
@@ -313,7 +359,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   private async sendAlertEmail(
     to: string,
     errorLog: ErrorLog,
-    previousOccurrences: number,
     now: Date,
   ): Promise<void> {
     const envLabel = this.config.nodeEnv ?? 'unknown';
@@ -333,9 +378,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
       `<tr><td style="padding:4px 12px 4px 0;"><strong>Route</strong></td><td>${escapeHtml(`${errorLog.method ?? ''} ${errorLog.path}`.trim())}</td></tr>`,
       `<tr><td style="padding:4px 12px 4px 0;"><strong>User ID</strong></td><td>${escapeHtml(errorLog.userId ?? 'anonymous')}</td></tr>`,
       `<tr><td style="padding:4px 12px 4px 0;"><strong>Fingerprint</strong></td><td><code>${escapeHtml(errorLog.fingerprint)}</code></td></tr>`,
-      previousOccurrences > 1
-        ? `<tr><td style="padding:4px 12px 4px 0;"><strong>Occurrences in last window</strong></td><td>${previousOccurrences}</td></tr>`
-        : '',
       '</table>',
       `<p><strong>Message:</strong> ${escapeHtml(errorLog.message)}</p>`,
       errorLog.stack
@@ -349,7 +391,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   private async sendAlertWebhook(
     webhookUrl: string,
     errorLog: ErrorLog,
-    previousOccurrences: number,
     now: Date,
   ): Promise<void> {
     const payload = {
@@ -366,7 +407,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
         path: errorLog.path,
         message: errorLog.message,
         userId: errorLog.userId,
-        previousOccurrences,
         timestamp: now.toISOString(),
       },
     };

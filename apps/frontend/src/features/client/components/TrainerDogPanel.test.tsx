@@ -164,4 +164,49 @@ describe("TrainerDogPanel", () => {
     ).toBeInTheDocument()
     expect(screen.getByText("75 %")).toBeInTheDocument()
   })
+
+  it("offers Naplánovat znovu on the last record when active and linked to a goal training", async () => {
+    const user = userEvent.setup()
+    respond({
+      "dogs/d-1/metrics": () => Promise.reject(new Error("down")),
+      "dogs/d-1/goals": () => Promise.resolve([]),
+      "dogs/d-1/plan": () => Promise.resolve([]),
+      "goals/g-1/trainings": () => Promise.resolve([]),
+      history: () =>
+        Promise.resolve({
+          items: [
+            {
+              id: "act-1",
+              dog: { id: "d-1", name: "Rex", color: 1 },
+              goalId: "g-1",
+              trainingId: "gt-1",
+              canScheduleAgain: true,
+              title: "Chůze u nohy",
+              status: "COMPLETED",
+              completedAt: "2026-11-06T10:00:00Z",
+              successRate: 85,
+              note: "Skvělé soustředění",
+              plannedDurationMinutes: 15,
+              messageCount: 0,
+              lastMessage: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 5,
+          firstRecordedAt: "2026-11-06T10:00:00Z",
+          summary: {
+            month: "2026-11",
+            completedSessions: 1,
+            trainedDays: 1,
+            successRate: 85,
+          },
+        }),
+    })
+
+    mount()
+    const button = await screen.findByRole("button", { name: "Naplánovat znovu" })
+    await user.click(button)
+    expect(screen.getByRole("dialog", { name: "Naplánovat znovu" })).toBeInTheDocument()
+  })
 })

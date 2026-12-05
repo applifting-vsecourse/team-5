@@ -84,6 +84,19 @@ describe('MonitoringController', () => {
       });
     });
 
+    it('applies a strict per-IP rate limit (10 req / 60s) via @Throttle', () => {
+      const limit = Reflect.getMetadata(
+        'THROTTLER:LIMITdefault',
+        MonitoringController.prototype.reportClientError,
+      );
+      const ttl = Reflect.getMetadata(
+        'THROTTLER:TTLdefault',
+        MonitoringController.prototype.reportClientError,
+      );
+      expect(limit).toBe(10);
+      expect(ttl).toBe(60_000);
+    });
+
     it('records null userId for anonymous callers', async () => {
       const monitoringService = mock<MonitoringService>();
       const betterAuth = {

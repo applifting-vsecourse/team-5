@@ -1,9 +1,5 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
-import {
-  ErrorAlertState,
-  ErrorLog,
-  ErrorSource,
-} from '@/generated/prisma/client';
+import { ErrorLog, ErrorSource } from '@/generated/prisma/client';
 import { MonitoringRepository } from '@/modules/monitoring/repositories/monitoring.repository';
 import { Config } from '@/shared/config/config.service';
 import { mock } from 'jest-mock-extended';
@@ -51,43 +47,64 @@ describe('MonitoringService', () => {
       const t15Min = new Date(t0.getTime() + ALERT_COOLDOWN_MS);
       const log = makeSavedLog({ createdAt: t0 });
 
-      // 1st occurrence: no prior state -> sends alert
-      repository.findAlertState.mockResolvedValueOnce(null);
+      // 1st occurrence: atomic claim succeeds -> sends alert
+      repository.claimAlertWindow.mockResolvedValueOnce(true);
       const firstResult = await service.maybeSendAlert(log, t0);
       expect(firstResult).toBe(true);
-      expect(repository.recordAlertSent).toHaveBeenCalledWith(
+      expect(repository.claimAlertWindow).toHaveBeenCalledWith(
         log.fingerprint,
         t0,
+        ALERT_COOLDOWN_MS,
       );
       expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
       expect(emailService.sendEmail.mock.calls[0][0]).toBe('alerts@team5.test');
 
-      // 2nd occurrence within 15 min -> suppressed, occurrence count incremented
-      const activeState: ErrorAlertState = {
-        fingerprint: log.fingerprint,
-        lastAlertedAt: t0,
-        occurrenceCount: 1,
-        updatedAt: t0,
-      };
-      repository.findAlertState.mockResolvedValueOnce(activeState);
+      // 2nd occurrence within 15 min -> atomic claim returns false -> suppressed
+      repository.claimAlertWindow.mockResolvedValueOnce(false);
       const secondResult = await service.maybeSendAlert(log, t5Min);
       expect(secondResult).toBe(false);
-      expect(repository.incrementAlertOccurrence).toHaveBeenCalledWith(
-        log.fingerprint,
-      );
       expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
 
-      // 3rd occurrence at >= 15 min -> alerts again
-      repository.findAlertState.mockResolvedValueOnce({
-        ...activeState,
-        occurrenceCount: 2,
-      });
+      // 3rd occurrence at >= 15 min -> atomic claim succeeds -> alerts again
+      repository.claimAlertWindow.mockResolvedValueOnce(true);
       const thirdResult = await service.maybeSendAlert(log, t15Min);
       expect(thirdResult).toBe(true);
-      expect(repository.recordAlertSent).toHaveBeenCalledWith(
+      expect(repository.claimAlertWindow).toHaveBeenCalledWith(
         log.fingerprint,
         t15Min,
+        ALERT_COOLDOWN_MS,
       );
+      expect(emailService.sendEmail).toHaveBeenCalledTimes(2);
+    });
+
+    it('still sends an alert and throttles in memory when the database is unavailable', async () => {
+      const { service, repository, emailService } = createService();
+      const t0 = new Date('2026-12-02T10:00:00Z');
+      const t5Min = new Date(t0.getTime() + 5 * 60 * 1000);
+      const t15Min = new Date(t0.getTime() + ALERT_COOLDOWN_MS);
+
+      repository.createErrorLog.mockRejectedValue(new Error('DB connection refused'));
+      repository.claimAlertWindow.mockRejectedValue(
+        new Error('DB connection refused'),
+      );
+
+      const input = {
+        statusCode: 500,
+        method: 'GET',
+        path: '/api/dogs',
+        message: 'DB connection refused',
+      };
+
+      const first = await service.recordBackendError(input, t0);
+      expect(first).toBeNull();
+      expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+
+      // Within 15 min during outage -> suppressed by in-memory fallback
+      await service.recordBackendError(input, t5Min);
+      expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+
+      // After 15 min during outage -> alerts again
+      await service.recordBackendError(input, t15Min);
       expect(emailService.sendEmail).toHaveBeenCalledTimes(2);
     });
 
@@ -97,13 +114,13 @@ describe('MonitoringService', () => {
         alertWebhookUrl: undefined,
       });
       const now = new Date('2026-12-02T10:00:00Z');
-      repository.findAlertState.mockResolvedValue(null);
+      repository.claimAlertWindow.mockResolvedValue(true);
 
       const result = await service.maybeSendAlert(makeSavedLog(), now);
 
       expect(result).toBe(true);
       expect(emailService.sendEmail).not.toHaveBeenCalled();
-      expect(repository.recordAlertSent).toHaveBeenCalledTimes(1);
+      expect(repository.claimAlertWindow).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -116,7 +133,7 @@ describe('MonitoringService', () => {
         ...data,
         createdAt: data.createdAt ?? now,
       }));
-      repository.findAlertState.mockResolvedValue(null);
+      repository.claimAlertWindow.mockResolvedValue(true);
 
       await service.recordBackendError(
         {

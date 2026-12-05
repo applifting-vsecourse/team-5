@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { HTTPError } from "ky"
 import { toast } from "sonner"
 
+import { apiErrorStatus, toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
 
@@ -35,20 +35,14 @@ export function useCompleteTraining(trainingId: string, dogId: string, zpet?: Tr
       })
     },
     onError: (error) => {
-      const status = error instanceof HTTPError ? error.response.status : undefined
       // 409: already completed, e.g. the form was sent twice. "Try again"
       // would mislead; the training is done, so back to the origin screen.
-      if (status === 409) {
-        void queryClient.invalidateQueries({ queryKey: weekKeys.all })
-        toast.error("Trénink už je odcvičený")
-        void navigate({ to: trainingHome(zpet) })
-        return
-      }
-      toast.error(
-        status === 403
-          ? "Záznam z tréninku odesílá psovod"
-          : "Záznam se nepodařilo uložit. Zkuste to prosím znovu.",
-      )
+      toastApiError(error, "Záznam se nepodařilo uložit. Zkuste to prosím znovu.", {
+        messages: { 403: "Záznam z tréninku odesílá psovod", 409: "Trénink už je odcvičený" },
+        refresh: [weekKeys.all],
+        queryClient,
+      })
+      if (apiErrorStatus(error) === 409) void navigate({ to: trainingHome(zpet) })
     },
   })
 }

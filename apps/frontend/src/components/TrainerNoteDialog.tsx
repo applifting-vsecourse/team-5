@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { setApiFieldErrors } from "@/lib/api-errors"
 import { todayCalendarDate } from "@/lib/calendarDate"
 import {
   GENERAL_NOTE_TARGET,
@@ -86,6 +87,16 @@ export function TrainerNoteDialog({
 
   const isEdit = mode?.kind === "edit"
 
+  // The parent closes the dialog on success. On failure the hook has already
+  // toasted; a 400 on a field is also shown next to that field.
+  const submit = async (values: TrainerNoteFormValues) => {
+    try {
+      await onSubmit(values)
+    } catch (error) {
+      setApiFieldErrors(error, form.setError, ["date", "dogId", "title", "text"])
+    }
+  }
+
   return (
     <Dialog
       open={mode !== null}
@@ -97,7 +108,7 @@ export function TrainerNoteDialog({
         <Form {...form}>
           <form
             noValidate
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={form.handleSubmit(submit)}
             className="flex flex-col gap-5"
           >
             <DialogHeader>

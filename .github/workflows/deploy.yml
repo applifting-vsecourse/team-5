@@ -87,6 +87,13 @@ jobs:
             GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
             ALERT_EMAIL=${{ secrets.ALERT_EMAIL }}
             ALERT_WEBHOOK_URL=${{ secrets.ALERT_WEBHOOK_URL }}
+            BACKUP_S3_ENDPOINT=${{ secrets.BACKUP_S3_ENDPOINT }}
+            BACKUP_S3_BUCKET=${{ secrets.BACKUP_S3_BUCKET }}
+            BACKUP_S3_REGION=${{ secrets.BACKUP_S3_REGION }}
+            BACKUP_S3_ACCESS_KEY_ID=${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+            BACKUP_S3_SECRET_ACCESS_KEY=${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+            BACKUP_RETENTION_DAYS=${{ secrets.BACKUP_RETENTION_DAYS }}
+            BACKUP_INTERVAL_HOURS=${{ secrets.BACKUP_INTERVAL_HOURS }}
           tags: ${{ env.REGISTRY }}/${{ steps.slug.outputs.slug }}-backend:latest
       - name: Build & push frontend
         uses: docker/build-push-action@v7.4.0

@@ -30,6 +30,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 
 @ApiTags('monitoring')
@@ -48,12 +49,14 @@ export class MonitoringController {
   ) {}
 
   @Post('client-error')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Report an unhandled frontend error (public / optional auth)',
   })
   @ApiResponse({ status: 202, description: 'Error accepted for logging' })
   @ApiResponse({ status: 400, description: 'Validation failed' })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
   async reportClientError(
     @Body() dto: ReportClientErrorDto,
     @Req() request: Request,

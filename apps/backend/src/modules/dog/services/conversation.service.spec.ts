@@ -2,7 +2,7 @@ import { ConversationRepository } from '@/modules/dog/repositories/conversation.
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { TrainingNotificationService } from '@/modules/dog/services/training-notification.service';
 import { Identity } from '@/shared/auth/domain/identity';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
 import { ConversationService } from './conversation.service';
 
@@ -29,6 +29,8 @@ describe('training conversations', () => {
         author,
         completedAt: createdAt,
         note: 'First comment',
+        dog: { id: 'dog', ownerId: author.id, shares: [] },
+        handledBy: [],
         messages: saved ? [opening] : [],
       } as never);
       const service = new ConversationService(repo, access);
@@ -111,7 +113,14 @@ describe('training conversations', () => {
       id: 'record',
       dogId: 'shared-dog',
       goalId: 'goal-1',
-      dog: { id: 'shared-dog', name: 'Rex', color: 1, ownerId: 'owner-1' },
+      dog: {
+        id: 'shared-dog',
+        name: 'Rex',
+        color: 1,
+        ownerId: 'owner-1',
+        shares: [{ createdAt: new Date('2026-10-01') }],
+      },
+      handledBy: [],
       title: 'Park',
       completedAt: new Date('2026-11-01'),
       successRate: 80,
@@ -161,7 +170,14 @@ describe('training conversations', () => {
       id: 'record',
       dogId: 'shared-dog',
       goalId: null,
-      dog: { id: 'shared-dog', name: 'Rex', color: 1, ownerId: 'owner-1' },
+      dog: {
+        id: 'shared-dog',
+        name: 'Rex',
+        color: 1,
+        ownerId: 'owner-1',
+        shares: [{ createdAt: new Date('2026-10-01') }],
+      },
+      handledBy: [],
       title: 'Volný trénink',
       completedAt: new Date('2026-11-01'),
       successRate: null,
@@ -184,6 +200,94 @@ describe('training conversations', () => {
     await expect(service.detail(user, 'record')).resolves.toMatchObject({
       goalId: null,
       goal: null,
+    });
+  });
+
+  describe('čeká na reakci (#83)', () => {
+    const sharedRecord = (extra: Record<string, unknown> = {}) => ({
+      id: 'record',
+      dogId: 'shared-dog',
+      authorId: 'owner-1',
+      author: { id: 'owner-1', name: 'Owner' },
+      completedAt: new Date('2026-11-01T10:00:00Z'),
+      note: 'Jak dál?',
+      dog: {
+        id: 'shared-dog',
+        name: 'Rex',
+        color: 1,
+        ownerId: 'owner-1',
+        shares: [{ createdAt: new Date('2026-10-01') }],
+      },
+      handledBy: [],
+      training: null,
+      messages: [],
+      ...extra,
+    });
+    const trainer = new Identity(
+      'trainer',
+      'trainer@example.test',
+      'Trainer',
+      'trainer',
+    );
+    const owner = new Identity(
+      'owner-1',
+      'owner@example.test',
+      'Owner',
+      'user',
+    );
+
+    it('tells a sharing trainer that the client note waits, but not the owner', async () => {
+      const repo = mock<ConversationRepository>();
+      repo.record.mockResolvedValue(sharedRecord() as never);
+      const service = new ConversationService(repo, mock<DogAccessService>());
+
+      const forTrainer = await service.detail(trainer, 'record');
+      expect(forTrainer.awaitingReaction).toBe(true);
+      expect(forTrainer.dog).not.toHaveProperty('shares');
+
+      repo.record.mockResolvedValue(
+        sharedRecord({ dog: { ...sharedRecord().dog, shares: [] } }) as never,
+      );
+      expect((await service.detail(owner, 'record')).awaitingReaction).toBe(
+        false,
+      );
+    });
+
+    it('stops waiting once the trainer marked the record handled', async () => {
+      const repo = mock<ConversationRepository>();
+      repo.record.mockResolvedValue(
+        sharedRecord({
+          handledBy: [{ handledAt: new Date('2026-11-02') }],
+        }) as never,
+      );
+      const service = new ConversationService(repo, mock<DogAccessService>());
+      expect((await service.detail(trainer, 'record')).awaitingReaction).toBe(
+        false,
+      );
+    });
+
+    it('lets only a trainer with access mark a record handled', async () => {
+      const repo = mock<ConversationRepository>();
+      const access = mock<DogAccessService>();
+      repo.record.mockResolvedValue(sharedRecord() as never);
+      const service = new ConversationService(repo, access);
+
+      await service.markHandled(trainer, 'record');
+      expect(access.getAccessibleDog).toHaveBeenCalledWith(
+        trainer,
+        'shared-dog',
+      );
+      expect(repo.markHandled).toHaveBeenCalledWith('record', 'trainer');
+
+      repo.markHandled.mockClear();
+      await expect(service.markHandled(owner, 'record')).rejects.toThrow(
+        ForbiddenException,
+      );
+      access.getAccessibleDog.mockRejectedValue(new NotFoundException());
+      await expect(service.markHandled(trainer, 'record')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(repo.markHandled).not.toHaveBeenCalled();
     });
   });
 });
