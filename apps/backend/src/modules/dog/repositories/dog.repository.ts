@@ -2,6 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import { Dog as PrismaDog } from '@/generated/prisma/client';
 import { Dog } from '@/modules/dog/domain/dog';
 import { dogPhotoUrl, StoredDogPhoto } from '@/modules/dog/domain/dog-photo';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { Injectable } from '@nestjs/common';
 
 const dogRelations = {
@@ -97,13 +98,7 @@ export class DogRepository {
       include: dogRelations,
       where: {
         id,
-        OR: [
-          { ownerId: userId },
-          {
-            isArchived: false,
-            shares: { some: { trainerId: userId } },
-          },
-        ],
+        ...accessibleDogWhere(userId, { includeArchivedForOwner: true }),
       },
     });
     return dog ? mapPrismaDogToDomain(dog) : null;
@@ -248,15 +243,7 @@ export class DogRepository {
       select: { data: true, mimeType: true, etag: true },
       where: {
         dogId: id,
-        dog: {
-          OR: [
-            { ownerId: userId },
-            {
-              isArchived: false,
-              shares: { some: { trainerId: userId } },
-            },
-          ],
-        },
+        dog: accessibleDogWhere(userId, { includeArchivedForOwner: true }),
       },
     });
     return photo ? { ...photo, data: Buffer.from(photo.data) } : null;
