@@ -537,6 +537,42 @@ model TrainingReply {
   @@map("training_reply")
 }
 
+enum ErrorSource {
+  BACKEND
+  FRONTEND
+
+  @@map("error_source")
+}
+
+// PII-free error logs for backend 5xx and unhandled frontend crashes (#98).
+// Retained for ERROR_LOG_RETENTION_DAYS (default 14 days).
+model ErrorLog {
+  id          String      @id @default(cuid())
+  source      ErrorSource
+  fingerprint String      @db.VarChar(64)
+  statusCode  Int?
+  method      String?     @db.VarChar(16)
+  path        String      @db.VarChar(512)
+  message     String      @db.Text
+  stack       String?     @db.Text
+  userId      String?     @db.VarChar(128)
+  createdAt   DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([fingerprint, createdAt])
+  @@map("error_log")
+}
+
+// Per-fingerprint alert throttle state (#98): at most one alert per 15 minutes.
+model ErrorAlertState {
+  fingerprint     String   @id @db.VarChar(64)
+  lastAlertedAt   DateTime
+  occurrenceCount Int      @default(1)
+  updatedAt       DateTime @updatedAt
+
+  @@map("error_alert_state")
+}
+
 // A trainer took a client's record out of their "čeká na reakci" queue without
 // replying (#83, Vyřízeno). Only client activity after handledAt brings the
 // record back; a trainer's reply in the thread needs no row here.
