@@ -11,6 +11,7 @@ export type SessionUser = {
   name: string
   username: string
   role?: string
+  trainingRemindersEnabled?: boolean
   emailNotificationsEnabled?: boolean
   onboardingCompleted?: boolean
   onboardingChecklistHidden?: boolean
@@ -36,6 +37,7 @@ export const authSessionQueryOptions = () =>
       const user = data.user as typeof data.user & {
         username?: string | null
         role?: string | null
+        trainingRemindersEnabled?: boolean | null
         emailNotificationsEnabled?: boolean | null
         onboardingCompleted?: boolean | null
         onboardingChecklistHidden?: boolean | null
@@ -48,6 +50,7 @@ export const authSessionQueryOptions = () =>
           name: user.name,
           username: user.username ?? "",
           role: user.role ?? undefined,
+          trainingRemindersEnabled: user.trainingRemindersEnabled ?? true,
           emailNotificationsEnabled: user.emailNotificationsEnabled ?? true,
           // Only an explicit false opens the guide or shows its checklist; a missing field never does.
           onboardingCompleted: user.onboardingCompleted !== false,
