@@ -94,9 +94,13 @@ export function useSessionEditorMutations({
   })
   const remove = useMutation({
     mutationFn: (id: string) => (commands ? commands.deleteStep(id) : deletePlanBlock(id)),
-    onSuccess: async () => {
+    onSuccess: async (_data, deletedId) => {
       await refresh()
       setDeleting(null)
+      if (step && step !== "new" && step.id === deletedId) {
+        setStepDirty(false)
+        setStep(null)
+      }
       onPlanSaved?.()
     },
     onError: (error) =>

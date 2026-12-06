@@ -8,7 +8,7 @@ export function GoalStatusActions({ editor }: { editor: ReturnType<typeof useGoa
   return (
     <>
       {!isReadOnly && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           <Button
             variant="outline"
             disabled={status.isPending}

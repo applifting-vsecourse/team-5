@@ -27,6 +27,7 @@ import { useGoalTemplateMutations } from "@/features/dog/hooks/useGoalTemplateMu
 
 import { EditorSheet } from "./EditorSheet"
 import { GoalForm } from "./GoalForm"
+import { GoalSessionList } from "./GoalSessionList"
 import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 import {
@@ -37,10 +38,12 @@ import {
   reorderTemplateSteps,
   saveTemplateStep,
 } from "./templatePlan"
-import { GoalSessionList } from "./TemplateSessionList"
 
 export function GoalTemplatePage({ templateId }: { templateId: string }) {
   const template = useQuery(goalTemplateQueryOptions(templateId))
+  if (template.data) {
+    return <TemplateBody template={template.data} />
+  }
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-6">
       <QueryState
@@ -49,7 +52,7 @@ export function GoalTemplatePage({ templateId }: { templateId: string }) {
         onRetry={() => void template.refetch()}
         empty={null}
       >
-        {template.data && <TemplateBody template={template.data} />}
+        {null}
       </QueryState>
     </div>
   )
@@ -207,7 +210,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
   }
 
   return (
-    <>
+    <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-6">
       <header className="flex items-center gap-3">
         <Button
           type="button"
@@ -234,14 +237,12 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
           Upravit vzor
         </Button>
       </div>
-      <section className="space-y-1.5 rounded-card bg-accent p-4">
-        <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
-        <p className="leading-relaxed whitespace-pre-wrap">
-          {template.content.principle?.trim()
-            ? template.content.principle
-            : "Princip zatím není doplněný."}
-        </p>
-      </section>
+      {template.content.principle?.trim() && (
+        <section className="space-y-1.5 rounded-card bg-accent p-4">
+          <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
+          <p className="leading-relaxed whitespace-pre-wrap">{template.content.principle}</p>
+        </section>
+      )}
       {template.content.criterion && (
         <div className="flex items-start gap-2.5 rounded-field bg-secondary p-4">
           <span className="mt-0.5 shrink-0">
@@ -263,21 +264,23 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
         onArchive={(id) => archiveTraining.mutate(id)}
         onAdd={() => setNewTraining(true)}
       />
-      <ConfirmDestructiveDialog
-        title={`Smazat vzor „${template.title}“?`}
-        description="Cíle, které z něj už vznikly, zůstanou beze změny."
-        confirmLabel="Smazat vzor"
-        onConfirm={() => remove.mutate()}
-        trigger={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={remove.isPending}
-          >
-            Smazat vzor
-          </Button>
-        }
-      />
+      <div className="border-t border-border pt-4">
+        <ConfirmDestructiveDialog
+          title={`Smazat vzor „${template.title}“?`}
+          description="Cíle, které z něj už vznikly, zůstanou beze změny."
+          confirmLabel="Smazat vzor"
+          onConfirm={() => remove.mutate()}
+          trigger={
+            <Button
+              type="button"
+              variant="outline"
+              disabled={remove.isPending}
+            >
+              Smazat vzor
+            </Button>
+          }
+        />
+      </div>
       <EditorSheet
         isOpen={isEditing}
         isDirty={isGoalFormDirty && !saveMeta.isPending}
@@ -375,6 +378,6 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
         </form>
       </EditorSheet>
       {unsavedChangesDialog}
-    </>
+    </div>
   )
 }

@@ -54,6 +54,7 @@ export function EditGoalPage(props: EditGoalPageProps) {
           goal={goal}
           isReadOnly={isReadOnly || selected.isArchived}
           canSchedule={!isReadOnly && !selected.isArchived}
+          viewerRole={editor.isOwner ? "owner" : "trainer"}
           onBack={() => setSessionId(null)}
           isScheduleRequested={isScheduleRequested}
           onScheduleRequestHandled={onScheduleRequestHandled}
@@ -92,7 +93,16 @@ export function EditGoalPage(props: EditGoalPageProps) {
               />
             )}
             <GoalSummary editor={editor} />
-            <GoalSessionList editor={editor} />
+            <GoalSessionList
+              sessions={sessions}
+              isReadOnly={isReadOnly}
+              isReordering={editor.reorder.isPending}
+              isArchiving={editor.archiveSession.isPending}
+              onOpen={(id) => setSessionId(id)}
+              onReorder={(ids) => editor.reorder.mutate(ids)}
+              onArchive={(id) => editor.archiveSession.mutate(id)}
+              onAdd={() => editor.setNewTraining(true)}
+            />
             <GoalStatusActions editor={editor} />
             <GoalEditSheet editor={editor} />
             <GoalNewSessionSheet editor={editor} />
