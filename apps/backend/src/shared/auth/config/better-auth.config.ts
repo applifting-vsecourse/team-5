@@ -125,6 +125,16 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
       }
       if (ctx.path === '/update-user') {
         if (
+          ctx.body?.trainingRemindersEnabled !== undefined &&
+          typeof ctx.body.trainingRemindersEnabled !== 'boolean'
+        ) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'INVALID_TRAINING_REMINDERS',
+            message:
+              'Nastavení připomínek tréninků musí být pravda nebo nepravda.',
+          });
+        }
+        if (
           ctx.body?.emailNotificationsEnabled !== undefined &&
           typeof ctx.body.emailNotificationsEnabled !== 'boolean'
         ) {
@@ -239,6 +249,12 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
         required: true,
         defaultValue: 'user',
         input: false,
+      },
+      trainingRemindersEnabled: {
+        type: 'boolean',
+        required: false,
+        defaultValue: true,
+        input: true,
       },
       emailNotificationsEnabled: {
         type: 'boolean',

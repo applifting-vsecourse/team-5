@@ -16,6 +16,7 @@ import { authAccountsQueryOptions } from "@/features/auth/api/authAccountsQueryO
 import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
 import { EditAccountDialog } from "@/features/auth/components/EditAccountDialog"
 import { EmailNotificationsToggle } from "@/features/auth/components/EmailNotificationsToggle"
+import { TrainingRemindersToggle } from "@/features/auth/components/TrainingRemindersToggle"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 import { ConnectTrainerDialog } from "@/features/client/components/ConnectTrainerDialog"
@@ -143,6 +144,21 @@ export function AccountPage() {
               isEnabled={user.emailNotificationsEnabled ?? true}
               isTrainer={isTrainer}
             />
+
+            {!isTrainer && (
+              <section
+                className="space-y-2 rounded-card border border-border bg-card p-4"
+                aria-labelledby="account-reminders"
+              >
+                <h2
+                  id="account-reminders"
+                  className="text-sm font-bold text-muted-foreground"
+                >
+                  Připomínky tréninků
+                </h2>
+                <TrainingRemindersToggle isEnabled={user.trainingRemindersEnabled ?? true} />
+              </section>
+            )}
 
             <section
               className="space-y-2 rounded-card border border-border bg-card p-4"

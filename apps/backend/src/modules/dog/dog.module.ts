@@ -31,6 +31,7 @@ import { PlanBlockRepository } from './repositories/plan-block.repository';
 import { ScheduledTrainingRepository } from './repositories/scheduled-training.repository';
 import { TrainerOverviewRepository } from './repositories/trainer-overview.repository';
 import { TrainingNotificationRepository } from './repositories/training-notification.repository';
+import { TrainingReminderRepository } from './repositories/training-reminder.repository';
 import { TrainingReplyRepository } from './repositories/training-reply.repository';
 import { ActivitiesService } from './services/activities.service';
 import { ConversationService } from './services/conversation.service';
@@ -45,6 +46,7 @@ import { MetricsService } from './services/metrics.service';
 import { PlanBlocksService } from './services/plan-blocks.service';
 import { TrainerOverviewService } from './services/trainer-overview.service';
 import { TrainingNotificationService } from './services/training-notification.service';
+import { TrainingReminderService } from './services/training-reminder.service';
 import { TrainingsService } from './services/trainings.service';
 
 @Module({
@@ -91,6 +93,8 @@ import { TrainingsService } from './services/trainings.service';
     PlanBlockRepository,
     TrainingsService,
     ScheduledTrainingRepository,
+    TrainingReminderService,
+    TrainingReminderRepository,
     ActivitiesService,
     ActivityRepository,
     DogNotesService,
