@@ -36,10 +36,12 @@ let mockUser: {
   email: string
   role?: string
   trainingRemindersEnabled?: boolean
+  emailNotificationsEnabled?: boolean
 } | null = {
   name: "Jan Novák",
   email: "jan.novak@example.com",
   trainingRemindersEnabled: true,
+  emailNotificationsEnabled: true,
 }
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
@@ -85,9 +87,11 @@ vi.mock("sonner", () => ({
 describe("AccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockUpdateUser.mockResolvedValue({ data: { status: true }, error: null })
     mockUser = {
       name: "Jan Novák",
       email: "jan.novak@example.com",
+      emailNotificationsEnabled: true,
     }
   })
 
@@ -211,5 +215,17 @@ describe("AccountPage", () => {
     await user.click(toggle)
 
     expect(mockUpdateUser).toHaveBeenCalledWith({ trainingRemindersEnabled: false })
+  })
+
+  it("allows disabling e-mail notifications from Account", async () => {
+    const user = userEvent.setup()
+    render(<AccountPage />)
+
+    const toggle = screen.getByRole("checkbox", { name: /e-mailová upozornění/i })
+    expect(toggle).toBeChecked()
+
+    await user.click(toggle)
+
+    expect(mockUpdateUser).toHaveBeenCalledWith({ emailNotificationsEnabled: false })
   })
 })

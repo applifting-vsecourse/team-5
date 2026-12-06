@@ -60,7 +60,7 @@ function InviteRow({ invitation }: { invitation: Invitation }) {
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 font-bold text-destructive"
+        className="shrink-0 font-bold text-muted-foreground hover:text-destructive"
         onClick={() => cancelMutation.mutate(invitation.id)}
         disabled={cancelMutation.isPending}
         aria-label={`Zrušit pozvánku ${invitation.code}`}
@@ -90,6 +90,7 @@ export function ClientList() {
       const overviewClient = overviewByClient.get(client.id)
       map.set(client.id, {
         successRate: overviewClient?.successRate ?? null,
+        awaitingCount: overviewClient?.awaiting.length ?? 0,
         lastActivity: lastActivityLabel(
           overviewClient?.lastTraining ?? null,
           client.dogs.length,

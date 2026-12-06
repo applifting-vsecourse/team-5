@@ -1,10 +1,14 @@
+import { useState } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { PawPrint } from "lucide-react"
+import { CalendarPlus, PawPrint } from "lucide-react"
 
 import { DesignIcon } from "@/components/DesignIcon"
 import { EmptyState } from "@/components/EmptyState"
+import { ScheduleAgainDialog, type ScheduleAgainTarget } from "@/components/ScheduleAgainDialog"
+import { TrainerNotesSection } from "@/components/TrainerNotesSection"
 import { Button } from "@/components/ui/button"
+import { UnreadReplyList } from "@/components/UnreadReplies"
 import { dogColorClass } from "@/lib/dogColors"
 import { dogMetricsQueryOptions } from "@/lib/dogMetrics"
 import { dogHistoryFirstPageQueryOptions } from "@/lib/history"
@@ -14,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { clientDogGoalsQueryOptions } from "@/features/client/api/clientDogGoals"
 import type { Client } from "@/features/client/api/clientSchemas"
 import { trainerOverviewQueryOptions } from "@/features/client/api/trainerOverview"
+import { AwaitingReactionSection } from "@/features/client/components/AwaitingReactionSection"
 
 type ClientDetailViewProps = {
   client: Client
@@ -21,6 +26,7 @@ type ClientDetailViewProps = {
 }
 
 export function ClientDetailView({ client, onSchedule }: ClientDetailViewProps) {
+  const [rescheduleTarget, setRescheduleTarget] = useState<ScheduleAgainTarget | null>(null)
   const overview = useQuery(trainerOverviewQueryOptions())
   const metricsQueries = useQueries({
     queries: client.dogs.map((dog) => ({
@@ -100,6 +106,10 @@ export function ClientDetailView({ client, onSchedule }: ClientDetailViewProps) 
           </Button>
         )}
       </header>
+
+      <UnreadReplyList dogIds={client.dogs.map((dog) => dog.id)} />
+
+      {client.dogs.length > 0 && <AwaitingReactionSection clientId={client.id} />}
 
       <section
         aria-label="Sdílení psi"
@@ -202,53 +212,95 @@ export function ClientDetailView({ client, onSchedule }: ClientDetailViewProps) 
           <p className="text-sm text-muted-foreground">Zatím žádné záznamy u sdílených psů.</p>
         ) : (
           <ul className="space-y-2">
-            {recentRecords.map((record) => (
-              <li key={record.id}>
-                <Link
-                  to="/dogs/$dogId/activities/$activityId"
-                  params={{ dogId: record.dog.id, activityId: record.id }}
-                  className="flex min-h-touch items-start gap-3 rounded-card border border-border bg-card p-3 outline-hidden hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+            {recentRecords.map((record) => {
+              const canReschedule = Boolean(
+                record.canScheduleAgain && record.trainingId && record.goalId,
+              )
+              return (
+                <li
+                  key={record.id}
+                  className="flex items-center rounded-card border border-border bg-card"
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mt-1.5 w-1 shrink-0 self-stretch rounded-full",
-                      dogColorClass(record.dog.color),
-                    )}
-                  />
-                  <span className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-sm font-extrabold break-words">{record.title}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {record.dog.name} · {formatHistoryTime(record.completedAt)}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
-                    {replyActivityIds.has(record.id) && (
-                      <span className="rounded-full bg-danger-surface px-2 py-0.5 text-xs font-extrabold text-danger-foreground">
-                        nový
-                      </span>
-                    )}
+                  <Link
+                    to="/dogs/$dogId/activities/$activityId"
+                    params={{ dogId: record.dog.id, activityId: record.id }}
+                    className="flex min-h-touch min-w-0 flex-1 items-start gap-3 rounded-card p-3 outline-hidden hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     <span
+                      aria-hidden
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 text-xs font-extrabold",
-                        record.status === "SKIPPED"
-                          ? "bg-secondary text-muted-foreground"
-                          : "bg-success text-success-foreground",
+                        "mt-1.5 w-1 shrink-0 self-stretch rounded-full",
+                        dogColorClass(record.dog.color),
                       )}
-                    >
-                      {record.status === "SKIPPED"
-                        ? "Přeskočeno"
-                        : record.successRate == null
-                          ? "Hotovo"
-                          : `${record.successRate} %`}
+                    />
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="block text-sm font-extrabold break-words">
+                        {record.title}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {record.dog.name} · {formatHistoryTime(record.completedAt)}
+                      </span>
                     </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      {replyActivityIds.has(record.id) && (
+                        <span className="rounded-full bg-info px-2 py-0.5 text-xs font-extrabold text-info-foreground">
+                          nový
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-0.5 text-xs font-extrabold",
+                          record.status === "SKIPPED"
+                            ? "bg-secondary text-muted-foreground"
+                            : "bg-success text-success-foreground",
+                        )}
+                      >
+                        {record.status === "SKIPPED"
+                          ? "Přeskočeno"
+                          : record.successRate == null
+                            ? "Hotovo"
+                            : `${record.successRate} %`}
+                      </span>
+                    </span>
+                  </Link>
+                  {canReschedule && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Naplánovat znovu ${record.dog.name} · ${record.title}`}
+                      className="mr-1 shrink-0"
+                      onClick={() =>
+                        setRescheduleTarget({
+                          goalTrainingId: record.trainingId!,
+                          goalId: record.goalId!,
+                          dog: record.dog,
+                          title: record.title,
+                        })
+                      }
+                    >
+                      <CalendarPlus className="size-4" />
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
+
+      <TrainerNotesSection
+        clientId={client.id}
+        dogs={client.dogs.map((dog) => ({ id: dog.id, name: dog.name, color: dog.color }))}
+      />
+
+      <ScheduleAgainDialog
+        target={rescheduleTarget}
+        isOpen={Boolean(rescheduleTarget)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setRescheduleTarget(null)
+        }}
+      />
     </div>
   )
 }

@@ -20,6 +20,9 @@ export function accessibleDogsQueryOptions() {
 const historyItemSchema = z.object({
   id: z.string(),
   dog: accessibleDogSchema.omit({ ownerId: true }),
+  goalId: z.string().nullable().optional(),
+  trainingId: z.string().nullable().optional(),
+  canScheduleAgain: z.boolean().optional(),
   title: z.string(),
   status: z.enum(["COMPLETED", "SKIPPED"]),
   completedAt: z.coerce.date(),

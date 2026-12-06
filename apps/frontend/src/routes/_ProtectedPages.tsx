@@ -11,6 +11,7 @@ import { ROUTES } from "@/app/routes"
 import { AppSidebar } from "@/components/AppSidebar"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { Seo } from "@/components/Seo"
+import { FirstSignInOnboarding } from "@/routes/-onboarding/FirstSignInOnboarding"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -76,10 +77,16 @@ function Layout() {
         user={{ name: user.name }}
         isTrainer={isTrainer}
       />
-      <main className="min-w-0 flex-1 pb-[calc(var(--spacing-tab-bar)+var(--spacing-safe-bottom)+1rem)] md:pb-8">
+      <main className="min-w-0 flex-1 pb-[calc(var(--spacing-tab-bar)+var(--spacing-safe-bottom)+4rem)] md:pb-8">
         <Outlet />
       </main>
       <BottomNav isTrainer={isTrainer} />
+      {user.onboardingCompleted === false && (
+        <FirstSignInOnboarding
+          isTrainer={isTrainer}
+          user={user}
+        />
+      )}
     </div>
   )
 }

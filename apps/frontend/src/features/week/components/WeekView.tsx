@@ -6,10 +6,12 @@ import { Calendar, Ellipsis } from "lucide-react"
 import { DesignIcon } from "@/components/DesignIcon"
 import { EmptyState } from "@/components/EmptyState"
 import { QueryState } from "@/components/QueryState"
+import { ScheduleAgainDialog } from "@/components/ScheduleAgainDialog"
 import { StripCard } from "@/components/StripCard"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { RecordUnreadBadge, UnreadReplyList } from "@/components/UnreadReplies"
 import {
   addCalendarDays,
   daysOfWeek,
@@ -21,6 +23,7 @@ import {
   type CalendarDate,
 } from "@/lib/calendarDate"
 import { dogColorClass } from "@/lib/dogColors"
+import { replyRecordId, unreadRepliesOptions } from "@/lib/trainingReplies"
 import { cn } from "@/lib/utils"
 
 import {
@@ -32,13 +35,24 @@ import { MoveTrainingDialog } from "@/features/week/components/MoveTrainingDialo
 import { WeekPickerDialog } from "@/features/week/components/WeekPickerDialog"
 import { useUndoSkip } from "@/features/week/hooks/useSkipTraining"
 
-function WeekTrainingCard({ training, today }: { training: WeekTraining; today: CalendarDate }) {
+function WeekTrainingCard({
+  training,
+  today,
+  hasUnread,
+}: {
+  training: WeekTraining
+  today: CalendarDate
+  hasUnread: boolean
+}) {
   const [isMoveOpen, setMoveOpen] = useState(false)
+  const [isScheduleAgainOpen, setScheduleAgainOpen] = useState(false)
   const undo = useUndoSkip(training.id)
   const isPlanned = training.status === "PLANNED"
+  const isOverdue = isPlanned && training.date < today
   const isTodayOrOverdue = training.date <= today
   const canUndo =
     training.status === "SKIPPED" && startOfWeekOf(training.date) >= startOfWeekOf(today)
+  const canScheduleAgain = Boolean(training.training?.id) && training.canScheduleAgain !== false
   const title = training.training?.title ?? training.goal.title
   const heading = `${training.dog.name} · ${title}`
   const duration = training.exercises.every((exercise) => exercise.durationMinutes !== undefined)
@@ -61,6 +75,12 @@ function WeekTrainingCard({ training, today }: { training: WeekTraining; today: 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-bold break-words">{title}</h3>
+            <RecordUnreadBadge hasUnread={hasUnread} />
+            {isOverdue && (
+              <span className="inline-flex shrink-0 items-center rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-warning-foreground">
+                Zmeškaný
+              </span>
+            )}
             {!isPlanned && (
               <span
                 className={cn(
@@ -90,7 +110,8 @@ function WeekTrainingCard({ training, today }: { training: WeekTraining; today: 
             <Link
               to="/trainings/$trainingId"
               params={{ trainingId: training.id }}
-              aria-label={`${isTodayOrOverdue ? "Začít trénink" : "Trénink"} ${heading}`}
+              search={{ zpet: "tyden" }}
+              aria-label={`${isOverdue ? "Začít zmeškaný trénink" : isTodayOrOverdue ? "Začít trénink" : "Trénink"} ${heading}`}
             >
               <DesignIcon name={isTodayOrOverdue ? "week-Play" : "week-Cal"} />
               {isTodayOrOverdue ? "Začít" : "Naplánováno"}
@@ -134,12 +155,35 @@ function WeekTrainingCard({ training, today }: { training: WeekTraining; today: 
             Vrátit přeskočení
           </Button>
         )}
+        {!isPlanned && canScheduleAgain && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Možnosti tréninku ${heading}`}
+            className="shrink-0"
+            onClick={() => setScheduleAgainOpen(true)}
+          >
+            <Ellipsis />
+          </Button>
+        )}
       </div>
       <MoveTrainingDialog
         training={training}
         isOpen={isMoveOpen}
         onOpenChange={setMoveOpen}
       />
+      {!isPlanned && canScheduleAgain && training.training && (
+        <ScheduleAgainDialog
+          target={{
+            goalTrainingId: training.training.id,
+            goalId: training.goal.id,
+            dog: training.dog,
+            title,
+          }}
+          isOpen={isScheduleAgainOpen}
+          onOpenChange={setScheduleAgainOpen}
+        />
+      )}
     </StripCard>
   )
 }
@@ -160,8 +204,16 @@ export function WeekView({
   const [isPickerOpen, setPickerOpen] = useState(false)
   const query = useQuery(weekTrainingsQueryOptions(weekStart))
   const metrics = useQuery(weekMetricsQueryOptions(weekStart))
+  const unreadQuery = useQuery(unreadRepliesOptions())
+  const unread = unreadQuery.data ?? []
   const trainings = query.data ?? []
   const completed = trainings.filter((training) => training.status === "COMPLETED").length
+  const trainingHasUnread = (training: WeekTraining) =>
+    unread.some(
+      (reply) =>
+        reply.scheduledTraining?.id === training.id ||
+        (training.activityId != null && replyRecordId(reply) === training.activityId),
+    )
   return (
     <div className="flex flex-col gap-6">
       <header className="flex items-center gap-2">
@@ -199,6 +251,7 @@ export function WeekView({
           <DesignIcon name="week-ChevR" />
         </Button>
       </header>
+      <UnreadReplyList zpet="tyden" />
       <ToggleGroup
         type="single"
         spacing={1.5}
@@ -222,12 +275,18 @@ export function WeekView({
         {days.map((day) => {
           const dayTrainings = trainings.filter((training) => training.date === day)
           const colors = [...new Set(dayTrainings.map((training) => training.dog.color))]
+          const overdueCount = dayTrainings.filter(
+            (training) => training.status === "PLANNED" && training.date < today,
+          ).length
           return (
             <ToggleGroupItem
               key={day}
               value={day}
-              aria-label={`${formatDayLong(day)}${day === today ? ", dnes" : ""}${dayTrainings.length ? `, tréninků: ${dayTrainings.length}` : ""}`}
-              className="flex h-auto min-h-20 min-w-0 flex-col gap-1 rounded-control border border-border bg-card px-0 py-2 text-foreground data-[state=on]:bg-hero data-[state=on]:text-hero-foreground"
+              aria-label={`${formatDayLong(day)}${day === today ? ", dnes" : ""}${dayTrainings.length ? `, tréninků: ${dayTrainings.length}` : ""}${overdueCount ? `, zmeškané: ${overdueCount}` : ""}`}
+              className={cn(
+                "flex h-auto min-h-20 min-w-0 flex-col gap-1 rounded-control border bg-card px-0 py-2 text-foreground data-[state=on]:bg-hero data-[state=on]:text-hero-foreground",
+                overdueCount ? "border-warning-foreground/40" : "border-border",
+              )}
             >
               <span className="text-xs font-medium opacity-75">{formatWeekdayShort(day)}</span>
               <span className="text-lg font-extrabold">{formatDayOfMonth(day)}</span>
@@ -309,6 +368,9 @@ export function WeekView({
         <div className="flex flex-col gap-6">
           {days.map((day) => {
             const dayTrainings = trainings.filter((training) => training.date === day)
+            const hasOverdue = dayTrainings.some(
+              (training) => training.status === "PLANNED" && training.date < today,
+            )
             return (
               <section
                 key={day}
@@ -319,7 +381,7 @@ export function WeekView({
                   id={`day-${day}`}
                   tabIndex={-1}
                   className={cn(
-                    "scroll-mt-4 text-xs font-extrabold tracking-wide uppercase outline-none",
+                    "scroll-mt-4 text-xs font-extrabold tracking-wide uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     day === today ? "text-primary" : "text-muted-foreground",
                   )}
                 >
@@ -327,6 +389,11 @@ export function WeekView({
                   {day === today && (
                     <span className="ml-2 rounded-full bg-primary px-2 py-1 text-xs text-primary-foreground">
                       Dnes
+                    </span>
+                  )}
+                  {hasOverdue && (
+                    <span className="ml-2 rounded-full bg-warning px-2 py-1 text-xs text-warning-foreground">
+                      Zmeškané
                     </span>
                   )}
                 </h2>
@@ -337,6 +404,7 @@ export function WeekView({
                         key={training.id}
                         training={training}
                         today={today}
+                        hasUnread={trainingHasUnread(training)}
                       />
                     ))}
                   </ul>

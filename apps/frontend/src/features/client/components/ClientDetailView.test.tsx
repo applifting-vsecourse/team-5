@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type * as Router from "@tanstack/react-router"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
@@ -97,6 +98,29 @@ const emptyHistory = {
   },
 }
 
+const emptyOverview = {
+  metrics: {
+    activeClients: 0,
+    newClientsThisMonth: 0,
+    completedThisWeek: 0,
+    weeklySessionChange: 0,
+    successRate: null,
+    weeklyRateChange: null,
+    unreadNotes: 0,
+  },
+  clients: [],
+  attention: [] as {
+    id: string
+    kind: "reply" | "inactive" | "low-success"
+    dog: { id: string; name: string; color: number }
+    client: { id: string; name: string }
+    label: string
+    activityId: string | null
+    goalId: string | null
+  }[],
+  activityMatrix: { days: [] as string[], rows: [] },
+}
+
 function respond(routes: Record<string, () => Promise<unknown>>) {
   vi.mocked(api.get).mockImplementation((url: unknown) => {
     const path = String(url)
@@ -124,15 +148,8 @@ describe("ClientDetailView", () => {
     respond({
       "overview/trainer": () =>
         Promise.resolve({
-          metrics: {
-            activeClients: 1,
-            newClientsThisMonth: 0,
-            completedThisWeek: 0,
-            weeklySessionChange: 0,
-            successRate: null,
-            weeklyRateChange: null,
-          },
-          clients: [],
+          ...emptyOverview,
+          metrics: { ...emptyOverview.metrics, activeClients: 1, unreadNotes: 1 },
           attention: [
             {
               id: "att-1",
@@ -160,11 +177,11 @@ describe("ClientDetailView", () => {
             criterion: "3× spolehlivě",
             deadline: null,
             order: 0,
-            currentStepId: null,
             createdAt: "2026-10-01T10:00:00Z",
             updatedAt: "2026-10-01T10:00:00Z",
           },
         ]),
+      "clients/c-123/notes": () => Promise.resolve([]),
       history: () =>
         Promise.resolve({
           ...emptyHistory,
@@ -220,19 +237,8 @@ describe("ClientDetailView", () => {
 
   it("renders empty state when client shares no dogs", () => {
     respond({
-      "overview/trainer": () =>
-        Promise.resolve({
-          metrics: {
-            activeClients: 0,
-            newClientsThisMonth: 0,
-            completedThisWeek: 0,
-            weeklySessionChange: 0,
-            successRate: null,
-            weeklyRateChange: null,
-          },
-          clients: [],
-          attention: [],
-        }),
+      "overview/trainer": () => Promise.resolve(emptyOverview),
+      "clients/c-123/notes": () => Promise.resolve([]),
       history: () => Promise.resolve(emptyHistory),
     })
     const clientWithoutDogs: Client = {
@@ -243,5 +249,67 @@ describe("ClientDetailView", () => {
 
     expect(screen.getByText("Klient s vámi zatím nesdílí žádného psa")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /napsat|naplánovat/i })).not.toBeInTheDocument()
+  })
+
+  it("offers quick Naplánovat znovu only on active goal-linked recent records", async () => {
+    const user = userEvent.setup()
+    respond({
+      "overview/trainer": () => Promise.resolve(emptyOverview),
+      "dogs/dog-rex-1/metrics": () => Promise.resolve(metrics),
+      "dogs/dog-baryk-1/metrics": () => Promise.resolve(metrics),
+      "dogs/dog-rex-1/goals": () => Promise.resolve([]),
+      "clients/c-123/notes": () => Promise.resolve([]),
+      "goals/goal-1/trainings": () => Promise.resolve([]),
+      history: () =>
+        Promise.resolve({
+          ...emptyHistory,
+          items: [
+            {
+              id: "act-active",
+              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+              goalId: "goal-1",
+              trainingId: "gt-1",
+              canScheduleAgain: true,
+              title: "Trénink přivolání",
+              status: "COMPLETED",
+              completedAt: "2026-11-06T10:00:00Z",
+              successRate: 80,
+              note: null,
+              plannedDurationMinutes: 20,
+              messageCount: 0,
+              lastMessage: null,
+            },
+            {
+              id: "act-archived",
+              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+              goalId: "goal-2",
+              trainingId: "gt-2",
+              canScheduleAgain: false,
+              title: "Archivovaný trénink",
+              status: "COMPLETED",
+              completedAt: "2026-11-05T10:00:00Z",
+              successRate: 70,
+              note: null,
+              plannedDurationMinutes: 15,
+              messageCount: 0,
+              lastMessage: null,
+            },
+          ],
+          total: 2,
+        }),
+    })
+
+    render(<ClientDetailView client={aClient} />, { wrapper: createWrapper() })
+
+    const activeBtn = await screen.findByRole("button", {
+      name: "Naplánovat znovu Rex · Trénink přivolání",
+    })
+    expect(
+      screen.queryByRole("button", { name: "Naplánovat znovu Rex · Archivovaný trénink" }),
+    ).toBeNull()
+
+    await user.click(activeBtn)
+    const dialog = screen.getByRole("dialog", { name: "Naplánovat znovu" })
+    expect(within(dialog).getByText("Rex · Trénink přivolání")).toBeInTheDocument()
   })
 })

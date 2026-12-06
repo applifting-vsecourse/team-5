@@ -93,6 +93,34 @@ test('training reminders preference defaults to true, toggles via update-user, a
   assert.equal(database.user[0].trainingRemindersEnabled, true);
 });
 
+test('a new user starts without the onboarding guide done and can only mark it done', async () => {
+  const { database, post } = await setup();
+  assert.equal(database.user[0].onboardingCompleted, false);
+  assert.equal(
+    (await post('update-user', { onboardingCompleted: false })).status,
+    400,
+  );
+  assert.equal(
+    (await post('update-user', { onboardingCompleted: 'yes' })).status,
+    400,
+  );
+  assert.equal(
+    (await post('update-user', { onboardingCompleted: true })).status,
+    200,
+  );
+  assert.equal(database.user[0].onboardingCompleted, true);
+  assert.equal(database.user[0].onboardingChecklistHidden, false);
+  assert.equal(
+    (await post('update-user', { onboardingChecklistHidden: false })).status,
+    400,
+  );
+  assert.equal(
+    (await post('update-user', { onboardingChecklistHidden: true })).status,
+    200,
+  );
+  assert.equal(database.user[0].onboardingChecklistHidden, true);
+});
+
 test('changing email requires confirmation at the new address and preserves the current login until confirmed', async () => {
   const { database, emails, post } = await setup();
   assert.equal(

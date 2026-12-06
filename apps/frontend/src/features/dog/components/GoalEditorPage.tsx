@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { ChevronDown, ChevronRight, ChevronUp, Target } from "lucide-react"
 import { toast } from "sonner"
 
+import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
 import { EmptyState } from "@/components/EmptyState"
 import { QueryState } from "@/components/QueryState"
@@ -11,19 +12,37 @@ import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
+import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
 import { weekKeys } from "@/lib/weekKeys"
 
 import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import { dogDetailQueryOptions, goalQueryOptions } from "@/features/dog/api/dogsQueryOptions"
+import { setDogDiscipline } from "@/features/dog/api/setDogDiscipline"
 import { createSession, dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
 import { useUpdateGoal } from "@/features/dog/hooks/useUpdateGoal"
 
 import { EditorSheet } from "./EditorSheet"
 import { GoalForm } from "./GoalForm"
+import { ReturnToRecordBanner } from "./ReturnToRecordBanner"
 import { SessionEditor } from "./SessionEditor"
+
+/** Replace the editor with the record. history.back() lands on whatever was previous, not this record. */
+function leavePlanForRecord(
+  navigate: ReturnType<typeof useNavigate>,
+  dogId: string,
+  activityId: string,
+) {
+  void navigate({
+    to: "/dogs/$dogId/activities/$activityId",
+    params: { dogId, activityId },
+    replace: true,
+  })
+}
 
 function GoalShell({
   dogId,
@@ -36,22 +55,21 @@ function GoalShell({
   subtitle?: string
   children: ReactNode
 }) {
+  const navigate = useNavigate()
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-6">
       <header className="flex items-center gap-3">
         <Button
-          asChild
+          type="button"
           variant="outline"
           size="icon"
           className="shrink-0 rounded-field"
+          aria-label="Zpět na cíle psa"
+          onClick={() => {
+            void navigate({ to: "/dogs/$dogId/goals", params: { dogId } })
+          }}
         >
-          <Link
-            to="/dogs/$dogId/goals"
-            params={{ dogId }}
-            aria-label="Zpět na cíle psa"
-          >
-            <EditorIcon name="ChevL" />
-          </Link>
+          <EditorIcon name="ChevL" />
         </Button>
         <div className="min-w-0">
           <h1 className="text-page font-extrabold tracking-tight break-words">{title}</h1>
@@ -63,10 +81,29 @@ function GoalShell({
   )
 }
 
-export function NewGoalPage({ dogId }: { dogId: string }) {
+export function NewGoalPage({
+  dogId,
+  currentUserId,
+}: {
+  dogId: string
+  currentUserId?: string | null
+}) {
+  const client = useQueryClient()
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
   const create = useCreateGoal(dogId)
   const navigate = useNavigate()
+  const [isFormDirty, setFormDirty] = useState(false)
+  const hasUnsavedChanges = isFormDirty && !create.isPending
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
+  const addDiscipline = async (name: string) => {
+    await setDogDiscipline(dogId, { name, isArchived: false })
+    await Promise.all([
+      client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
+      client.invalidateQueries({ queryKey: dogKeys.all }),
+    ])
+    toast.success(`Disciplína „${name}“ byla přidána`)
+  }
   return (
     <GoalShell
       dogId={dogId}
@@ -81,8 +118,11 @@ export function NewGoalPage({ dogId }: { dogId: string }) {
       >
         <EditorSheet
           isOpen={Boolean(dogQuery.data)}
+          isDirty={hasUnsavedChanges}
           onOpenChange={(isOpen) => {
             if (!isOpen && !create.isPending) {
+              blocker.allowNextNavigation()
+              setFormDirty(false)
               void navigate({ to: "/dogs/$dogId/goals", params: { dogId } })
             }
           }}
@@ -92,20 +132,29 @@ export function NewGoalPage({ dogId }: { dogId: string }) {
           <GoalForm
             disciplines={dogQuery.data?.disciplines ?? []}
             isPending={create.isPending}
+            onDirtyChange={setFormDirty}
             submitLabel="Vytvořit cíl"
-            onSubmit={(values) =>
-              create.mutate(values, {
-                onSuccess: (goal) =>
-                  void navigate({
-                    to: "/dogs/$dogId/goals/$goalId",
-                    params: { dogId, goalId: goal.id },
-                    replace: true,
-                  }),
+            onAddDiscipline={isOwner ? addDiscipline : undefined}
+            onSubmit={async (values) => {
+              const goal = await new Promise<{ id: string }>((resolve, reject) => {
+                create.mutate(values, { onSuccess: resolve, onError: reject })
               })
-            }
+              blocker.allowNextNavigation()
+              setFormDirty(false)
+              void navigate({
+                to: "/dogs/$dogId/goals/$goalId",
+                params: { dogId, goalId: goal.id },
+                replace: true,
+              })
+            }}
           />
         </EditorSheet>
       </QueryState>
+      <UnsavedChangesDialog
+        isOpen={blocker.isBlocked}
+        onCancel={blocker.reset}
+        onDiscard={blocker.proceed}
+      />
     </GoalShell>
   )
 }
@@ -113,6 +162,8 @@ export function NewGoalPage({ dogId }: { dogId: string }) {
 export function EditGoalPage({
   dogId,
   goalId,
+  returnToActivityId,
+  currentUserId,
   isNewTrainingRequested,
   onNewTrainingRequestHandled,
   selectedSessionId,
@@ -122,6 +173,8 @@ export function EditGoalPage({
 }: {
   dogId: string
   goalId: string
+  returnToActivityId?: string
+  currentUserId?: string | null
   isNewTrainingRequested?: boolean
   onNewTrainingRequestHandled?: () => void
   selectedSessionId?: string
@@ -134,14 +187,30 @@ export function EditGoalPage({
   const planQuery = useQuery(dogPlanQueryOptions(dogId))
   const client = useQueryClient()
   const navigate = useNavigate()
+  const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
+  const addDiscipline = async (name: string) => {
+    await setDogDiscipline(dogId, { name, isArchived: false })
+    await Promise.all([
+      client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
+      client.invalidateQueries({ queryKey: dogKeys.all }),
+    ])
+    toast.success(`Disciplína „${name}“ byla přidána`)
+  }
   const [isEditing, setEditing] = useState(false)
+  const [isGoalFormDirty, setGoalFormDirty] = useState(false)
+  const [isSessionDirty, setSessionDirty] = useState(false)
   const [isNewTrainingOpen, setNewTraining] = useState(false)
+  const [hasSavedChanges, setHasSavedChanges] = useState(false)
   const [title, setTitle] = useState("")
   const [titleError, setTitleError] = useState("")
   const [localSessionId, setLocalSessionId] = useState<string | null>(null)
-  const sessionId = selectedSessionId ?? localSessionId
-  const setSessionId = (id: string | null) =>
-    onSessionChange ? onSessionChange(id ?? undefined) : setLocalSessionId(id)
+  // URL-driven mode must not fall back to local state — otherwise "Zpět na cíl"
+  // clears `?session=` while the editor stays open on a stale local id.
+  const sessionId = onSessionChange ? selectedSessionId : (selectedSessionId ?? localSessionId)
+  const setSessionId = (id: string | null) => {
+    if (onSessionChange) onSessionChange(id ?? undefined)
+    else setLocalSessionId(id)
+  }
   const updateGoal = useUpdateGoal(dogId, goalId)
   const goal = goalQuery.data?.dogId === dogId ? goalQuery.data : undefined
   const membership = planQuery.data?.find((d) => d.goals.some((g) => g.id === goalId))
@@ -149,50 +218,107 @@ export function EditGoalPage({
   const selected = sessions.find((s) => s.id === sessionId)
   const isReadOnly =
     goal?.status === "ARCHIVED" || goal?.status === "COMPLETED" || membership?.isArchived === true
-  const canMoveStep = Boolean(goal?.status === "ACTIVE" && !isReadOnly)
-  const currentStepId =
-    goal?.currentStepId ?? sessions.flatMap((session) => session.steps).at(0)?.id ?? null
   const refresh = () => client.invalidateQueries({ queryKey: dogKeys.all })
+  const returnToRecord = () => {
+    if (!returnToActivityId) return
+    leavePlanForRecord(navigate, dogId, returnToActivityId)
+  }
+  const markPlanSaved = (shouldShowToast = false) => {
+    setHasSavedChanges(true)
+    if (!returnToActivityId) return
+    void client.invalidateQueries({ queryKey: ["training-conversation", returnToActivityId] })
+    if (shouldShowToast) {
+      toast.success("Změny v plánu jsou uložené", {
+        action: { label: "Zpět na záznam", onClick: returnToRecord },
+      })
+    }
+  }
   const create = useMutation({
     mutationFn: () => createSession(goalId, title.trim()),
     onSuccess: async (session) => {
       await refresh()
+      markPlanSaved(true)
+      blocker.allowNextNavigation()
       setNewTraining(false)
       onNewTrainingRequestHandled?.()
       setTitle("")
       setSessionId(session.id)
     },
-    onError: () => toast.error("Trénink se nepodařilo vytvořit. Zkus to znovu."),
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo vytvořit. Zkus to znovu.", {
+        queryClient: client,
+      }),
   })
   const reorder = useMutation({
     mutationFn: (ids: string[]) => api.put(`goals/${goalId}/sessions/order`, { json: { ids } }),
-    onSuccess: refresh,
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
+    onSuccess: async () => {
+      await refresh()
+      markPlanSaved(true)
+    },
+    onError: (error) =>
+      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
+  })
+  const archiveSession = useMutation({
+    mutationFn: (sessionId: string) =>
+      api.patch(`goal-trainings/${sessionId}`, { json: { isArchived: true } }),
+    onSuccess: async () => {
+      await refresh()
+      markPlanSaved(false)
+      toast.success("Trénink byl odstraněn z cíle")
+    },
+    onError: (error) =>
+      toastApiError(error, "Trénink se nepodařilo odstranit.", { queryClient: client }),
   })
   const status = useMutation({
     mutationFn: (value: string) => api.patch(`goals/${goalId}`, { json: { status: value } }),
     onSuccess: async () => {
       await refresh()
       await client.invalidateQueries({ queryKey: weekKeys.all })
+      markPlanSaved(true)
     },
-    onError: () => toast.error("Stav cíle se nepodařilo změnit."),
+    onError: (error) =>
+      toastApiError(error, "Stav cíle se nepodařilo změnit.", { queryClient: client }),
   })
+  const isNewTrainingSheetOpen = isNewTrainingOpen || isNewTrainingRequested === true
+  const isNewTrainingDirty = isNewTrainingSheetOpen && title.trim().length > 0 && !create.isPending
+  const hasUnsavedChanges =
+    (isEditing && isGoalFormDirty && !updateGoal.isPending) ||
+    isNewTrainingDirty ||
+    (Boolean(selected) && isSessionDirty)
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  const unsavedChangesDialog = (
+    <UnsavedChangesDialog
+      isOpen={blocker.isBlocked}
+      onCancel={blocker.reset}
+      onDiscard={blocker.proceed}
+    />
+  )
   const isGoalClosed = goal?.status === "ARCHIVED" || goal?.status === "COMPLETED"
   const schedulableSession = sessions.find((session) => !session.isArchived)
+  // A failed update rejects into GoalForm, which keeps the values and marks
+  // the fields the server refused.
   const save = async (values: GoalFormValues, shouldSchedule = false) => {
+    await updateGoal.mutateAsync(values)
     try {
-      await updateGoal.mutateAsync(values)
       await refresh()
+      markPlanSaved(false)
+      blocker.allowNextNavigation()
+      setGoalFormDirty(false)
       setEditing(false)
       if (shouldSchedule && schedulableSession) {
         await navigate({
           to: "/dogs/$dogId/goals/$goalId",
           params: { dogId, goalId },
-          search: { session: schedulableSession.id, naplanovat: true },
+          search: {
+            session: schedulableSession.id,
+            naplanovat: true,
+            ...(returnToActivityId ? { zaznam: returnToActivityId } : {}),
+          },
+          replace: true,
         })
       }
     } catch {
-      /* Hook reports failure; keep values. */
+      /* The goal is saved; a failed refresh or navigation is not worth a toast. */
     }
   }
   const failure =
@@ -206,24 +332,25 @@ export function EditGoalPage({
         : null)
   if (selected && goal && dogQuery.data) {
     return (
-      <SessionEditor
-        key={selected.id}
-        session={selected}
-        sessions={sessions}
-        dog={dogQuery.data}
-        goal={goal}
-        isReadOnly={
-          isReadOnly ||
-          selected.isArchived ||
-          Boolean(selected.scheduledTrainings?.some((t) => t.status === "COMPLETED"))
-        }
-        canSchedule={!isReadOnly && !selected.isArchived}
-        canMoveStep={canMoveStep}
-        currentStepId={currentStepId}
-        onBack={() => setSessionId(null)}
-        isScheduleRequested={isScheduleRequested}
-        onScheduleRequestHandled={onScheduleRequestHandled}
-      />
+      <>
+        <SessionEditor
+          key={selected.id}
+          session={selected}
+          sessions={sessions}
+          dog={dogQuery.data}
+          goal={goal}
+          isReadOnly={isReadOnly || selected.isArchived}
+          canSchedule={!isReadOnly && !selected.isArchived}
+          onBack={() => setSessionId(null)}
+          isScheduleRequested={isScheduleRequested}
+          onScheduleRequestHandled={onScheduleRequestHandled}
+          hasSavedPlanChanges={hasSavedChanges}
+          onPlanSaved={() => markPlanSaved(true)}
+          onReturnToRecord={returnToActivityId ? returnToRecord : undefined}
+          onDirtyChange={setSessionDirty}
+        />
+        {unsavedChangesDialog}
+      </>
     )
   }
   return (
@@ -233,6 +360,7 @@ export function EditGoalPage({
       subtitle={goal ? `${dogQuery.data?.name ?? ""} · ${goal.discipline ?? "Obecné"}` : undefined}
     >
       <QueryState
+        className="space-y-6"
         isLoading={dogQuery.isLoading || goalQuery.isLoading || planQuery.isLoading}
         error={failure}
         onRetry={() => {
@@ -244,6 +372,12 @@ export function EditGoalPage({
       >
         {goal && (
           <>
+            {returnToActivityId && (
+              <ReturnToRecordBanner
+                hasSavedChanges={hasSavedChanges}
+                onReturn={returnToRecord}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <StatusChip tone={isReadOnly ? "muted" : "accent"}>
                 {goal.status === "COMPLETED"
@@ -262,15 +396,17 @@ export function EditGoalPage({
                 </Button>
               )}
             </div>
-            <section className="space-y-3 rounded-card bg-accent p-4">
-              <h2 className="text-label font-bold text-muted-foreground">Princip tréninku</h2>
+            <section className="space-y-1.5 rounded-card bg-accent p-4">
+              <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>
               <p className="leading-relaxed whitespace-pre-wrap">
                 {goal.principle?.trim() ? goal.principle : "Princip zatím není doplněný."}
               </p>
             </section>
             {goal.criterion && (
-              <div className="flex gap-2 rounded-field bg-secondary p-4">
-                <EditorIcon name="Target" />
+              <div className="flex items-start gap-2.5 rounded-field bg-secondary p-4">
+                <span className="mt-0.5 shrink-0">
+                  <EditorIcon name="Target" />
+                </span>
                 <p className="text-sm whitespace-pre-wrap">Hotovo, když: {goal.criterion}</p>
               </div>
             )}
@@ -290,15 +426,24 @@ export function EditGoalPage({
               ) : (
                 <ol className="space-y-3">
                   {sessions.map((s, index) => {
-                    const hasCurrentStep = Boolean(
-                      currentStepId && s.steps.some((block) => block.id === currentStepId),
+                    const planned = (s.scheduledTrainings ?? []).filter(
+                      (item) => item.status === "PLANNED",
                     )
+                    const completedCount =
+                      (s.scheduledTrainings ?? []).filter((item) => item.status === "COMPLETED")
+                        .length + (s.workoutLogs?.length ?? 0)
+                    const plannedDates = planned.slice(0, 2).map((item) =>
+                      item.date.toLocaleDateString("cs-CZ", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "numeric",
+                      }),
+                    )
+                    const extraPlanned = planned.length - plannedDates.length
                     return (
                       <li
                         key={s.id}
-                        className={`rounded-card border bg-card p-3 ${
-                          hasCurrentStep ? "border-primary ring-2 ring-primary/30" : "border-border"
-                        }`}
+                        className="rounded-card border border-border bg-card p-3"
                       >
                         <button
                           type="button"
@@ -308,47 +453,68 @@ export function EditGoalPage({
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary font-extrabold">
                             {index + 1}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex flex-wrap items-center gap-2">
-                              <span className="block font-bold break-words">{s.title}</span>
-                              {hasCurrentStep ? (
-                                <StatusChip tone="accent">Aktuální</StatusChip>
-                              ) : null}
-                            </span>
-                            <span className="text-label text-muted-foreground">
+                          <span className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block font-bold break-words">{s.title}</span>
+                            <span className="block text-label text-muted-foreground">
                               {s.steps.length} kroků ·{" "}
                               {s.steps.reduce((n, step) => n + (step.durationMinutes ?? 0), 0)} min
+                              {completedCount > 0 ? ` · Odcvičeno ${completedCount}×` : ""}
                               {s.isArchived ? " · Archiv" : ""}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {plannedDates.length > 0
+                                ? `Naplánováno: ${plannedDates.join(", ")}${extraPlanned > 0 ? ` + ${extraPlanned} další` : ""}`
+                                : "Nenaplánováno"}
                             </span>
                           </span>
                           <ChevronRight className="size-5 shrink-0" />
                         </button>
-                        {!isReadOnly && sessions.length > 1 && (
-                          <div className="flex justify-end gap-1">
-                            {([-1, 1] as const).map((direction) => (
-                              <Button
-                                key={direction}
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Posunout trénink ${s.title} ${direction === -1 ? "nahoru" : "dolů"}`}
-                                disabled={
-                                  reorder.isPending ||
-                                  index + direction < 0 ||
-                                  index + direction >= sessions.length
-                                }
-                                onClick={() => {
-                                  const ids = sessions.map((t) => t.id)
-                                  const target = ids[index + direction]
-                                  const source = ids[index]
-                                  if (!target || !source) return
-                                  ids[index] = target
-                                  ids[index + direction] = source
-                                  reorder.mutate(ids)
-                                }}
-                              >
-                                {direction === -1 ? <ChevronUp /> : <ChevronDown />}
-                              </Button>
-                            ))}
+                        {!isReadOnly && !s.isArchived && (
+                          <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+                            {sessions.filter((item) => !item.isArchived).length > 1 &&
+                              ([-1, 1] as const).map((direction) => (
+                                <Button
+                                  key={direction}
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Posunout trénink ${s.title} ${direction === -1 ? "nahoru" : "dolů"}`}
+                                  disabled={
+                                    reorder.isPending ||
+                                    index + direction < 0 ||
+                                    index + direction >= sessions.length
+                                  }
+                                  onClick={() => {
+                                    const ids = sessions.map((t) => t.id)
+                                    const target = ids[index + direction]
+                                    const source = ids[index]
+                                    if (!target || !source) return
+                                    ids[index] = target
+                                    ids[index + direction] = source
+                                    reorder.mutate(ids)
+                                  }}
+                                >
+                                  {direction === -1 ? <ChevronUp /> : <ChevronDown />}
+                                </Button>
+                              ))}
+                            <ConfirmDestructiveDialog
+                              title={`Odstranit trénink „${s.title}“?`}
+                              description="Trénink se přesune do archivu u tohoto cíle. Naplánované dny a historie zůstanou, ale už ho nepůjde upravovat."
+                              confirmLabel="Odstranit trénink"
+                              tone="reversible"
+                              onConfirm={() => archiveSession.mutate(s.id)}
+                              trigger={
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={archiveSession.isPending}
+                                  className="font-semibold"
+                                  aria-label={`Odstranit trénink ${s.title}`}
+                                >
+                                  Odstranit
+                                </Button>
+                              }
+                            />
                           </div>
                         )}
                       </li>
@@ -403,8 +569,12 @@ export function EditGoalPage({
             )}
             <EditorSheet
               isOpen={isEditing}
+              isDirty={isGoalFormDirty && !updateGoal.isPending}
               onOpenChange={(isOpen) => {
-                if (!updateGoal.isPending) setEditing(isOpen)
+                if (!updateGoal.isPending) {
+                  if (!isOpen) setGoalFormDirty(false)
+                  setEditing(isOpen)
+                }
               }}
               title="Upravit cíl"
               description={`${dogQuery.data?.name} · ${goal.discipline ?? "Obecné"}`}
@@ -412,6 +582,8 @@ export function EditGoalPage({
               <GoalForm
                 key={goal.updatedAt.toISOString()}
                 disciplines={dogQuery.data?.disciplines ?? []}
+                onAddDiscipline={isOwner ? addDiscipline : undefined}
+                onDirtyChange={setGoalFormDirty}
                 defaultValues={{
                   title: goal.title,
                   discipline: goal.discipline ?? "",
@@ -428,11 +600,17 @@ export function EditGoalPage({
               />
             </EditorSheet>
             <EditorSheet
-              isOpen={isNewTrainingOpen || isNewTrainingRequested === true}
+              isOpen={isNewTrainingSheetOpen}
+              isDirty={isNewTrainingDirty}
               onOpenChange={(isOpen) => {
                 if (!create.isPending) {
                   setNewTraining(isOpen)
-                  if (!isOpen) onNewTrainingRequestHandled?.()
+                  if (!isOpen) {
+                    setTitle("")
+                    setTitleError("")
+                    blocker.allowNextNavigation()
+                    onNewTrainingRequestHandled?.()
+                  }
                 }
               }}
               title="Nový trénink"
@@ -480,6 +658,7 @@ export function EditGoalPage({
           </>
         )}
       </QueryState>
+      {unsavedChangesDialog}
     </GoalShell>
   )
 }

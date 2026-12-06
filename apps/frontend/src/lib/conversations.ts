@@ -11,7 +11,12 @@ export const TRAINING_ENVIRONMENT_LABELS = {
   TRAINING_GROUND: "Cvičák",
 } as const
 
-const dog = z.object({ id: z.string(), name: z.string(), color: z.number() })
+const dog = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.number(),
+  ownerId: z.string().optional(),
+})
 const message = z.object({
   id: z.string(),
   workoutLogId: z.string(),
@@ -22,13 +27,13 @@ const message = z.object({
 const block = z.object({
   id: z.string(),
   title: z.string(),
-  outcome: z.enum(["MASTERED", "SKIPPED"]).nullable(),
   position: z.number(),
 })
 const conversationDetail = z.object({
   id: z.string(),
   title: z.string(),
   dog,
+  goalId: z.string().nullable().optional(),
   completedAt: z.coerce.date(),
   successRate: z.number().nullable(),
   note: z.string().nullable(),
@@ -46,6 +51,9 @@ const conversationDetail = z.object({
     })
     .nullable()
     .optional(),
+  // True only for a sharing trainer the client is waiting on (#83).
+  awaitingReaction: z.boolean().default(false),
+  unreadReplyIds: z.array(z.string()).default([]),
   messages: z.array(message),
 })
 export type ConversationDetail = z.infer<typeof conversationDetail>
@@ -62,3 +70,8 @@ export const conversationQueryOptions = (id: string) =>
     enabled: Boolean(id),
     queryFn: async () => conversationDetail.parse(await api.get(`activities/${id}`).json()),
   })
+
+// Vyřízeno (#83): takes a client's record out of the trainer's queue without a reply.
+export async function markRecordHandled(activityId: string): Promise<void> {
+  await api.post(`activities/${activityId}/handled`)
+}

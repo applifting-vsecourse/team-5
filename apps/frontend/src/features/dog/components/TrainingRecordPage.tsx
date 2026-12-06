@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { Link } from "@tanstack/react-router"
 
 import { DesignIcon } from "@/components/DesignIcon"
+import { EditorIcon } from "@/components/EditorIcon"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { ReadReplyReceipt } from "@/components/UnreadReplies"
 import { api } from "@/lib/api-client"
+import { toastApiError } from "@/lib/api-errors"
+import { clientKeys } from "@/lib/clientKeys"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -16,6 +20,7 @@ import {
 } from "@/lib/conversations"
 import { dogColorClass } from "@/lib/dogColors"
 import { dogKeys } from "@/lib/dogKeys"
+import { useMarkRecordHandled } from "@/lib/useMarkRecordHandled"
 import { cn } from "@/lib/utils"
 
 const QUICK_REPLIES = ["👍 Díky!", "Zkusíme zítra", "Mám otázku"] as const
@@ -63,7 +68,13 @@ function SuccessRing({ rate }: { rate: number | null }) {
   )
 }
 
-function RecordSummary({ detail }: { detail: ConversationDetail }) {
+function RecordSummary({
+  detail,
+  canEditPlan,
+}: {
+  detail: ConversationDetail
+  canEditPlan: boolean
+}) {
   const mistakes = detail.mistakeDetails?.length ? detail.mistakeDetails.join(", ") : null
   const hasContext = Boolean(
     detail.focus ?? detail.sleepQuality ?? detail.environment ?? detail.repeatedMistakes,
@@ -131,7 +142,7 @@ function RecordSummary({ detail }: { detail: ConversationDetail }) {
           )}
         </dl>
       )}
-      {detail.videoUrl?.startsWith("https://") && (
+      {detail.videoUrl && /^https?:\/\//i.test(detail.videoUrl) && (
         <a
           href={detail.videoUrl}
           target="_blank"
@@ -141,6 +152,24 @@ function RecordSummary({ detail }: { detail: ConversationDetail }) {
           <DesignIcon name="record-Link" />
           {detail.videoUrl.replace(/^https?:\/\//, "")}
         </a>
+      )}
+      {canEditPlan && detail.goalId && (
+        <div className="pt-1">
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-touch w-full font-bold sm:w-auto"
+          >
+            <Link
+              to="/dogs/$dogId/goals/$goalId"
+              params={{ dogId: detail.dog.id, goalId: detail.goalId }}
+              search={{ zaznam: detail.id }}
+            >
+              <EditorIcon name="Edit" />
+              Upravit plán
+            </Link>
+          </Button>
+        </div>
       )}
     </section>
   )
@@ -164,11 +193,17 @@ function ThreadComposer({
       await Promise.all([
         client.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
         client.invalidateQueries({ queryKey: ["training-updates"] }),
+        client.invalidateQueries({ queryKey: ["unread-training-replies"] }),
         client.invalidateQueries({ queryKey: dogKeys.all }),
+        client.invalidateQueries({ queryKey: clientKeys.all }),
       ])
     },
-    onError: () => toast.error("Zprávu se nepodařilo odeslat. Text zůstal rozepsaný."),
+    onError: (error) =>
+      toastApiError(error, "Zprávu se nepodařilo odeslat. Text zůstal rozepsaný.", {
+        queryClient: client,
+      }),
   })
+  const markHandled = useMarkRecordHandled()
   const messages = detail.data?.messages ?? []
   const replyRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -225,6 +260,23 @@ function ThreadComposer({
         })}
       </ol>
       {!messages.length && <p className="text-sm text-muted-foreground">Zatím žádná zpráva.</p>}
+      {detail.data?.awaitingReaction && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-field bg-warning p-3 text-warning-foreground">
+          <p className="min-w-0 flex-1 text-sm font-semibold">
+            Psovod čeká na vaši reakci. Odpovězte, nebo záznam označte jako vyřízený.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 bg-card font-bold text-foreground"
+            disabled={markHandled.isPending}
+            onClick={() => markHandled.mutate(activityId)}
+          >
+            {markHandled.isPending ? "Ukládám…" : "Vyřízeno"}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {QUICK_REPLIES.map((reply) => (
           <Button
@@ -284,6 +336,12 @@ export function TrainingRecordPage({
   const recordDogId = detail.data?.dog.id
   const hasDogMismatch = Boolean(recordDogId && recordDogId !== dogId)
   const backDogId = recordDogId ?? dogId
+  const canEditPlan = Boolean(
+    detail.data?.goalId &&
+    currentUserId &&
+    detail.data.dog.ownerId &&
+    detail.data.dog.ownerId !== currentUserId,
+  )
 
   const handleBack = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -328,7 +386,11 @@ export function TrainingRecordPage({
       >
         {detail.data && !hasDogMismatch && (
           <>
-            <RecordSummary detail={detail.data} />
+            <ReadReplyReceipt ids={detail.data.unreadReplyIds} />
+            <RecordSummary
+              detail={detail.data}
+              canEditPlan={canEditPlan}
+            />
             <ThreadComposer
               activityId={activityId}
               currentUserId={currentUserId}

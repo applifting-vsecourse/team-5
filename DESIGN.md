@@ -48,6 +48,20 @@ Tailwind palette colours in feature code.
 | `info`, `info-foreground`                              | Informational feedback                                       |
 | `border`, `input`, `ring`                              | Hairline separators, field borders and keyboard focus        |
 
+Calm palette (#256, sprint 3 review “too colourful, red confirm button is a bad
+idea”): `primary` is pine green, not terracotta red or cognac brown. `destructive` and the
+danger tokens are reserved for irreversible actions (deleting, ending a
+collaboration, deleting the account) and errors. Reversible confirmations
+(archiving a dog, ending a discipline, removing a training to the archive) use
+`ConfirmDestructiveDialog` with `tone="reversible"`: neutral icon surface and
+the primary confirm button. Signing out and other everyday actions are never red.
+Status surfaces are muted so they do not compete with actions. Dog colours are
+identity markers read at a glance (week dots, card stripes, dog cards), so they
+keep six clearly different hues at medium saturation: calmer than raw Tailwind
+600s, but never greyed out to the point where two dogs look alike. None of them
+sits near the pine primary or the destructive red. The palette values are to
+be confirmed with the product owner in the pull request.
+
 Pair each surface with its corresponding foreground. Use `text-success-foreground`,
 not `text-success`, for status text. Errors need text or an icon, not colour alone.
 Loading uses a neutral skeleton and accessible status. Pending actions show

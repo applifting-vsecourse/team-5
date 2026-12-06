@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { apiFieldErrors } from "@/lib/api-errors"
+import { todayCalendarDate } from "@/lib/calendarDate"
 import { validateDogPhoto } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
 
@@ -232,6 +234,8 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
         onClose()
         onSuccess?.(updatedDog)
       },
+      // The hook has toasted; a 400 on a field is also shown next to it.
+      onError: (error) => setErrors(apiFieldErrors(error, DOG_FIELDS)),
     })
   }
 
@@ -349,12 +353,13 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
           />
           {errors.breed && <p className="text-xs text-destructive">{errors.breed}</p>}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="dog-birth-date">Datum narození</Label>
             <Input
               id="dog-birth-date"
               type="date"
+              max={todayCalendarDate()}
               disabled={isBusy}
               value={birthDate}
               onChange={(event) => setBirthDate(event.target.value)}
@@ -370,7 +375,7 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
               </p>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="dog-weight">Váha (kg)</Label>
             <Input
               id="dog-weight"
@@ -481,9 +486,9 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
           {disciplineToArchive && (
             <div
               role="alert"
-              className="space-y-2 rounded-card border border-destructive/30 bg-destructive/5 p-3 text-xs"
+              className="space-y-2 rounded-card bg-secondary p-3 text-xs"
             >
-              <p className="font-semibold text-destructive">
+              <p className="font-semibold text-secondary-foreground">
                 Ukončit disciplínu <strong>{disciplineToArchive}</strong>?
               </p>
               <p className="text-muted-foreground">
@@ -493,7 +498,6 @@ function EditDogForm({ dog, onClose, onSuccess }: EditDogFormProps) {
               <div className="flex items-center gap-2 pt-1">
                 <Button
                   type="button"
-                  variant="destructive"
                   size="sm"
                   disabled={setDisciplineMutation.isPending}
                   onClick={() => void handleConfirmArchive(disciplineToArchive)}
@@ -615,13 +619,15 @@ type EditDogDialogProps = {
   onSuccess?: (dog: Dog) => void
 }
 
+const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
+
 export function EditDogDialog({ dog, isOpen, onOpenChange, onSuccess }: EditDogDialogProps) {
   return (
     <Dialog
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         {isOpen && (
           <EditDogForm
             dog={dog}

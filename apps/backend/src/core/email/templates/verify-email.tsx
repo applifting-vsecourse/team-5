@@ -43,7 +43,7 @@ export const VerifyEmail = ({
     >
       <Button
         href={url}
-        className="bg-[#c2410c] text-white font-semibold rounded-md px-6 py-3.5 text-center inline-block"
+        className="bg-[#1b5e4a] text-white font-semibold rounded-md px-6 py-3.5 text-center inline-block"
         style={{
           backgroundColor: EMAIL_THEME.colors.primary,
           color: EMAIL_THEME.colors.primaryForeground,
@@ -71,7 +71,7 @@ export const VerifyEmail = ({
       Pokud tlačítko nefunguje, zkopírujte a vložte následující odkaz do svého prohlížeče:
     </Text>
     <Text
-      className="text-[#c2410c] text-sm break-all m-0"
+      className="text-[#1b5e4a] text-sm break-all m-0"
       style={{
         color: EMAIL_THEME.colors.primary,
         fontSize: '14px',
@@ -81,7 +81,7 @@ export const VerifyEmail = ({
     >
       <Link
         href={url}
-        className="text-[#c2410c] underline"
+        className="text-[#1b5e4a] underline"
         style={{ color: EMAIL_THEME.colors.primary, textDecoration: 'underline' }}
       >
         {url}

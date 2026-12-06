@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
   getSession: vi.fn(),
   signIn: vi.fn(),
+  signInSocial: vi.fn(),
   signOut: vi.fn(),
 }))
 const dogApi = vi.hoisted(() => ({ get: vi.fn() }))
@@ -19,9 +20,12 @@ vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {
     signUp: { email: auth.signUp },
     getSession: auth.getSession,
-    signIn: { email: auth.signIn },
+    signIn: { email: auth.signIn, social: auth.signInSocial },
     signOut: auth.signOut,
   },
+}))
+vi.mock("@/features/auth/lib/google-oauth-enabled", () => ({
+  isGoogleOAuthEnabled: () => true,
 }))
 
 const user = { id: "owner-1", name: "Jana Nováková", email: "jana@example.com", role: "user" }
@@ -302,7 +306,7 @@ describe("owner registration", () => {
 describe("trainer registration", () => {
   const trainer = { ...user, role: "trainer" }
 
-  it("defaults to an owner account and lets a trainer register into Clients", async () => {
+  it("defaults to an owner account and lets a trainer register into Přehled", async () => {
     const { interaction, router, queryClient } = await openPage()
     const trainerCheckbox = await screen.findByRole("radio", { name: "Trenér" })
     expect(trainerCheckbox).not.toBeChecked()
@@ -317,9 +321,7 @@ describe("trainer registration", () => {
       return Promise.resolve({ data: { user: trainer }, error: null })
     })
     await interaction.click(screen.getByRole("button", { name: "Vytvořit účet" }))
-    expect(await screen.findByRole("heading", { name: "Klienti" })).toBeInTheDocument()
-    expect(screen.getByText("Pozvěte prvního klienta")).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe("/clients")
+    await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"))
     expect(queryClient.getQueryData(authKeys.session())).toMatchObject({ user: trainer })
     expect(auth.signUp).toHaveBeenCalledExactlyOnceWith({
       name: "Jana Nováková",
@@ -328,7 +330,7 @@ describe("trainer registration", () => {
       fetchOptions: { body: { privacyConsent: true, isTrainer: true } },
     })
     const nav = screen.getByRole("navigation", { name: "Spodní navigace" })
-    expect(within(nav).getByRole("link", { name: "Klienti" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Přehled" })).toHaveAttribute(
       "aria-current",
       "page",
     )
@@ -380,8 +382,12 @@ describe("trainer registration", () => {
   it("uses the stored session role when returning to registration", async () => {
     auth.getSession.mockResolvedValue({ data: { user: trainer }, error: null })
     const { router } = await openPage()
-    expect(await screen.findByText("Pozvěte prvního klienta")).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe("/clients")
+    await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"))
+    expect(
+      within(screen.getByRole("navigation", { name: "Spodní navigace" })).getByRole("link", {
+        name: "Přehled",
+      }),
+    ).toHaveAttribute("aria-current", "page")
   })
 
   it("does not let owners open Clients by URL", async () => {
@@ -398,5 +404,30 @@ describe("trainer registration", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"))
     expect(screen.queryByRole("navigation", { name: "Spodní navigace" })).not.toBeInTheDocument()
     expect(screen.queryByText("Pozvěte prvního klienta")).not.toBeInTheDocument()
+  })
+
+  it("starts Google OAuth from registration with the selected trainer role", async () => {
+    auth.signInSocial.mockResolvedValue({
+      data: { redirect: true, url: "https://accounts.google.com/o/oauth2/v2/auth" },
+      error: null,
+    })
+    const { interaction } = await openPage()
+    await interaction.click(await screen.findByRole("radio", { name: "Trenér" }))
+    await interaction.click(screen.getByRole("button", { name: "Pokračovat přes Google" }))
+
+    await waitFor(() => expect(auth.signInSocial).toHaveBeenCalledTimes(1))
+    expect(auth.signInSocial).toHaveBeenCalledWith({
+      provider: "google",
+      callbackURL: `${window.location.origin}/signup`,
+      errorCallbackURL: `${window.location.origin}/signup`,
+      additionalData: { isTrainer: true },
+    })
+  })
+
+  it("shows a readable message on signup when Google OAuth is cancelled", async () => {
+    await openPage("/signup?error=access_denied")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Přihlášení přes Google bylo zrušeno.",
+    )
   })
 })

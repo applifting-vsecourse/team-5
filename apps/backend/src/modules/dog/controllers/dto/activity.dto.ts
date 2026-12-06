@@ -104,9 +104,11 @@ export class CreateActivityDto {
   @ApiPropertyOptional({
     description: 'Reflection / notes from the workout',
     example: 'Soustředil se skvěle.',
+    maxLength: 2000,
   })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   note?: string;
 
   @ApiPropertyOptional({
@@ -114,14 +116,16 @@ export class CreateActivityDto {
     example: 'https://youtube.com/watch?v=123',
   })
   @IsOptional()
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   videoUrl?: string;
 
   @ApiPropertyOptional({
     description: 'Reason if skipped',
+    maxLength: 2000,
   })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   skipReason?: string;
 
   @ApiPropertyOptional({

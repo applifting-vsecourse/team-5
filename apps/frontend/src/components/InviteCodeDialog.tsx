@@ -14,7 +14,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-export function InviteCodeDialog({ trigger }: { trigger: ReactNode }) {
+type InviteCodeDialogProps = {
+  trigger: ReactNode
+  /** Runs with a valid code, right before the app moves to the invitation. */
+  onBeforeNavigate?: () => void
+}
+
+export function InviteCodeDialog({ trigger, onBeforeNavigate }: InviteCodeDialogProps) {
   const [isOpen, setOpen] = useState(false)
   const [code, setCode] = useState("")
   const [error, setError] = useState("")
@@ -43,11 +49,12 @@ export function InviteCodeDialog({ trigger }: { trigger: ReactNode }) {
           onSubmit={(event) => {
             event.preventDefault()
             const normalized = code.replace(/[-\s]/g, "").toUpperCase()
-            if (!/^[A-Z0-9]{6}$/.test(normalized)) {
+            if (!/^[A-Z0-9]{6,8}$/.test(normalized)) {
               setError("Zadej šestimístný kód pozvánky.")
               return
             }
             setOpen(false)
+            onBeforeNavigate?.()
             void navigate({ to: ROUTES.invite, search: { code: normalized } })
           }}
         >

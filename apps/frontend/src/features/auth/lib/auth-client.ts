@@ -9,10 +9,11 @@ export const authClient = createAuthClient({
     usernameClient(),
     inferAdditionalFields({
       user: {
-        trainingRemindersEnabled: {
-          type: "boolean",
-          required: false,
-        },
+        role: { type: "string", required: true, input: false },
+        trainingRemindersEnabled: { type: "boolean", required: false, input: true },
+        emailNotificationsEnabled: { type: "boolean", required: false, input: true },
+        onboardingCompleted: { type: "boolean", required: false, input: true },
+        onboardingChecklistHidden: { type: "boolean", required: false, input: true },
       },
     }),
   ],

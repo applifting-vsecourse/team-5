@@ -1,4 +1,6 @@
 import { useRef, useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { ChevronLeft } from "lucide-react"
 
 import { DesignIcon } from "@/components/DesignIcon"
 import { Button } from "@/components/ui/button"
@@ -17,6 +19,10 @@ import type {
   TrainingEnvironment,
 } from "@/features/training/api/trainingSchemas"
 import { useCompleteTraining } from "@/features/training/hooks/useCompleteTraining"
+import {
+  toTrainingReturnSearch,
+  type TrainingReturnTo,
+} from "@/features/training/lib/trainingReturn"
 
 export type FinishTrainingDog = { id: string; name: string; color?: number; hasTrainer?: boolean }
 export type FinishTrainingGoal = { id: string; title: string }
@@ -26,6 +32,7 @@ export type FinishTrainingFormProps = {
   goal: FinishTrainingGoal
   plannedDurationMinutes?: number
   stepCount?: number
+  zpet?: TrainingReturnTo
   onSubmit?: (data: CompleteTrainingInput) => void | Promise<void>
   isPending?: boolean
 }
@@ -39,10 +46,11 @@ export function FinishTrainingForm({
   goal,
   plannedDurationMinutes,
   stepCount,
+  zpet,
   onSubmit: customOnSubmit,
   isPending: isPendingProp,
 }: FinishTrainingFormProps) {
-  const complete = useCompleteTraining(trainingId, dog.id)
+  const complete = useCompleteTraining(trainingId, dog.id, zpet)
   const isPending = isPendingProp ?? complete.isPending
   const submissionLock = useRef(false)
   const [successRate, setRate] = useState<number | null>(null)
@@ -55,6 +63,7 @@ export function FinishTrainingForm({
   const [shouldAddCustom, setAddCustom] = useState(false)
   const [customMistake, setCustomMistake] = useState("")
   const [videoUrl, setVideo] = useState("")
+  const [videoUrlError, setVideoUrlError] = useState("")
   const [note, setNote] = useState("")
   const addCustom = () => {
     const value = customMistake.trim()
@@ -71,6 +80,21 @@ export function FinishTrainingForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submissionLock.current || isPending) return
+    const trimmedVideoUrl = videoUrl.trim()
+    if (trimmedVideoUrl) {
+      let isValidVideoUrl: boolean
+      try {
+        const parsed = new URL(trimmedVideoUrl)
+        isValidVideoUrl = parsed.protocol === "http:" || parsed.protocol === "https:"
+      } catch {
+        isValidVideoUrl = false
+      }
+      if (!isValidVideoUrl) {
+        setVideoUrlError("Zadej platný odkaz začínající http:// nebo https://.")
+        return
+      }
+    }
+    setVideoUrlError("")
     const payload: CompleteTrainingInput = {}
     if (successRate !== null) payload.successRate = successRate
     if (focus) payload.focus = focus
@@ -78,7 +102,7 @@ export function FinishTrainingForm({
     if (environment) payload.environment = environment
     if (repeatedMistakes) payload.repeatedMistakes = repeatedMistakes
     if (repeatedMistakes === "YES" && mistakeDetails.length) payload.mistakeDetails = mistakeDetails
-    if (videoUrl.trim()) payload.videoUrl = videoUrl.trim()
+    if (trimmedVideoUrl) payload.videoUrl = trimmedVideoUrl
     if (note.trim()) payload.note = note.trim()
     submissionLock.current = true
     try {
@@ -92,6 +116,15 @@ export function FinishTrainingForm({
   }
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-5">
+      <Link
+        to="/trainings/$trainingId"
+        params={{ trainingId }}
+        search={toTrainingReturnSearch(zpet)}
+        className="inline-flex min-h-touch items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ChevronLeft className="size-4" />
+        Zpět k průchodu
+      </Link>
       <header className="space-y-3 rounded-hero bg-success-foreground p-5 text-primary-foreground">
         <span className="flex size-12 items-center justify-center rounded-full bg-card">
           <DesignIcon name="finish-Check" />
@@ -107,7 +140,10 @@ export function FinishTrainingForm({
             : ""}
         </p>
       </header>
-      <form onSubmit={(event) => void submit(event)}>
+      <form
+        noValidate
+        onSubmit={(event) => void submit(event)}
+      >
         <fieldset
           disabled={isPending}
           className="space-y-6"
@@ -363,14 +399,36 @@ export function FinishTrainingForm({
                 type="url"
                 inputMode="url"
                 value={videoUrl}
-                onChange={(event) => setVideo(event.target.value)}
+                onChange={(event) => {
+                  setVideo(event.target.value)
+                  if (videoUrlError) setVideoUrlError("")
+                }}
                 placeholder="https://youtube.com/watch?v=…"
                 maxLength={500}
+                aria-invalid={Boolean(videoUrlError)}
+                aria-describedby={
+                  videoUrlError
+                    ? "training-video-url-error training-video-url-hint"
+                    : "training-video-url-hint"
+                }
                 className="pl-10"
               />
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Video se nenahrává, stačí odkaz (YouTube neveřejné, Google Disk).
+            {videoUrlError && (
+              <p
+                id="training-video-url-error"
+                role="alert"
+                className="text-xs font-medium text-destructive"
+              >
+                {videoUrlError}
+              </p>
+            )}
+            <p
+              id="training-video-url-hint"
+              className="text-xs leading-relaxed text-muted-foreground"
+            >
+              Video se nenahrává — nahraj ho na YouTube jako neveřejné nebo na Google Disk (kdokoli
+              s odkazem) a vlož sem odkaz.
             </p>
           </div>
           <div className="space-y-2">
