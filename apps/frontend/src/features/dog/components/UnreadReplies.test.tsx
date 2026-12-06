@@ -3,10 +3,11 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { RecordUnreadBadge, UnreadNavDot, UnreadReplyList } from "@/components/UnreadReplies"
 import { api } from "@/lib/api-client"
 import { collapseUnreadReplies, type UnreadReply } from "@/lib/trainingReplies"
 
-import { ReadReplyReceipt, RecordUnreadBadge, UnreadNavDot, UnreadReplyList } from "./UnreadReplies"
+import { ReadReplyReceipt } from "./ReadReplyReceipt"
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -44,7 +45,7 @@ function wrap(ui: React.ReactNode, replies = [reply]) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve([]) } as never)
-  vi.mocked(api.post).mockResolvedValue({} as never)
+  vi.mocked(api.post).mockReturnValue({ json: () => Promise.resolve({ ok: true }) } as never)
 })
 describe("collapseUnreadReplies", () => {
   it("keeps one row for the same plan changed on several days", () => {
@@ -155,7 +156,9 @@ describe("unread training replies", () => {
     expect(api.post).toHaveBeenCalledTimes(1)
   })
   it("preserves unread data after failure and offers an explicit retry", async () => {
-    vi.mocked(api.post).mockRejectedValueOnce(new Error("offline"))
+    vi.mocked(api.post).mockReturnValueOnce({
+      json: () => Promise.reject(new Error("offline")),
+    } as never)
     const { client } = wrap(<ReadReplyReceipt ids={[reply.id]} />)
     await screen.findByRole("alert")
     expect(client.getQueryData(["unread-training-replies"])).toEqual([reply])

@@ -97,6 +97,7 @@ model User {
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
   handledRecords                  HandledRecord[]
   role                            UserRole                         @default(user)
+  trainingRemindersEnabled        Boolean                          @default(true)
   emailNotificationsEnabled       Boolean                          @default(true)
   onboardingCompleted             Boolean                          @default(false)
   onboardingChecklistHidden       Boolean                          @default(false)
@@ -275,15 +276,17 @@ model ScheduledTraining {
   dog         Dog            @relation(fields: [dogId], references: [id], onDelete: Cascade)
   createdById String?
   createdBy   User?          @relation("TrainingScheduler", fields: [createdById], references: [id], onDelete: SetNull)
-  date        DateTime       @db.Date
-  status      TrainingStatus @default(PLANNED)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @default(now()) @updatedAt
-  workoutLog  WorkoutLog?
+  date                DateTime       @db.Date
+  status              TrainingStatus @default(PLANNED)
+  reminderSentForDate DateTime?      @db.Date
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @default(now()) @updatedAt
+  workoutLog          WorkoutLog?
 
   @@index([dogId, date])
   @@index([goalId, status])
   @@index([trainingId, date])
+  @@index([status, date])
   @@index([createdById])
   @@map("scheduled_training")
 }
