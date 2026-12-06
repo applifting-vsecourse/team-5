@@ -17,6 +17,7 @@ jest.mock('@/core/email/render', () => ({
 const makeContext = (overrides?: {
   ownerEnabled?: boolean;
   trainerEnabled?: boolean;
+  isArchived?: boolean;
 }) => ({
   id: 'log-1',
   title: 'Přivolání v parku',
@@ -25,6 +26,7 @@ const makeContext = (overrides?: {
     id: 'dog-1',
     name: 'Rex',
     ownerId: 'owner-1',
+    isArchived: overrides?.isArchived ?? false,
     owner: {
       id: 'owner-1',
       name: 'Jan Novák',
@@ -99,6 +101,26 @@ describe('TrainingNotificationService', () => {
     expect(html).toContain(
       'https://trainloop.test/dogs/dog-1/activities/log-1',
     );
+  });
+
+  it('skips shared trainers when the owner replies on an archived dog', async () => {
+    const { service, repository, emailService } = createService();
+    const now = new Date('2026-11-19T12:00:00Z');
+    repository.findThreadContext.mockResolvedValue(
+      makeContext({ isArchived: true }),
+    );
+    repository.findState.mockResolvedValue(null);
+
+    await service.notifyMessage(
+      'log-1',
+      'owner-1',
+      'Poznámka po archivaci',
+      now,
+    );
+
+    expect(emailService.sendEmail).not.toHaveBeenCalled();
+    expect(repository.recordImmediateSend).not.toHaveBeenCalled();
+    expect(repository.enqueuePendingEvent).not.toHaveBeenCalled();
   });
 
   it('respects opt-out when the recipient has emailNotificationsEnabled = false', async () => {
