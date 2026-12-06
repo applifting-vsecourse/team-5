@@ -1,24 +1,18 @@
 import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { toast } from "sonner"
 
 import { QueryState } from "@/components/QueryState"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
-import { toastApiError } from "@/lib/api-errors"
-import { dogKeys } from "@/lib/dogKeys"
 
 import { dogDetailQueryOptions } from "@/features/dog/api/dogsQueryOptions"
-import {
-  createGoalFromTemplate,
-  dogGoalTemplatesQueryOptions,
-  goalTemplateKeys,
-} from "@/features/dog/api/goalTemplates"
+import { dogGoalTemplatesQueryOptions } from "@/features/dog/api/goalTemplates"
 import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import { GoalForm } from "@/features/dog/components/GoalForm"
 import { useAddDogDiscipline } from "@/features/dog/hooks/useAddDogDiscipline"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
+import { useCreateGoalFromTemplate } from "@/features/dog/hooks/useGoalTemplates"
 
 import { GoalShell } from "./GoalShell"
 
@@ -31,7 +25,6 @@ export function NewGoalPage({
   currentUserId?: string | null
   isTrainer?: boolean
 }) {
-  const client = useQueryClient()
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
   const templatesQuery = useQuery({
     ...dogGoalTemplatesQueryOptions(dogId),
@@ -49,23 +42,7 @@ export function NewGoalPage({
       replace: true,
     })
   }
-  const applyTemplate = useMutation({
-    mutationFn: (templateId: string) => createGoalFromTemplate(dogId, templateId),
-    onSuccess: async (goal) => {
-      client.setQueryData(dogKeys.goal(goal.id), goal)
-      await Promise.all([
-        client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
-        client.invalidateQueries({ queryKey: goalTemplateKeys.forDog(dogId) }),
-      ])
-      toast.success("Cíl je vytvořený ze vzoru")
-      openGoal(goal.id)
-    },
-    onError: (error) => {
-      toastApiError(error, "Cíl se ze vzoru nepodařilo vytvořit. Zkuste to prosím znovu.", {
-        queryClient: client,
-      })
-    },
-  })
+  const applyTemplate = useCreateGoalFromTemplate(dogId, openGoal)
   const hasUnsavedChanges = isFormDirty && !create.isPending && !applyTemplate.isPending
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
