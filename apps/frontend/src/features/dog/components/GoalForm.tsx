@@ -24,6 +24,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { setApiFieldErrors } from "@/lib/api-errors"
 
 import { goalFormSchema, type GoalFormValues } from "@/features/dog/api/dogSchemas"
+import {
+  countPhrase,
+  sameDiscipline,
+  type GoalTemplateSummary,
+} from "@/features/dog/api/goalTemplates"
 
 type GoalFormProps = {
   submitLabel?: string
@@ -35,11 +40,55 @@ type GoalFormProps = {
   onSubmit: (values: GoalFormValues) => void | Promise<void>
   // When given, the form offers "Uložit a naplánovat" as its main action (#71).
   onSubmitAndSchedule?: (values: GoalFormValues) => void | Promise<void>
+  // New-goal form leads with the discipline so a template can sit under it (#94).
+  isDisciplineFirst?: boolean
+  templates?: GoalTemplateSummary[]
+  onApplyTemplate?: (templateId: string) => void
+  isApplyingTemplate?: boolean
 }
 
 // Radix Select rejects an empty item value, so "none" gets a stand-in that
 // is mapped back to "" (the API's "no discipline") on change.
 const NO_DISCIPLINE = "__none__"
+
+function GoalTemplateChoices({
+  templates,
+  isDisabled,
+  onApply,
+}: {
+  templates: GoalTemplateSummary[]
+  isDisabled: boolean
+  onApply: (templateId: string) => void
+}) {
+  if (templates.length === 0) return null
+  return (
+    <div className="space-y-2 pt-3">
+      <p className="text-sm font-semibold">Začít ze vzoru</p>
+      <ul className="space-y-2">
+        {templates.map((template) => (
+          <li key={template.id}>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 w-full justify-start py-2 whitespace-normal"
+              disabled={isDisabled}
+              onClick={() => onApply(template.id)}
+            >
+              <span className="flex flex-col items-start text-left">
+                <span>{template.title}</span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  {countPhrase(template.trainingCount, "trénink", "tréninky", "tréninků")}
+                  {" · "}
+                  {countPhrase(template.stepCount, "krok", "kroky", "kroků")}
+                </span>
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 const GOAL_FIELDS = ["title", "discipline", "principle", "criterion", "deadline"] as const
 
@@ -52,6 +101,10 @@ export function GoalForm({
   onSubmit,
   onSubmitAndSchedule,
   submitLabel = "Uložit",
+  isDisciplineFirst = false,
+  templates = [],
+  onApplyTemplate,
+  isApplyingTemplate = false,
 }: GoalFormProps) {
   const [addedDisciplines, setAddedDisciplines] = useState<string[]>([])
   const [isAddingDiscipline, setIsAddingDiscipline] = useState(false)
@@ -86,6 +139,25 @@ export function GoalForm({
       deadline: defaultValues?.deadline,
     },
   })
+  const titleField = (
+    <FormField
+      control={form.control}
+      name="title"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Název cíle</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="např. Spolehlivá chůze u nohy"
+              className="min-h-field rounded-field"
+              {...field}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
 
   const hasUnsavedChanges =
     form.formState.isDirty || (isAddingDiscipline && newDiscipline.trim().length > 0)
@@ -156,129 +228,127 @@ export function GoalForm({
         }}
         className="flex flex-col gap-4"
       >
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Název cíle</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="např. Spolehlivá chůze u nohy"
-                  className="min-h-field rounded-field"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {!isDisciplineFirst && titleField}
 
-        {disciplineOptions.length > 0 || onAddDiscipline ? (
-          <FormField
-            control={form.control}
-            name="discipline"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Disciplína</FormLabel>
-                {disciplineOptions.length > 0 && (
-                  <Select
-                    value={field.value || NO_DISCIPLINE}
-                    onValueChange={(value) => field.onChange(value === NO_DISCIPLINE ? "" : value)}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="min-h-field w-full rounded-field">
-                        <SelectValue placeholder="Vyberte disciplínu" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
-                      {disciplineOptions.map((discipline) => (
-                        <SelectItem
-                          key={discipline}
-                          value={discipline}
-                        >
-                          {discipline}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                {onAddDiscipline &&
-                  (isAddingDiscipline ? (
-                    <div className="space-y-2 pt-1">
-                      <div className="flex gap-2">
-                        <Input
-                          aria-label="Nová disciplína"
-                          placeholder="např. Agility"
-                          value={newDiscipline}
-                          maxLength={40}
-                          disabled={isPending || isSavingDiscipline}
-                          className="min-h-field rounded-field"
-                          onChange={(e) => {
-                            setNewDiscipline(e.target.value)
-                            setDisciplineError(null)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault()
-                              void handleAddDiscipline()
-                            }
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="min-h-field shrink-0 rounded-field"
-                          disabled={isPending || isSavingDiscipline}
-                          onClick={() => void handleAddDiscipline()}
-                        >
-                          {isSavingDiscipline ? (
-                            <Loader2 className="size-4 animate-spin" />
-                          ) : (
-                            "Přidat"
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="min-h-field shrink-0 rounded-field"
-                          disabled={isPending || isSavingDiscipline}
-                          onClick={() => {
-                            setIsAddingDiscipline(false)
-                            setNewDiscipline("")
-                            setDisciplineError(null)
-                          }}
-                        >
-                          Zrušit
-                        </Button>
-                      </div>
-                      {disciplineError && (
-                        <p className="text-sm font-medium text-destructive">{disciplineError}</p>
-                      )}
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-touch w-fit rounded-field"
-                      disabled={isPending || isSavingDiscipline}
-                      onClick={() => setIsAddingDiscipline(true)}
+        <div>
+          {disciplineOptions.length > 0 || onAddDiscipline ? (
+            <FormField
+              control={form.control}
+              name="discipline"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Disciplína</FormLabel>
+                  {disciplineOptions.length > 0 && (
+                    <Select
+                      value={field.value || NO_DISCIPLINE}
+                      onValueChange={(value) =>
+                        field.onChange(value === NO_DISCIPLINE ? "" : value)
+                      }
                     >
-                      <Plus className="size-4" />
-                      Nová disciplína
-                    </Button>
-                  ))}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Pes zatím nemá žádnou disciplínu, cíl se uloží bez ní.
-          </p>
-        )}
+                      <FormControl>
+                        <SelectTrigger className="min-h-field w-full rounded-field">
+                          <SelectValue placeholder="Vyberte disciplínu" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
+                        {disciplineOptions.map((discipline) => (
+                          <SelectItem
+                            key={discipline}
+                            value={discipline}
+                          >
+                            {discipline}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {onAddDiscipline &&
+                    (isAddingDiscipline ? (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex gap-2">
+                          <Input
+                            aria-label="Nová disciplína"
+                            placeholder="např. Agility"
+                            value={newDiscipline}
+                            maxLength={40}
+                            disabled={isPending || isSavingDiscipline}
+                            className="min-h-field rounded-field"
+                            onChange={(e) => {
+                              setNewDiscipline(e.target.value)
+                              setDisciplineError(null)
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault()
+                                void handleAddDiscipline()
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-field shrink-0 rounded-field"
+                            disabled={isPending || isSavingDiscipline}
+                            onClick={() => void handleAddDiscipline()}
+                          >
+                            {isSavingDiscipline ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              "Přidat"
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-field shrink-0 rounded-field"
+                            disabled={isPending || isSavingDiscipline}
+                            onClick={() => {
+                              setIsAddingDiscipline(false)
+                              setNewDiscipline("")
+                              setDisciplineError(null)
+                            }}
+                          >
+                            Zrušit
+                          </Button>
+                        </div>
+                        {disciplineError && (
+                          <p className="text-sm font-medium text-destructive">{disciplineError}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-touch w-fit rounded-field"
+                        disabled={isPending || isSavingDiscipline}
+                        onClick={() => setIsAddingDiscipline(true)}
+                      >
+                        <Plus className="size-4" />
+                        Nová disciplína
+                      </Button>
+                    ))}
+                  <FormMessage />
+                  {onApplyTemplate && (
+                    <GoalTemplateChoices
+                      templates={templates.filter((template) =>
+                        sameDiscipline(template.discipline, field.value),
+                      )}
+                      isDisabled={isPending || isApplyingTemplate || isSavingDiscipline}
+                      onApply={onApplyTemplate}
+                    />
+                  )}
+                </FormItem>
+              )}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Pes zatím nemá žádnou disciplínu, cíl se uloží bez ní.
+            </p>
+          )}
+        </div>
+        {isDisciplineFirst && titleField}
 
         <FormField
           control={form.control}

@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button"
 
 import type { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 
+import { SaveGoalTemplateButton } from "./SaveGoalTemplateDialog"
+
 export function GoalSummary({ editor }: { editor: ReturnType<typeof useGoalEditor> }) {
-  const { setEditing, goal, isReadOnly } = editor
+  const { setEditing, goal, isReadOnly, isTrainer } = editor
   if (!goal) return null
   return (
     <>
@@ -17,15 +19,24 @@ export function GoalSummary({ editor }: { editor: ReturnType<typeof useGoalEdito
               ? "Archiv"
               : "Aktivní cíl"}
         </StatusChip>
-        {!isReadOnly && (
-          <Button
-            variant="outline"
-            onClick={() => setEditing(true)}
-          >
-            <EditorIcon name="Edit" />
-            Upravit cíl
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {isTrainer && (
+            <SaveGoalTemplateButton
+              goalId={goal.id}
+              goalTitle={goal.title}
+              discipline={goal.discipline}
+            />
+          )}
+          {!isReadOnly && (
+            <Button
+              variant="outline"
+              onClick={() => setEditing(true)}
+            >
+              <EditorIcon name="Edit" />
+              Upravit cíl
+            </Button>
+          )}
+        </div>
       </div>
       <section className="space-y-1.5 rounded-card bg-accent p-4">
         <h2 className="text-label font-bold text-muted-foreground">Princip cíle</h2>

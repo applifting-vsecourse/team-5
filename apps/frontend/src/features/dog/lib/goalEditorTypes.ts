@@ -3,6 +3,7 @@ export type EditGoalPageProps = {
   goalId: string
   returnToActivityId?: string
   currentUserId?: string | null
+  isTrainer?: boolean
   isNewTrainingRequested?: boolean
   onNewTrainingRequestHandled?: () => void
   selectedSessionId?: string

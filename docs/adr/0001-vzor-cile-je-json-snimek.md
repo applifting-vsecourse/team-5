@@ -51,6 +51,7 @@ model GoalTemplate {
           "durationMinutes": 5,
           "instruction": "…",
           "criterion": "…",
+          "subSteps": [],
         },
       ],
     },
@@ -61,6 +62,7 @@ model GoalTemplate {
 Pravidla:
 
 - **Obsah hlídá zod schéma v kódu**, ne databáze. Validuje se při zápisu i čtení.
+- **Dílčí kroky patří do snímku.** Krok může mít `subSteps` se stejnými poli. Jsou to obsah plánu (#67), ne výsledek u konkrétního psa. Chybějící pole se při čtení bere jako prázdný seznam, verze zůstává 1.
 - **`version` určuje tvar obsahu.** Starší verze převádí funkce v kódu při čtení. Žádná migrace dat nepřepisuje JSON.
 - **Vzor neobsahuje žádná ID z cíle.** Převzetí vytvoří nové řádky `TrainingGoal`, `GoalTraining` a `PlanBlock` v jedné transakci a aktuální krok nastaví na první krok.
 - **Úprava vzoru ukládá vždy celý obsah**, žádné částečné úpravy jednotlivých kroků. Při souběžných úpravách vyhraje poslední uložení. Vzor upravuje jen jeho trenér, takže to stačí.

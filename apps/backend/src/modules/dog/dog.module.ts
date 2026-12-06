@@ -8,6 +8,7 @@ import { ActivitiesController } from './controllers/activities.controller';
 import { ConversationController } from './controllers/conversation.controller';
 import { DogNotesController } from './controllers/dog-notes.controller';
 import { DogsController } from './controllers/dogs.controller';
+import { GoalTemplatesController } from './controllers/goal-templates.controller';
 import { GoalsController } from './controllers/goals.controller';
 import { HierarchyController } from './controllers/hierarchy.controller';
 import { HistoryController } from './controllers/history.controller';
@@ -23,6 +24,7 @@ import { ActivityRepository } from './repositories/activity.repository';
 import { ConversationRepository } from './repositories/conversation.repository';
 import { DogNoteRepository } from './repositories/dog-note.repository';
 import { DogRepository } from './repositories/dog.repository';
+import { GoalTemplateRepository } from './repositories/goal-template.repository';
 import { GoalRepository } from './repositories/goal.repository';
 import { HierarchyRepository } from './repositories/hierarchy.repository';
 import { HistoryRepository } from './repositories/history.repository';
@@ -39,6 +41,7 @@ import { DogAccessService } from './services/dog-access.service';
 import { DogNotesService } from './services/dog-notes.service';
 import { DogPhotoService } from './services/dog-photo.service';
 import { DogsService } from './services/dogs.service';
+import { GoalTemplatesService } from './services/goal-templates.service';
 import { GoalsService } from './services/goals.service';
 import { HierarchyService } from './services/hierarchy.service';
 import { HistoryService } from './services/history.service';
@@ -66,6 +69,7 @@ import { TrainingsService } from './services/trainings.service';
     OwnerMetricsController,
     DogsController,
     GoalsController,
+    GoalTemplatesController,
     PlanBlocksController,
     TrainingsController,
     ActivitiesController,
@@ -88,7 +92,9 @@ import { TrainingsService } from './services/trainings.service';
     DogRepository,
     DogAccessService,
     GoalsService,
+    GoalTemplatesService,
     GoalRepository,
+    GoalTemplateRepository,
     PlanBlocksService,
     PlanBlockRepository,
     TrainingsService,

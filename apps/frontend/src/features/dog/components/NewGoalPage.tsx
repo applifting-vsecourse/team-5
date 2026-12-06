@@ -7,26 +7,44 @@ import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
 
 import { dogDetailQueryOptions } from "@/features/dog/api/dogsQueryOptions"
+import { dogGoalTemplatesQueryOptions } from "@/features/dog/api/goalTemplates"
 import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import { GoalForm } from "@/features/dog/components/GoalForm"
 import { useAddDogDiscipline } from "@/features/dog/hooks/useAddDogDiscipline"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
+import { useCreateGoalFromTemplate } from "@/features/dog/hooks/useGoalTemplates"
 
 import { GoalShell } from "./GoalShell"
 
 export function NewGoalPage({
   dogId,
   currentUserId,
+  isTrainer = false,
 }: {
   dogId: string
   currentUserId?: string | null
+  isTrainer?: boolean
 }) {
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
+  const templatesQuery = useQuery({
+    ...dogGoalTemplatesQueryOptions(dogId),
+    enabled: isTrainer,
+  })
   const create = useCreateGoal(dogId)
+  const applyTemplate = useCreateGoalFromTemplate(dogId)
   const navigate = useNavigate()
   const [isFormDirty, setFormDirty] = useState(false)
-  const hasUnsavedChanges = isFormDirty && !create.isPending
+  const hasUnsavedChanges = isFormDirty && !create.isPending && !applyTemplate.isPending
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  const openGoal = (goalId: string) => {
+    blocker.allowNextNavigation()
+    setFormDirty(false)
+    void navigate({
+      to: "/dogs/$dogId/goals/$goalId",
+      params: { dogId, goalId },
+      replace: true,
+    })
+  }
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
   const { mutateAsync: addDiscipline } = useAddDogDiscipline(dogId)
   return (
@@ -45,7 +63,7 @@ export function NewGoalPage({
           isOpen={Boolean(dogQuery.data)}
           isDirty={hasUnsavedChanges}
           onOpenChange={(isOpen) => {
-            if (!isOpen && !create.isPending) {
+            if (!isOpen && !create.isPending && !applyTemplate.isPending) {
               blocker.allowNextNavigation()
               setFormDirty(false)
               void navigate({ to: "/dogs/$dogId/goals", params: { dogId } })
@@ -57,6 +75,15 @@ export function NewGoalPage({
           <GoalForm
             disciplines={dogQuery.data?.disciplines ?? []}
             isPending={create.isPending}
+            isDisciplineFirst
+            templates={isTrainer ? templatesQuery.data : undefined}
+            onApplyTemplate={
+              isTrainer
+                ? (templateId) =>
+                    applyTemplate.mutate(templateId, { onSuccess: (goal) => openGoal(goal.id) })
+                : undefined
+            }
+            isApplyingTemplate={applyTemplate.isPending}
             onDirtyChange={setFormDirty}
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}
@@ -64,13 +91,7 @@ export function NewGoalPage({
               const goal = await new Promise<{ id: string }>((resolve, reject) => {
                 create.mutate(values, { onSuccess: resolve, onError: reject })
               })
-              blocker.allowNextNavigation()
-              setFormDirty(false)
-              void navigate({
-                to: "/dogs/$dogId/goals/$goalId",
-                params: { dogId, goalId: goal.id },
-                replace: true,
-              })
+              openGoal(goal.id)
             }}
           />
         </EditorSheet>
