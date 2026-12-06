@@ -98,7 +98,7 @@ export function EditGoalPage(props: EditGoalPageProps) {
               isReadOnly={isReadOnly}
               isReordering={editor.reorder.isPending}
               isArchiving={editor.archiveSession.isPending}
-              onSelect={(id) => setSessionId(id)}
+              onOpen={(id) => setSessionId(id)}
               onReorder={(ids) => editor.reorder.mutate(ids)}
               onArchive={(id) => editor.archiveSession.mutate(id)}
               onAdd={() => editor.setNewTraining(true)}

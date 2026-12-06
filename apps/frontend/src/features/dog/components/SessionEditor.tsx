@@ -55,7 +55,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api-client"
 import { dogColorClass } from "@/lib/dogColors"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +65,7 @@ import {
   type ExerciseFormValues,
   type PlanBlock,
 } from "@/features/dog/api/dogSchemas"
+import { createSessionStep } from "@/features/dog/api/editorMutations"
 import { stepTemplates, type TrainingSession } from "@/features/dog/api/trainingEditor"
 import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditorMutations"
 import { walkOrder } from "@/features/dog/lib/stepOrder"
@@ -612,7 +612,7 @@ export function SessionEditor({
         durationMinutes: template.durationMinutes,
       }
       if (commands) await commands.addStep(session.id, values)
-      else await api.post(`goal-trainings/${session.id}/steps`, { json: values })
+      else await createSessionStep(session.id, values)
       await refresh()
       onPlanSaved?.()
       toast.success(`Krok „${template.title}“ byl přidán`)
@@ -641,7 +641,7 @@ export function SessionEditor({
           durationMinutes: template.durationMinutes,
         }
         if (commands) await commands.addStep(session.id, values)
-        else await api.post(`goal-trainings/${session.id}/steps`, { json: values })
+        else await createSessionStep(session.id, values)
         inserted.add(id)
       }
       setLibrary(false)
