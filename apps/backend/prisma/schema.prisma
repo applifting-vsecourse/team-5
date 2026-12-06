@@ -95,8 +95,13 @@ model User {
   messages                        TrainingMessage[]
   trainingEmailNotifications      TrainingEmailNotification[]      @relation("NotificationRecipient")
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
+  goalTemplates                   GoalTemplate[]
+  handledRecords                  HandledRecord[]
   role                            UserRole                         @default(user)
+  trainingRemindersEnabled        Boolean                          @default(true)
   emailNotificationsEnabled       Boolean                          @default(true)
+  onboardingCompleted             Boolean                          @default(false)
+  onboardingChecklistHidden       Boolean                          @default(false)
 
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
@@ -113,7 +118,10 @@ model Dog {
   birthDate          String?             @db.VarChar(10)
   weightKg           Float?
   color              Int
+  // Versioned API path of the photo (`/dogs/<id>/photo?v=<etag>`), or null.
+  // The bytes live in DogPhoto (ADR 0003).
   photoUrl           String?             @db.VarChar(500)
+  photo              DogPhoto?
   ownerId            String
   owner              User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   isArchived         Boolean             @default(false)
@@ -131,6 +139,19 @@ model Dog {
 
   @@index([ownerId])
   @@map("dog")
+}
+
+// The dog's profile photo as a 500×500 WebP (ADR 0003). A separate table so
+// that loading dogs never pulls the image bytes along.
+model DogPhoto {
+  dogId     String   @id
+  dog       Dog      @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  data      Bytes
+  mimeType  String   @default("image/webp") @db.VarChar(50)
+  etag      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@map("dog_photo")
 }
 
 enum GoalStatus {
@@ -204,6 +225,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([createdById])
   @@map("training_goal")
 }
 
@@ -255,15 +277,18 @@ model ScheduledTraining {
   dog         Dog            @relation(fields: [dogId], references: [id], onDelete: Cascade)
   createdById String?
   createdBy   User?          @relation("TrainingScheduler", fields: [createdById], references: [id], onDelete: SetNull)
-  date        DateTime       @db.Date
-  status      TrainingStatus @default(PLANNED)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @default(now()) @updatedAt
-  workoutLog  WorkoutLog?
+  date                DateTime       @db.Date
+  status              TrainingStatus @default(PLANNED)
+  reminderSentForDate DateTime?      @db.Date
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @default(now()) @updatedAt
+  workoutLog          WorkoutLog?
 
   @@index([dogId, date])
   @@index([goalId, status])
   @@index([trainingId, date])
+  @@index([status, date])
+  @@index([createdById])
   @@map("scheduled_training")
 }
 
@@ -293,6 +318,7 @@ model WorkoutLog {
   videoUrl            String?                     @db.VarChar(500)
   messages            TrainingMessage[]
   emailNotifications  TrainingEmailNotification[]
+  handledBy           HandledRecord[]
   // The planned training this record closes (#75): undoing a skip removes
   // exactly this record. Null for records written without a plan.
   scheduledTrainingId String?            @unique
@@ -302,15 +328,37 @@ model WorkoutLog {
   updatedAt           DateTime           @default(now()) @updatedAt
 
   @@index([dogId, completedAt(sort: Desc)])
+  @@index([goalId])
+  @@index([trainingId])
+  @@index([authorId])
   @@map("workout_log")
 }
 
 model Discipline {
-  id   String          @id @default(cuid())
-  name String          @unique @db.VarChar(60)
-  dogs DogDiscipline[]
+  id            String          @id @default(cuid())
+  name          String          @unique @db.VarChar(60)
+  dogs          DogDiscipline[]
+  goalTemplates GoalTemplate[]
 
   @@map("discipline")
+}
+
+// A trainer's reusable goal, stored as one JSON snapshot (#94, ADR 0001).
+// It belongs to the trainer, not to a client's dog, and goals copied from it
+// do not point back here.
+model GoalTemplate {
+  id           String     @id @default(cuid())
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  disciplineId String
+  discipline   Discipline @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  title        String     @db.VarChar(100)
+  content      Json
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @default(now()) @updatedAt
+
+  @@index([trainerId, disciplineId])
+  @@map("goal_template")
 }
 
 model DogDiscipline {
@@ -325,6 +373,7 @@ model DogDiscipline {
   updatedAt    DateTime       @default(now()) @updatedAt
 
   @@unique([dogId, disciplineId])
+  @@index([disciplineId])
   @@map("dog_discipline")
 }
 
@@ -471,6 +520,7 @@ model TrainingEmailNotification {
 
   @@unique([workoutLogId, recipientId])
   @@index([nextDigestAt])
+  @@index([recipientId])
   @@map("training_email_notification")
 }
 
@@ -485,6 +535,7 @@ model TrainingEmailNotificationEvent {
   createdAt      DateTime                  @default(now())
 
   @@index([notificationId, createdAt])
+  @@index([actorId])
   @@map("training_email_notification_event")
 }
 
@@ -504,4 +555,55 @@ model TrainingReply {
   @@index([workoutLogId])
   @@index([scheduledTrainingId])
   @@map("training_reply")
+}
+
+enum ErrorSource {
+  BACKEND
+  FRONTEND
+
+  @@map("error_source")
+}
+
+// PII-free error logs for backend 5xx and unhandled frontend crashes (#98).
+// Retained for ERROR_LOG_RETENTION_DAYS (default 14 days).
+model ErrorLog {
+  id          String      @id @default(cuid())
+  source      ErrorSource
+  fingerprint String      @db.VarChar(64)
+  statusCode  Int?
+  method      String?     @db.VarChar(16)
+  path        String      @db.VarChar(512)
+  message     String      @db.Text
+  stack       String?     @db.Text
+  userId      String?     @db.VarChar(128)
+  createdAt   DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([fingerprint, createdAt])
+  @@map("error_log")
+}
+
+// Per-fingerprint alert throttle state (#98): at most one alert per 15 minutes.
+model ErrorAlertState {
+  fingerprint     String   @id @db.VarChar(64)
+  lastAlertedAt   DateTime
+  occurrenceCount Int      @default(1)
+  updatedAt       DateTime @updatedAt
+
+  @@map("error_alert_state")
+}
+
+// A trainer took a client's record out of their "čeká na reakci" queue without
+// replying (#83, Vyřízeno). Only client activity after handledAt brings the
+// record back; a trainer's reply in the thread needs no row here.
+model HandledRecord {
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  handledAt    DateTime   @default(now())
+
+  @@id([trainerId, workoutLogId])
+  @@index([workoutLogId])
+  @@map("handled_record")
 }

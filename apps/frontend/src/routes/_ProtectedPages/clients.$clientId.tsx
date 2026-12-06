@@ -4,7 +4,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { HTTPError } from "ky"
 import { AlertCircle, ChevronLeft } from "lucide-react"
 
-import { EndCollaborationButton } from "@/components/EndCollaborationButton"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -13,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { clientDetailQueryOptions } from "@/features/client/api/clientsQueryOptions"
 import { ClientDetailView } from "@/features/client/components/ClientDetailView"
 import { ClientScheduleFlow } from "@/features/dog/components/ClientScheduleFlow"
+import { EndCollaborationButton } from "@/features/dog/components/EndCollaborationButton"
 
 export const Route = createFileRoute("/_ProtectedPages/clients/$clientId")({
   component: ClientDetailPage,

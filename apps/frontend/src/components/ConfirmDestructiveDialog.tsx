@@ -32,7 +32,7 @@ type ConfirmDestructiveDialogProps = {
   confirmLabel: string
   cancelLabel?: string
   onConfirm: () => void
-  trigger: ReactNode
+  trigger?: ReactNode
   isOpen?: boolean
   onOpenChange?: (open: boolean) => void
   /**
@@ -88,7 +88,7 @@ export function ConfirmDestructiveDialog({
         open={isOpen}
         onOpenChange={onOpenChange}
       >
-        <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+        {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
         <AlertDialogContent className="rounded-sheet shadow-none">
           <AlertDialogHeader>
             <AlertDialogMedia className={mediaTone}>
@@ -116,7 +116,7 @@ export function ConfirmDestructiveDialog({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+      {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
       <DrawerContent>
         <DrawerHeader className="items-center text-center">
           <div

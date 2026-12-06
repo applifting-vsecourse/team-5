@@ -1,11 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
-import { toast } from "sonner"
-
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { Button } from "@/components/ui/button"
-import { api } from "@/lib/api-client"
-import { authKeys } from "@/lib/auth-keys"
+
+import { useEndCollaboration } from "@/features/dog/hooks/useEndCollaboration"
 
 type Props =
   | {
@@ -26,31 +22,7 @@ type Props =
     }
 
 export function EndCollaborationButton(props: Props) {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const path = props.clientId
-        ? `clients/${props.clientId}`
-        : `dogs/${props.dogId}/trainers/${props.trainerId}`
-      await api.delete(path)
-    },
-    onSuccess: async () => {
-      if (props.clientId) {
-        // Discard cached dog/plan/history data before leaving the client detail.
-        const privateQueries = {
-          predicate: (query: { queryKey: readonly unknown[] }) =>
-            query.queryKey[0] !== authKeys.all()[0],
-        }
-        await queryClient.cancelQueries(privateQueries)
-        queryClient.removeQueries(privateQueries)
-        await navigate({ to: "/clients" })
-      }
-      await queryClient.invalidateQueries()
-      toast.success("Spolupráce byla ukončena.")
-    },
-    onError: () => toast.error("Spolupráci se nepodařilo ukončit. Zkuste to znovu."),
-  })
+  const mutation = useEndCollaboration(props)
 
   return (
     <ConfirmDestructiveDialog

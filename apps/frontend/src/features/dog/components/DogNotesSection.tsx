@@ -36,17 +36,14 @@ export function DogNotesSection({ dogId, dogName }: DogNotesSectionProps) {
 
   const notes = notesQuery.data ?? []
 
+  // A failure rejects into DogNoteDialog, which stays open and marks the fields.
   const handleSave = async (values: DogNoteFormValues) => {
-    try {
-      if (dialogMode?.kind === "edit") {
-        await updateNote.mutateAsync({ noteId: dialogMode.note.id, values })
-      } else {
-        await createNote.mutateAsync(values)
-      }
-      setDialogMode(null)
-    } catch {
-      // The hook already told the user; keep the dialog open.
+    if (dialogMode?.kind === "edit") {
+      await updateNote.mutateAsync({ noteId: dialogMode.note.id, values })
+    } else {
+      await createNote.mutateAsync(values)
     }
+    setDialogMode(null)
   }
 
   return (

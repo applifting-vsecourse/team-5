@@ -532,7 +532,7 @@ export const seedClientData = async (
       breed: 'Border kolie',
       color: 1,
       ownerId: jan.id,
-      disciplines: ['Poslušnost', 'Canicross'],
+      disciplines: ['Poslušnost', 'Canicross', 'Přivolání'],
     },
   });
 
@@ -586,7 +586,7 @@ export const seedClientData = async (
       breed: 'Labradorský retrívr',
       color: 2,
       ownerId: lenka.id,
-      disciplines: ['Poslušnost'],
+      disciplines: ['Poslušnost', 'přivolání'],
     },
   });
 
@@ -728,7 +728,82 @@ export const seedClientData = async (
       expiresAt,
     },
   });
+
+  await seedRecallTemplate(prisma, trainerId);
 };
+
+const RECALL_TEMPLATE = {
+  version: 1,
+  principle: 'Pes se na povel otočí a přijde až k noze, i když je rozptýlený.',
+  criterion: 'Z deseti přivolání přijde aspoň osm napoprvé.',
+  trainings: [
+    {
+      id: 'seed-template-training-1',
+      title: 'Krátké přivolání',
+      isArchived: false,
+      steps: [
+        {
+          id: 'seed-template-step-1',
+          title: 'Přivolání z krátké vzdálenosti',
+          durationMinutes: 5,
+          instruction: 'Pes sedí, odejdi pár kroků a zavolej.',
+          criterion: 'Přijde napoprvé.',
+          subSteps: [],
+        },
+        {
+          id: 'seed-template-step-2',
+          title: 'Přivolání s rozptýlením',
+          durationMinutes: 8,
+          instruction: 'Zavolej, když pes čichá k zemi.',
+          criterion: null,
+          subSteps: [],
+        },
+      ],
+    },
+  ],
+};
+
+async function addDiscipline(
+  prisma: PrismaService,
+  dogId: string,
+  name: string,
+): Promise<void> {
+  const dog = await prisma.dog.findUnique({ where: { id: dogId } });
+  if (!dog || dog.disciplines.includes(name)) return;
+  await prisma.dog.update({
+    where: { id: dogId },
+    data: { disciplines: [...dog.disciplines, name] },
+  });
+}
+
+// Two client dogs share the discipline under different spellings, so the
+// template is offered to both (#94). Once seeded, reruns leave user edits alone.
+async function seedRecallTemplate(
+  prisma: PrismaService,
+  trainerId: string,
+): Promise<void> {
+  const existing = await prisma.goalTemplate.findUnique({
+    where: { id: 'goal-template-privolani' },
+    select: { id: true },
+  });
+  if (existing) return;
+
+  await addDiscipline(prisma, 'dog-rex-1', 'Přivolání');
+  await addDiscipline(prisma, 'dog-bady-1', 'přivolání');
+  const discipline = await prisma.discipline.findUnique({
+    where: { name: 'Přivolání' },
+  });
+  if (!discipline) return;
+  await prisma.goalTemplate.create({
+    data: {
+      id: 'goal-template-privolani',
+      trainerId,
+      disciplineId: discipline.id,
+      title: 'Přivolání – základ',
+      content: RECALL_TEMPLATE,
+    },
+  });
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

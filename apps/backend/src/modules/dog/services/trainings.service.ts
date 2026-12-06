@@ -77,13 +77,7 @@ export class TrainingsService {
         'Podrobnosti chyb vyplň pouze při opakovaných chybách.',
       );
     }
-    const training =
-      await this.scheduledTrainingRepository.getTrainingById(trainingId);
-    if (!training) {
-      throw new NotFoundException(`Training with ID ${trainingId} not found`);
-    }
-
-    await this.dogAccessService.getOwnedDog(user, training.dogId);
+    const training = await this.getOwnedTraining(user, trainingId);
 
     if (training.status === TrainingStatus.COMPLETED) {
       throw new ConflictException('This training is already completed');

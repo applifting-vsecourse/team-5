@@ -32,6 +32,19 @@ const overviewSchema = z.object({
       lastTraining: z
         .object({ id: z.string(), title: z.string(), completedAt: z.coerce.date() })
         .nullable(),
+      // Records waiting for the trainer's reaction (#83), oldest first.
+      awaiting: z
+        .array(
+          z.object({
+            activityId: z.string(),
+            title: z.string(),
+            status: z.enum(["COMPLETED", "SKIPPED"]),
+            completedAt: z.coerce.date(),
+            since: z.coerce.date(),
+            dog,
+          }),
+        )
+        .default([]),
     }),
   ),
   attention: z.array(
@@ -59,6 +72,7 @@ const overviewSchema = z.object({
   }),
 })
 export type TrainerDashboard = z.infer<typeof overviewSchema>
+export type AwaitingRecord = TrainerDashboard["clients"][number]["awaiting"][number]
 export function trainerOverviewQueryOptions() {
   return queryOptions({
     queryKey: [...clientKeys.all, "overview"],

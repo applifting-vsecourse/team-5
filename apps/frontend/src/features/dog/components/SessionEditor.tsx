@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type CSSProperties } from "react"
+﻿import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
 import {
   closestCenter,
   DndContext,
@@ -17,8 +17,18 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, ChevronUp, Target } from "lucide-react"
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  GitBranch,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Target,
+  Trash2,
+} from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -27,6 +37,13 @@ import { EditorIcon } from "@/components/EditorIcon"
 import { EmptyState } from "@/components/EmptyState"
 import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Form,
   FormControl,
@@ -38,11 +55,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api-client"
 import { dogColorClass } from "@/lib/dogColors"
-import { dogKeys } from "@/lib/dogKeys"
 import { cn } from "@/lib/utils"
-import { weekKeys } from "@/lib/weekKeys"
 
 import {
   exerciseFormSchema,
@@ -51,23 +65,34 @@ import {
   type ExerciseFormValues,
   type PlanBlock,
 } from "@/features/dog/api/dogSchemas"
-import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
+import { createSessionStep } from "@/features/dog/api/editorMutations"
 import { stepTemplates, type TrainingSession } from "@/features/dog/api/trainingEditor"
+import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditorMutations"
 import { walkOrder } from "@/features/dog/lib/stepOrder"
 
 import { EditorSheet } from "./EditorSheet"
 import { ReturnToRecordBanner } from "./ReturnToRecordBanner"
+import type { SessionCommands } from "./sessionCommands"
 import { SessionOwnerPreview } from "./SessionOwnerPreview"
 import { SessionScheduleSheet } from "./SessionScheduleSheet"
 import { StepLibraryScreen } from "./StepLibraryScreen"
 import { TrainingPreview } from "./TrainingPreview"
+
+const DURATION_PRESETS = [2, 5, 10, 15] as const
 
 type StepRowProps = {
   step: PlanBlock
   index: number
   isReadOnly: boolean
   isBusy: boolean
+  canDrag: boolean
+  canMoveUp: boolean
+  canMoveDown: boolean
   onEdit: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  onAddSubStep?: () => void
+  onDelete: () => void
 }
 
 // Sub-steps stay outside SortableContext; only roots register with dnd-kit (#67).
@@ -79,7 +104,7 @@ function StepRow(props: StepRowProps) {
 function SortableStepRow(props: StepRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.step.id,
-    disabled: props.isReadOnly || props.isBusy,
+    disabled: props.isReadOnly || props.isBusy || !props.canDrag,
   })
   return (
     <StepRowView
@@ -104,7 +129,14 @@ function StepRowView({
   index,
   isReadOnly,
   isBusy,
+  canDrag,
+  canMoveUp,
+  canMoveDown,
   onEdit,
+  onMoveUp,
+  onMoveDown,
+  onAddSubStep,
+  onDelete,
   setNodeRef,
   style,
   isDragging,
@@ -124,19 +156,19 @@ function StepRowView({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex flex-col gap-3 rounded-card border border-border bg-card px-3 py-3",
+        "flex flex-col gap-2 rounded-card border border-border bg-card px-2.5 py-2.5 sm:px-3",
         isSubStep && "ml-6 border-dashed",
         isDragging && "z-10 opacity-60",
       )}
     >
-      <div className="flex items-start gap-2">
-        {!isReadOnly && dragHandle && (
+      <div className="flex items-start gap-1.5 sm:gap-2">
+        {!isReadOnly && canDrag && dragHandle && (
           <button
             type="button"
             {...dragHandle.attributes}
             {...dragHandle.listeners}
             aria-label={`Přetáhnout krok ${step.title}`}
-            className="flex min-h-touch min-w-touch touch-none items-center justify-center rounded-field"
+            className="-ml-1 flex min-h-touch min-w-touch touch-none items-center justify-center rounded-field sm:ml-0"
             disabled={isBusy}
           >
             <EditorIcon name="Grip" />
@@ -144,7 +176,7 @@ function StepRowView({
         )}
         {isSubStep ? (
           <span
-            className="mt-1 flex size-7 shrink-0 items-center justify-center text-muted-foreground"
+            className="mt-1.5 flex size-7 shrink-0 items-center justify-center text-muted-foreground"
             aria-hidden
           >
             →
@@ -152,7 +184,7 @@ function StepRowView({
         ) : (
           <span
             className={cn(
-              "mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-sm font-extrabold text-dog-foreground",
+              "mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md text-sm font-extrabold text-dog-foreground",
               dogColorClass((index % 6) + 1),
             )}
           >
@@ -162,23 +194,88 @@ function StepRowView({
         <button
           type="button"
           onClick={onEdit}
-          className="min-h-touch min-w-0 flex-1 space-y-2 rounded-field text-left"
+          className="min-h-touch min-w-0 flex-1 space-y-1 rounded-field py-1 text-left"
           aria-label={`${isReadOnly ? "Zobrazit" : "Upravit"} krok ${step.title}`}
         >
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="text-sm font-bold break-words">{step.title}</span>
-            <span className="ml-auto flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs">
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs">
               <EditorIcon name="Clock" />
               {step.durationMinutes ?? 0} min
             </span>
           </span>
-          {step.criterion && (
+          {step.criterion ? (
             <span className="flex items-start gap-1 text-label text-muted-foreground">
               <EditorIcon name="Target" />
-              Kritérium: {step.criterion}
+              <span className="line-clamp-1">Kritérium: {step.criterion}</span>
             </span>
-          )}
+          ) : step.instruction ? (
+            <span className="line-clamp-1 block text-label text-muted-foreground">
+              {step.instruction}
+            </span>
+          ) : null}
         </button>
+        {!isReadOnly && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0 rounded-field"
+                disabled={isBusy}
+                aria-label={`Akce pro krok ${step.title}`}
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="min-h-touch"
+                onSelect={onEdit}
+              >
+                <Pencil className="size-4" />
+                Upravit krok
+              </DropdownMenuItem>
+              {!isSubStep && onAddSubStep && (
+                <DropdownMenuItem
+                  className="min-h-touch"
+                  disabled={isBusy}
+                  onSelect={onAddSubStep}
+                >
+                  <GitBranch className="size-4" />
+                  Přidat dílčí krok
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                className="min-h-touch"
+                disabled={isBusy || !canMoveUp}
+                onSelect={onMoveUp}
+              >
+                <ChevronUp className="size-4" />
+                Posunout nahoru
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="min-h-touch"
+                disabled={isBusy || !canMoveDown}
+                onSelect={onMoveDown}
+              >
+                <ChevronDown className="size-4" />
+                Posunout dolů
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="min-h-touch"
+                variant="destructive"
+                disabled={isBusy}
+                onSelect={onDelete}
+              >
+                <Trash2 className="size-4" />
+                Odebrat krok…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </li>
   )
@@ -188,13 +285,18 @@ function StepForm({
   initial,
   isPending,
   onSave,
+  onDirtyChange,
   isReadOnly,
 }: {
   initial?: PlanBlock
   isPending: boolean
   onSave: (values: ExerciseFormValues) => void
+  onDirtyChange?: (isDirty: boolean) => void
   isReadOnly: boolean
 }) {
+  const [isInstructionOpen, setInstructionOpen] = useState(Boolean(initial?.instruction?.trim()))
+  const [isCriterionOpen, setCriterionOpen] = useState(Boolean(initial?.criterion?.trim()))
+  const pendingFocusRef = useRef<"instruction" | "criterion" | null>(null)
   const form = useForm<ExerciseFormValues>({
     resolver: zodResolver(exerciseFormSchema),
     defaultValues: {
@@ -204,6 +306,22 @@ function StepForm({
       durationMinutes: initial?.durationMinutes ?? 5,
     },
   })
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [isDirty, onDirtyChange])
+  const shouldShowInstruction = isInstructionOpen || Boolean(form.formState.errors.instruction)
+  const shouldShowCriterion = isCriterionOpen || Boolean(form.formState.errors.criterion)
+  const { setFocus } = form
+  useEffect(() => {
+    const fieldName = pendingFocusRef.current
+    if (!fieldName) return
+    pendingFocusRef.current = null
+    setFocus(fieldName)
+  }, [shouldShowInstruction, shouldShowCriterion, setFocus])
   return (
     <Form {...form}>
       <form
@@ -224,39 +342,8 @@ function StepForm({
                 <FormControl>
                   <Input
                     {...field}
+                    placeholder="např. Přivolání na píšťalku"
                     className="min-h-field rounded-field"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="instruction"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Instrukce</FormLabel>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    className="min-h-24 rounded-field"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="criterion"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Hotovo, když…</FormLabel>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    className="min-h-20 rounded-field"
                   />
                 </FormControl>
                 <FormMessage />
@@ -269,22 +356,124 @@ function StepForm({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Délka (minuty)</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))
-                    }
-                    type="number"
-                    min={0}
-                    max={480}
-                    className="min-h-field rounded-field"
-                  />
-                </FormControl>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isReadOnly &&
+                    DURATION_PRESETS.map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={field.value === preset}
+                        className={cn(
+                          "min-h-touch rounded-full px-3 text-xs font-bold",
+                          field.value === preset &&
+                            "bg-hero text-hero-foreground hover:bg-hero-accent hover:text-hero-foreground",
+                        )}
+                        onClick={() =>
+                          form.setValue("durationMinutes", preset, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        {preset} min
+                      </Button>
+                    ))}
+                  <FormControl>
+                    <Input
+                      {...field}
+                      onChange={(e) =>
+                        field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))
+                      }
+                      type="number"
+                      min={0}
+                      max={480}
+                      className="min-h-field w-24 rounded-field"
+                    />
+                  </FormControl>
+                </div>
                 <FormMessage />
               </FormItem>
             )}
           />
+          {shouldShowInstruction && (
+            <FormField
+              control={form.control}
+              name="instruction"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Instrukce</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="Jak krok provést a kdy psa odměnit…"
+                      className="min-h-24 rounded-field"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+          {shouldShowCriterion && (
+            <FormField
+              control={form.control}
+              name="criterion"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Hotovo, když…</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="např. Přiběhne na první povel do 3 s."
+                      className="min-h-20 rounded-field"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+          {!isReadOnly && (!shouldShowInstruction || !shouldShowCriterion) && (
+            <div className="flex flex-wrap gap-2">
+              {!shouldShowInstruction && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-touch rounded-full"
+                  onClick={() => {
+                    pendingFocusRef.current = "instruction"
+                    setInstructionOpen(true)
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Instrukce
+                </Button>
+              )}
+              {!shouldShowCriterion && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-touch rounded-full"
+                  onClick={() => {
+                    pendingFocusRef.current = "criterion"
+                    setCriterionOpen(true)
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Hotovo, když…
+                </Button>
+              )}
+            </div>
+          )}
+          {isReadOnly && !shouldShowInstruction && !shouldShowCriterion && (
+            <p className="text-sm text-muted-foreground">
+              Tento krok nemá doplněné instrukce ani kritérium.
+            </p>
+          )}
         </fieldset>
         {!isReadOnly && (
           <Button
@@ -308,12 +497,15 @@ export function SessionEditor({
   goal,
   isReadOnly,
   canSchedule = !isReadOnly,
+  viewerRole = "trainer",
   onBack,
   isScheduleRequested,
   onScheduleRequestHandled,
   hasSavedPlanChanges = false,
   onPlanSaved,
   onReturnToRecord,
+  onDirtyChange,
+  commands,
 }: {
   session: TrainingSession
   sessions: TrainingSession[]
@@ -321,15 +513,19 @@ export function SessionEditor({
   goal: DogGoal
   isReadOnly: boolean
   canSchedule?: boolean
+  viewerRole?: "owner" | "trainer"
   onBack: () => void
   isScheduleRequested?: boolean
   onScheduleRequestHandled?: () => void
   hasSavedPlanChanges?: boolean
   onPlanSaved?: () => void
   onReturnToRecord?: () => void
+  onDirtyChange?: (isDirty: boolean) => void
+  commands?: SessionCommands
 }) {
-  const client = useQueryClient()
+  const principleId = useId()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
+  const [isStepDirty, setStepDirty] = useState(false)
   const [parentForNew, setParentForNew] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<PlanBlock | null>(null)
   const [isLibraryOpen, setLibrary] = useState(false)
@@ -339,73 +535,25 @@ export function SessionEditor({
   const [title, setTitle] = useState(session.title)
   const [selected, setSelected] = useState<string[]>([])
   const [isLibraryBusy, setLibraryBusy] = useState(false)
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null)
   const libraryLock = useRef(false)
   const [libraryError, setLibraryError] = useState<string | null>(null)
-  const refresh = async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-      client.invalidateQueries({ queryKey: weekKeys.all }),
-    ])
-  }
-  const save = useMutation({
-    mutationFn: async (values: ExerciseFormValues) => {
-      if (step && step !== "new") await updatePlanBlock(step.id, values)
-      else {
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: { ...values, ...(parentForNew ? { parentId: parentForNew } : {}) },
-        })
-      }
-    },
-    onSuccess: async () => {
-      await refresh()
-      setStep(null)
-      setParentForNew(null)
-      onPlanSaved?.()
-    },
-    onError: () => toast.error("Krok se nepodařilo uložit. Změny zůstaly ve formuláři."),
-  })
-  const reorder = useMutation({
-    mutationFn: (ids: string[]) =>
-      api.put(`goal-trainings/${session.id}/steps/order`, { json: { ids } }),
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: () => toast.error("Pořadí se nepodařilo uložit."),
-  })
-  const remove = useMutation({
-    mutationFn: (id: string) => deletePlanBlock(id),
-    onSuccess: async () => {
-      await refresh()
-      setDeleting(null)
-      onPlanSaved?.()
-    },
-    onError: () => toast.error("Krok se nepodařilo odebrat."),
-  })
-  const rename = useMutation({
-    mutationFn: () => api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } }),
-    onSuccess: async () => {
-      await refresh()
-      setRenaming(false)
-      onPlanSaved?.()
-    },
-    onError: () => toast.error("Název se nepodařilo uložit."),
-  })
-  const pause = useMutation({
-    mutationFn: () =>
-      api.post(`goal-trainings/${session.id}/steps`, {
-        json: {
-          title: "Pauza",
-          instruction: "Nech psa odpočinout a nabídni mu vodu.",
-          criterion: "Pes je připravený pokračovat.",
-          durationMinutes: 2,
-        },
-      }),
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: () => toast.error("Pauzu se nepodařilo přidat."),
+  const [isPrincipleOpen, setPrincipleOpen] = useState(false)
+  const [desktopPanel, setDesktopPanel] = useState<"library" | "preview">(() =>
+    !isReadOnly && session.steps.length === 0 ? "library" : "preview",
+  )
+  const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+    session,
+    step,
+    parentForNew,
+    title,
+    setStepDirty,
+    setStep,
+    setParentForNew,
+    setDeleting,
+    setRenaming,
+    onPlanSaved,
+    commands,
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -415,6 +563,15 @@ export function SessionEditor({
   const roots = blocks.filter((block) => !block.parentId)
   const isBusy =
     save.isPending || remove.isPending || reorder.isPending || pause.isPending || isLibraryBusy
+  const isRenameDirty = isRenaming && title !== session.title
+  const hasUnsavedChanges =
+    (step !== null && isStepDirty && !save.isPending) || (isRenameDirty && !rename.isPending)
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges)
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [hasUnsavedChanges, onDirtyChange])
   const siblingsOf = (block: PlanBlock) =>
     blocks.filter((item) => (item.parentId ?? null) === (block.parentId ?? null))
   const moveSibling = (block: PlanBlock, delta: number) => {
@@ -438,6 +595,35 @@ export function SessionEditor({
   }
   const rootIndex = (block: PlanBlock) =>
     roots.findIndex((root) => root.id === (block.parentId ?? block.id))
+  const insertSingleTemplate = async (templateId: string) => {
+    if (libraryLock.current) return
+    const template = stepTemplates.find((t) => t.id === templateId)
+    if (!template) return
+    libraryLock.current = true
+    setLibrary(false)
+    setLibraryBusy(true)
+    setPendingTemplateId(templateId)
+    setLibraryError(null)
+    try {
+      const values = {
+        title: template.title,
+        instruction: template.instruction,
+        criterion: template.criterion,
+        durationMinutes: template.durationMinutes,
+      }
+      if (commands) await commands.addStep(session.id, values)
+      else await createSessionStep(session.id, values)
+      await refresh()
+      onPlanSaved?.()
+      toast.success(`Krok „${template.title}“ byl přidán`)
+    } catch {
+      setLibraryError("Krok z knihovny se nepodařilo vložit. Zkus to znovu.")
+    } finally {
+      setPendingTemplateId(null)
+      setLibraryBusy(false)
+      libraryLock.current = false
+    }
+  }
   const insertTemplates = async () => {
     if (libraryLock.current || !selected.length) return
     libraryLock.current = true
@@ -448,14 +634,14 @@ export function SessionEditor({
       for (const id of selected) {
         const template = stepTemplates.find((t) => t.id === id)
         if (!template) continue
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: {
-            title: template.title,
-            instruction: template.instruction,
-            criterion: template.criterion,
-            durationMinutes: template.durationMinutes,
-          },
-        })
+        const values = {
+          title: template.title,
+          instruction: template.instruction,
+          criterion: template.criterion,
+          durationMinutes: template.durationMinutes,
+        }
+        if (commands) await commands.addStep(session.id, values)
+        else await createSessionStep(session.id, values)
         inserted.add(id)
       }
       setLibrary(false)
@@ -477,6 +663,16 @@ export function SessionEditor({
     blocks.map((block) => ({ ...block, parentId: block.parentId ?? null })),
   )
   const sessionIndex = Math.max(1, sessions.findIndex((s) => s.id === session.id) + 1)
+  const principle = goal.principle?.trim()
+  const sessionMeta = [
+    `Trénink ${sessionIndex} z ${sessions.length}`,
+    dog.name,
+    goal.discipline,
+    goal.title !== session.title ? goal.title : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  const activeDesktopPanel = isReadOnly ? "preview" : desktopPanel
   return (
     <>
       {isLibraryOpen ? (
@@ -497,7 +693,7 @@ export function SessionEditor({
       ) : null}
       <div
         className={cn(
-          "mx-auto w-full max-w-2xl space-y-6 px-gutter py-6 lg:max-w-7xl lg:px-gutter-desktop",
+          "mx-auto w-full max-w-2xl space-y-6 px-gutter py-6 lg:max-w-5xl lg:px-gutter-desktop",
           isLibraryOpen && "hidden lg:block",
         )}
       >
@@ -512,14 +708,30 @@ export function SessionEditor({
             <EditorIcon name="ChevL" />
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-extrabold tracking-tight break-words lg:text-title">
-              Tvorba tréninku
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {[dog.name, goal.discipline, goal.title, `Trénink ${sessionIndex}`]
-                .filter(Boolean)
-                .join(" › ")}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <h1 className="min-w-0 text-xl font-extrabold tracking-tight break-words lg:text-title">
+                {session.title}
+              </h1>
+              {!isReadOnly && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 rounded-field text-muted-foreground"
+                  aria-label="Upravit název tréninku"
+                  onClick={() => {
+                    setTitle(session.title)
+                    setRenaming(true)
+                  }}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+              )}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">{sessionMeta}</p>
+              {isReadOnly && <StatusChip tone="muted">Pouze ke čtení</StatusChip>}
+            </div>
           </div>
           <div className="hidden items-center gap-2 lg:flex">
             <Button
@@ -530,14 +742,16 @@ export function SessionEditor({
               <EditorIcon name="Eye1" />
               Náhled
             </Button>
-            <Button
-              size="lg"
-              disabled={!canSchedule || !blocks.length || isBusy}
-              onClick={() => setSchedule(true)}
-            >
-              <EditorIcon name="Cal" />
-              Naplánovat
-            </Button>
+            {(canSchedule || isReadOnly) && (
+              <Button
+                size="lg"
+                disabled={!canSchedule || !blocks.length || isBusy}
+                onClick={() => setSchedule(true)}
+              >
+                <EditorIcon name="Cal" />
+                Naplánovat
+              </Button>
+            )}
           </div>
         </header>
         {onReturnToRecord && (
@@ -547,136 +761,182 @@ export function SessionEditor({
           />
         )}
 
-        <div
-          className={cn(
-            "grid gap-5 lg:items-start",
-            isReadOnly
-              ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,18.75rem)]"
-              : "lg:grid-cols-[minmax(0,18.75rem)_minmax(0,1fr)_minmax(0,18.75rem)]",
-          )}
-        >
-          {!isReadOnly && (
-            <aside className="hidden min-h-[32rem] lg:block">
-              <StepLibraryScreen
-                variant="panel"
-                selected={selected}
-                onSelectedChange={setSelected}
-                isPending={isLibraryBusy}
-                error={libraryError}
-                onInsert={() => void insertTemplates()}
-                onBack={() => undefined}
-                onCreate={() => openNew()}
-              />
-            </aside>
-          )}
-
-          <div className="min-w-0 space-y-6">
-            <div className="space-y-1">
-              <p className="text-label font-bold text-muted-foreground">Název tréninku</p>
-              <h2 className="text-section font-extrabold tracking-tight break-words">
-                {session.title}
-              </h2>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <StatusChip tone="success">{dog.name}</StatusChip>
-                {goal.discipline && <StatusChip tone="muted">{goal.discipline}</StatusChip>}
-              </div>
-            </div>
-            <section className="space-y-2 rounded-card bg-accent p-4">
-              <h2 className="text-label font-bold text-muted-foreground">Princip tréninku</h2>
-              <p className="leading-relaxed whitespace-pre-wrap">
-                {goal.principle?.trim() ? goal.principle : "Princip zatím není doplněný."}
-              </p>
-            </section>
-            {isReadOnly && <StatusChip tone="muted">Pouze ke čtení</StatusChip>}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1 space-y-5">
+            {principle && (
+              <section className="rounded-card bg-accent px-4 py-3">
+                <button
+                  type="button"
+                  aria-expanded={isPrincipleOpen}
+                  aria-controls={principleId}
+                  onClick={() => setPrincipleOpen((isOpen) => !isOpen)}
+                  className="-my-1.5 flex min-h-touch w-full items-center justify-between gap-3 rounded-field text-left"
+                >
+                  <span className="text-label font-bold text-muted-foreground">Princip cíle</span>
+                  {isPrincipleOpen ? (
+                    <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                </button>
+                <p
+                  id={principleId}
+                  className={cn(
+                    "mt-0.5 text-sm leading-relaxed text-foreground",
+                    isPrincipleOpen ? "whitespace-pre-wrap" : "line-clamp-1",
+                  )}
+                >
+                  {principle}
+                </p>
+              </section>
+            )}
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-section font-extrabold">
                   Kroky tréninku · {blocks.length} · {totalMinutes} min
                 </h2>
-                {!isReadOnly && (
-                  <p className="text-xs text-muted-foreground">
-                    Podrž a přetáhni, nebo na úchytu mezerník a šipky
-                  </p>
+                {!isReadOnly && roots.length >= 2 && (
+                  <p className="text-xs text-muted-foreground">Pořadí změníš přetažením</p>
                 )}
               </div>
               {blocks.length ? (
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={drag}
-                >
-                  <SortableContext
-                    items={roots.map((s) => s.id)}
-                    strategy={verticalListSortingStrategy}
+                <>
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={drag}
                   >
-                    <ol className="space-y-3">
-                      {blocks.map((b) => (
-                        <StepRow
-                          key={b.id}
-                          step={b}
-                          index={Math.max(0, rootIndex(b))}
-                          isReadOnly={isReadOnly}
-                          isBusy={isBusy}
-                          onEdit={() => setStep(b)}
-                        />
-                      ))}
-                    </ol>
-                  </SortableContext>
-                </DndContext>
+                    <SortableContext
+                      items={roots.map((s) => s.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <ol className="space-y-2.5">
+                        {blocks.map((b) => {
+                          const siblings = siblingsOf(b)
+                          const siblingIndex = siblings.findIndex((item) => item.id === b.id)
+                          return (
+                            <StepRow
+                              key={b.id}
+                              step={b}
+                              index={Math.max(0, rootIndex(b))}
+                              isReadOnly={isReadOnly}
+                              isBusy={isBusy}
+                              canDrag={roots.length >= 2}
+                              canMoveUp={siblingIndex > 0}
+                              canMoveDown={siblingIndex >= 0 && siblingIndex < siblings.length - 1}
+                              onEdit={() => setStep(b)}
+                              onMoveUp={() => moveSibling(b, -1)}
+                              onMoveDown={() => moveSibling(b, 1)}
+                              onAddSubStep={b.parentId ? undefined : () => openNew(b.id)}
+                              onDelete={() => setDeleting(b)}
+                            />
+                          )
+                        })}
+                      </ol>
+                    </SortableContext>
+                  </DndContext>
+                  {!isReadOnly && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={isBusy}
+                        onClick={() => openNew()}
+                      >
+                        <Plus className="size-4" />
+                        Nový krok
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="bg-card lg:hidden"
+                        disabled={isBusy}
+                        onClick={() => setLibrary(true)}
+                      >
+                        <EditorIcon name="Book" />Z knihovny
+                      </Button>
+                      {activeDesktopPanel !== "library" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="hidden bg-card lg:inline-flex"
+                          disabled={isBusy}
+                          onClick={() => setDesktopPanel("library")}
+                        >
+                          <BookOpen className="size-4" />Z knihovny
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="bg-card"
+                        disabled={isBusy}
+                        onClick={() => pause.mutate()}
+                      >
+                        <EditorIcon name="Pause" />
+                        Pauza
+                      </Button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <EmptyState
                   icon={Target}
+                  titleAs="p"
                   title="Trénink zatím nemá kroky"
-                  description="Přidej vlastní krok nebo použij vzor z knihovny."
+                  description={
+                    isReadOnly
+                      ? "Tento trénink neobsahuje žádné kroky."
+                      : "Přidej první vlastní krok nebo vlož hotový vzor z knihovny."
+                  }
+                  action={
+                    !isReadOnly ? (
+                      <Button
+                        type="button"
+                        size="lg"
+                        className="w-full"
+                        disabled={isBusy}
+                        onClick={() => openNew()}
+                      >
+                        <Plus className="size-4" />
+                        Nový krok
+                      </Button>
+                    ) : undefined
+                  }
+                  secondaryAction={
+                    !isReadOnly ? (
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="rounded-full bg-card lg:hidden"
+                          disabled={isBusy}
+                          onClick={() => setLibrary(true)}
+                        >
+                          <EditorIcon name="Book" />Z knihovny
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="rounded-full bg-card"
+                          disabled={isBusy}
+                          onClick={() => pause.mutate()}
+                        >
+                          <EditorIcon name="Pause" />
+                          Pauza
+                        </Button>
+                      </div>
+                    ) : undefined
+                  }
                 />
               )}
-              {!isReadOnly && (
-                <div className="space-y-3 rounded-card border border-dashed border-border p-4">
-                  <h3 className="flex items-center gap-3 font-bold">
-                    <Button
-                      type="button"
-                      size="icon"
-                      className="rounded-field"
-                      aria-label="Přidat vlastní krok"
-                      disabled={isBusy}
-                      onClick={() => openNew()}
-                    >
-                      <EditorIcon name="Plus" />
-                    </Button>
-                    Přidat krok
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 rounded-full bg-card px-2.5 text-xs lg:hidden"
-                      disabled={isBusy}
-                      onClick={() => setLibrary(true)}
-                    >
-                      <EditorIcon name="Book" />Z knihovny
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 rounded-full bg-card px-2.5 text-xs"
-                      disabled={isBusy}
-                      onClick={() => openNew()}
-                    >
-                      <EditorIcon name="Edit" />
-                      Nový krok
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 rounded-full bg-card px-2.5 text-xs"
-                      disabled={isBusy}
-                      onClick={() => pause.mutate()}
-                    >
-                      <EditorIcon name="Pause" />
-                      Pauza
-                    </Button>
-                  </div>
-                </div>
-              )}
             </section>
-            <div className="grid grid-cols-2 gap-3 lg:hidden">
+            <div
+              className={cn(
+                "grid gap-3 lg:hidden",
+                canSchedule || isReadOnly ? "grid-cols-2" : "grid-cols-1",
+              )}
+            >
               <Button
                 size="lg"
                 variant="outline"
@@ -685,46 +945,95 @@ export function SessionEditor({
                 <EditorIcon name="Eye1" />
                 Náhled
               </Button>
-              <Button
-                size="lg"
-                disabled={!canSchedule || !blocks.length || isBusy}
-                onClick={() => setSchedule(true)}
-              >
-                <EditorIcon name="Cal" />
-                Naplánovat
-              </Button>
+              {(canSchedule || isReadOnly) && (
+                <Button
+                  size="lg"
+                  disabled={!canSchedule || !blocks.length || isBusy}
+                  onClick={() => setSchedule(true)}
+                >
+                  <EditorIcon name="Cal" />
+                  Naplánovat
+                </Button>
+              )}
             </div>
-            {!isReadOnly && (
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={() => {
-                  setTitle(session.title)
-                  setRenaming(true)
-                }}
-              >
-                Upravit název tréninku
-              </Button>
-            )}
           </div>
 
-          <div className="hidden lg:block">
-            <SessionOwnerPreview
-              dog={dog}
-              goal={goal}
-              session={session}
-              sessionIndex={sessionIndex}
-              sessionsTotal={sessions.length}
-              steps={walkSteps}
-              onStart={() => setPreview(true)}
-            />
+          <div className="hidden w-context shrink-0 flex-col gap-3 lg:flex">
+            {!isReadOnly && (
+              <div
+                className="grid grid-cols-2 gap-1 rounded-card bg-secondary p-1"
+                role="group"
+                aria-label="Boční panel editoru"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={activeDesktopPanel === "library"}
+                  className={cn(
+                    "min-h-touch rounded-field text-xs font-bold",
+                    activeDesktopPanel === "library" &&
+                      "bg-hero text-hero-foreground hover:bg-hero-accent hover:text-hero-foreground",
+                  )}
+                  onClick={() => setDesktopPanel("library")}
+                >
+                  <BookOpen className="size-4" />
+                  Knihovna
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={activeDesktopPanel === "preview"}
+                  className={cn(
+                    "min-h-touch rounded-field text-xs font-bold",
+                    activeDesktopPanel === "preview" &&
+                      "bg-hero text-hero-foreground hover:bg-hero-accent hover:text-hero-foreground",
+                  )}
+                  onClick={() => setDesktopPanel("preview")}
+                >
+                  <Eye className="size-4" />
+                  Živý náhled
+                </Button>
+              </div>
+            )}
+            {activeDesktopPanel === "library" ? (
+              <aside aria-label="Knihovna kroků">
+                <StepLibraryScreen
+                  variant="panel"
+                  shouldHideHeader
+                  selected={selected}
+                  onSelectedChange={setSelected}
+                  isPending={isLibraryBusy}
+                  pendingTemplateId={pendingTemplateId}
+                  error={isLibraryOpen ? null : libraryError}
+                  onQuickAdd={(id) => void insertSingleTemplate(id)}
+                  onInsert={() => void insertTemplates()}
+                  onBack={() => undefined}
+                  onCreate={() => openNew()}
+                />
+              </aside>
+            ) : (
+              <SessionOwnerPreview
+                dog={dog}
+                goal={goal}
+                session={session}
+                sessionIndex={sessionIndex}
+                sessionsTotal={sessions.length}
+                steps={walkSteps}
+                viewerRole={viewerRole}
+                onStart={() => setPreview(true)}
+              />
+            )}
           </div>
         </div>
 
         <EditorSheet
           isOpen={step !== null}
+          isDirty={isStepDirty && !save.isPending}
           onOpenChange={(isOpen) => {
             if (!isOpen && !save.isPending) {
+              setStepDirty(false)
               setStep(null)
               setParentForNew(null)
             }
@@ -750,6 +1059,7 @@ export function SessionEditor({
               initial={step === "new" ? undefined : step}
               isPending={save.isPending}
               onSave={(values) => save.mutate(values)}
+              onDirtyChange={setStepDirty}
               isReadOnly={isReadOnly}
             />
           )}
@@ -800,10 +1110,7 @@ export function SessionEditor({
                 variant="ghost"
                 className="text-destructive"
                 disabled={isBusy}
-                onClick={() => {
-                  setDeleting(step)
-                  setStep(null)
-                }}
+                onClick={() => setDeleting(step)}
               >
                 Odebrat krok…
               </Button>
@@ -818,7 +1125,6 @@ export function SessionEditor({
               : `Krok „${deleting?.title ?? ""}“ zmizí z tohoto tréninku. Tuto akci nelze vrátit.`
           }
           confirmLabel="Odebrat krok"
-          trigger={<span />}
           isOpen={deleting !== null}
           onOpenChange={(isOpen) => {
             if (!isOpen) setDeleting(null)
@@ -838,7 +1144,10 @@ export function SessionEditor({
         )}
         <EditorSheet
           isOpen={isRenaming}
-          onOpenChange={setRenaming}
+          isDirty={isRenameDirty && !rename.isPending}
+          onOpenChange={(isOpen) => {
+            if (!rename.isPending) setRenaming(isOpen)
+          }}
           title="Název tréninku"
           description={goal.title}
         >

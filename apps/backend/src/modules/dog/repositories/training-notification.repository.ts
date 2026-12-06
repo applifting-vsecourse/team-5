@@ -25,6 +25,7 @@ export class TrainingNotificationRepository {
             id: true,
             name: true,
             ownerId: true,
+            isArchived: true,
             owner: { select: userSelect },
             shares: {
               select: {
@@ -116,7 +117,15 @@ export class TrainingNotificationRepository {
             id: true,
             title: true,
             dogId: true,
-            dog: { select: { id: true, name: true } },
+            dog: {
+              select: {
+                id: true,
+                name: true,
+                ownerId: true,
+                isArchived: true,
+                shares: { select: { trainerId: true } },
+              },
+            },
           },
         },
         pendingEvents: {

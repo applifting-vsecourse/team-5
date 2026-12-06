@@ -21,6 +21,18 @@ export class ClientRepository {
       await tx.trainerNote.deleteMany({
         where: { trainerId, clientId },
       });
+      await tx.handledRecord.deleteMany({
+        where: {
+          trainerId,
+          workoutLog: { dog: { ownerId: clientId } },
+        },
+      });
+      await tx.trainingEmailNotification.deleteMany({
+        where: {
+          recipientId: trainerId,
+          workoutLog: { dog: { ownerId: clientId } },
+        },
+      });
       return true;
     });
   }

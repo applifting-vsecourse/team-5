@@ -96,6 +96,16 @@ export class TrainingNotificationService
           continue;
         }
 
+        const dog = row.workoutLog.dog;
+        const canSee =
+          row.recipientId === dog.ownerId ||
+          (!dog.isArchived &&
+            dog.shares.some((share) => share.trainerId === row.recipientId));
+        if (!canSee) {
+          await this.repository.clearEvents(row.id, eventIds);
+          continue;
+        }
+
         const items: TrainingNotificationItem[] = row.pendingEvents.map(
           (event) => ({
             kind: event.kind,
@@ -176,7 +186,9 @@ export class TrainingNotificationService
 
     const recipients = (
       isOwnerActing
-        ? context.dog.shares.map((share) => share.trainer)
+        ? context.dog.isArchived
+          ? []
+          : context.dog.shares.map((share) => share.trainer)
         : [context.dog.owner]
     ).filter(
       (recipient) =>

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 
+import { toastApiError } from "@/lib/api-errors"
 import { weekKeys } from "@/lib/weekKeys"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
@@ -25,9 +25,12 @@ export function useReorderPlanBlocks(goalId: string) {
       queryClient.setQueryData(queryKey, Array.isArray(input) ? input : input.optimistic)
       return { previous }
     },
-    onError: (_error, _input, context) => {
+    onError: (error, _input, context) => {
       queryClient.setQueryData(queryKey, context?.previous)
-      toast.error("Pořadí se nepodařilo uložit. Zkuste to prosím znovu.")
+      toastApiError(error, "Pořadí se nepodařilo uložit. Zkuste to prosím znovu.", {
+        queryClient,
+        refresh: [queryKey],
+      })
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey })

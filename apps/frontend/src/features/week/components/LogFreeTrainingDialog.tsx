@@ -1,7 +1,5 @@
 import { useRef, useState } from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -22,42 +20,21 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api-client"
 import { todayCalendarDate } from "@/lib/calendarDate"
-import { dogKeys } from "@/lib/dogKeys"
-import { weekKeys } from "@/lib/weekKeys"
+
+import { useLogFreeTraining } from "@/features/week/hooks/useLogFreeTraining"
 
 type DogOption = { id: string; name: string }
 
 function FreeTrainingForm({ dogs, onSaved }: { dogs: DogOption[]; onSaved: () => void }) {
-  const client = useQueryClient()
   const locked = useRef(false)
   const [dogId, setDogId] = useState(dogs[0]?.id ?? "")
   const [title, setTitle] = useState("")
   const [date, setDate] = useState(todayCalendarDate())
   const [rate, setRate] = useState("")
   const [note, setNote] = useState("")
-  const save = useMutation({
-    mutationFn: () =>
-      api.post(`dogs/${dogId}/activities`, {
-        json: {
-          title: title.trim(),
-          completedAt: new Date(`${date}T12:00:00`).toISOString(),
-          ...(rate !== "" ? { successRate: Number(rate) } : {}),
-          ...(note.trim() ? { note: note.trim() } : {}),
-        },
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: dogKeys.all }),
-        client.invalidateQueries({ queryKey: weekKeys.all }),
-      ])
-      toast.success("Trénink je zapsaný.")
-      onSaved()
-    },
-    onSettled: () => {
-      locked.current = false
-    },
+  const save = useLogFreeTraining(onSaved, () => {
+    locked.current = false
   })
   return (
     <form
@@ -66,7 +43,7 @@ function FreeTrainingForm({ dogs, onSaved }: { dogs: DogOption[]; onSaved: () =>
         event.preventDefault()
         if (!dogId || !title.trim() || !date || date > todayCalendarDate() || locked.current) return
         locked.current = true
-        save.mutate()
+        save.mutate({ dogId, title, date, rate, note })
       }}
     >
       <fieldset

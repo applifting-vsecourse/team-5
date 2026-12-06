@@ -6,11 +6,42 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
 
-import { EditGoalPage } from "./GoalEditorPage"
+import { EditGoalPage, NewGoalPage } from "./GoalEditorPage"
 
-const { navigate, save } = vi.hoisted(() => ({ navigate: vi.fn(), save: vi.fn() }))
+type BlockerOptions = {
+  shouldBlockFn: () => boolean
+  enableBeforeUnload?: boolean | (() => boolean)
+}
+
+type BlockerState = {
+  status: "idle" | "blocked"
+  lastOptions: BlockerOptions | null
+}
+
+const { navigate, save, createGoalMock, blockerState, blockerProceed, blockerReset } = vi.hoisted(
+  () => {
+    const state: BlockerState = {
+      status: "idle",
+      lastOptions: null,
+    }
+    return {
+      navigate: vi.fn(),
+      save: vi.fn(),
+      createGoalMock: vi.fn(),
+      blockerState: state,
+      blockerProceed: vi.fn(),
+      blockerReset: vi.fn(),
+    }
+  },
+)
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useBlocker: (options: BlockerOptions) => {
+    blockerState.lastOptions = options
+    return blockerState.status === "blocked"
+      ? { status: "blocked", proceed: blockerProceed, reset: blockerReset }
+      : { status: "idle", proceed: undefined, reset: undefined }
+  },
   Link: ({
     to,
     params,
@@ -38,9 +69,19 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/features/dog/hooks/useUpdateGoal", () => ({
   useUpdateGoal: () => ({ mutateAsync: save, isPending: false }),
 }))
+vi.mock("@/features/dog/hooks/useCreateGoal", () => ({
+  useCreateGoal: () => ({ mutate: createGoalMock, isPending: false }),
+}))
 vi.mock("./EditorSheet", () => ({
-  EditorSheet: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
-    isOpen ? <section>{children}</section> : null,
+  EditorSheet: ({
+    isOpen,
+    isDirty,
+    children,
+  }: {
+    isOpen: boolean
+    isDirty?: boolean
+    children: ReactNode
+  }) => (isOpen ? <section data-dirty={String(Boolean(isDirty))}>{children}</section> : null),
 }))
 
 function mount(returnToActivityId?: string) {
@@ -87,6 +128,8 @@ describe("save and schedule goal", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     save.mockResolvedValue({})
+    blockerState.status = "idle"
+    blockerState.lastOptions = null
   })
   it("saves before opening a non-archived training with the schedule flag", async () => {
     const user = userEvent.setup()
@@ -138,8 +181,15 @@ describe("save and schedule goal", () => {
     const user = userEvent.setup()
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     const { api } = await import("@/lib/api-client")
-    const patch = vi.spyOn(api, "patch").mockResolvedValue({
-      json: () => Promise.resolve({}),
+    const patch = vi.spyOn(api, "patch").mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          id: "s2",
+          goalId: "goal",
+          title: "Nový trénink",
+          position: 1,
+          isArchived: true,
+        }),
     } as never)
     client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
     client.setQueryData(dogKeys.goal("goal"), {
@@ -174,12 +224,18 @@ describe("save and schedule goal", () => {
         />
       </QueryClientProvider>,
     )
-    await user.click(screen.getByRole("button", { name: "Odstranit trénink Nový trénink" }))
+    await user.click(screen.getByRole("button", { name: "Další akce pro trénink Nový trénink" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Odstranit trénink…" }))
     await user.click(screen.getByRole("button", { name: "Odstranit trénink" }))
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("goal-trainings/s2", { json: { isArchived: true } }),
     )
     patch.mockRestore()
+  })
+  it("hides the goal principle box when no principle is filled", () => {
+    mount()
+    expect(screen.queryByText("Princip cíle")).not.toBeInTheDocument()
+    expect(screen.queryByText("Princip zatím není doplněný.")).not.toBeInTheDocument()
   })
   it("preserves zaznam param when saving and scheduling", async () => {
     const user = userEvent.setup()
@@ -231,7 +287,7 @@ describe("save and schedule goal", () => {
         />
       </QueryClientProvider>,
     )
-    expect(screen.getByRole("heading", { name: "Tvorba tréninku" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "V parku" })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Zpět na cíl" }))
     expect(onSessionChange).toHaveBeenCalledWith(undefined)
     rerender(
@@ -245,6 +301,57 @@ describe("save and schedule goal", () => {
       </QueryClientProvider>,
     )
     expect(screen.getByRole("heading", { name: "Přivolání" })).toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: "Tvorba tréninku" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "V parku" })).not.toBeInTheDocument()
+  })
+
+  it("blocks navigation when editing a goal with unsaved changes and allows it after save", async () => {
+    const user = userEvent.setup()
+    mount()
+
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(false)
+
+    await user.click(screen.getByRole("button", { name: "Upravit cíl" }))
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(false)
+
+    await user.type(screen.getByLabelText("Název cíle"), " v lese")
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(true)
+    const beforeUnload = blockerState.lastOptions?.enableBeforeUnload
+    expect(typeof beforeUnload === "function" ? beforeUnload() : beforeUnload).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Uložit a naplánovat" }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(false)
+  })
+
+  it("blocks navigation on NewGoalPage when dirty and allows navigation after creating", async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
+    createGoalMock.mockImplementation(
+      (_values: unknown, options?: { onSuccess?: (g: { id: string }) => void }) => {
+        options?.onSuccess?.({ id: "goal-new" })
+      },
+    )
+
+    render(
+      <QueryClientProvider client={client}>
+        <NewGoalPage dogId="dog" />
+      </QueryClientProvider>,
+    )
+
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(false)
+
+    await user.type(screen.getByLabelText("Název cíle"), "Nový cíl")
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Vytvořit cíl" }))
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({
+        to: "/dogs/$dogId/goals/$goalId",
+        params: { dogId: "dog", goalId: "goal-new" },
+        replace: true,
+      }),
+    )
+    expect(blockerState.lastOptions?.shouldBlockFn()).toBe(false)
   })
 })

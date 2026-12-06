@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { toast } from "sonner"
 
 import { DesignIcon } from "@/components/DesignIcon"
 import { EditorIcon } from "@/components/EditorIcon"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { ReadReplyReceipt } from "@/components/UnreadReplies"
-import { api } from "@/lib/api-client"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -18,8 +15,11 @@ import {
   type ConversationDetail,
 } from "@/lib/conversations"
 import { dogColorClass } from "@/lib/dogColors"
-import { dogKeys } from "@/lib/dogKeys"
+import { useMarkRecordHandled } from "@/lib/useMarkRecordHandled"
 import { cn } from "@/lib/utils"
+
+import { ReadReplyReceipt } from "@/features/dog/components/ReadReplyReceipt"
+import { useSendTrainingMessage } from "@/features/dog/hooks/useSendTrainingMessage"
 
 const QUICK_REPLIES = ["👍 Díky!", "Zkusíme zítra", "Mám otázku"] as const
 
@@ -180,23 +180,10 @@ function ThreadComposer({
   activityId: string
   currentUserId?: string | null
 }) {
-  const client = useQueryClient()
   const detail = useQuery(conversationQueryOptions(activityId))
   const [text, setText] = useState("")
-  const send = useMutation({
-    mutationFn: () =>
-      api.post(`activities/${activityId}/messages`, { json: { text: text.trim() } }),
-    onSuccess: async () => {
-      setText("")
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
-        client.invalidateQueries({ queryKey: ["training-updates"] }),
-        client.invalidateQueries({ queryKey: ["unread-training-replies"] }),
-        client.invalidateQueries({ queryKey: dogKeys.all }),
-      ])
-    },
-    onError: () => toast.error("Zprávu se nepodařilo odeslat. Text zůstal rozepsaný."),
-  })
+  const send = useSendTrainingMessage(activityId, () => setText(""))
+  const markHandled = useMarkRecordHandled()
   const messages = detail.data?.messages ?? []
   const replyRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -253,6 +240,23 @@ function ThreadComposer({
         })}
       </ol>
       {!messages.length && <p className="text-sm text-muted-foreground">Zatím žádná zpráva.</p>}
+      {detail.data?.awaitingReaction && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-field bg-warning p-3 text-warning-foreground">
+          <p className="min-w-0 flex-1 text-sm font-semibold">
+            Psovod čeká na vaši reakci. Odpovězte, nebo záznam označte jako vyřízený.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 bg-card font-bold text-foreground"
+            disabled={markHandled.isPending}
+            onClick={() => markHandled.mutate(activityId)}
+          >
+            {markHandled.isPending ? "Ukládám…" : "Vyřízeno"}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {QUICK_REPLIES.map((reply) => (
           <Button
@@ -271,7 +275,7 @@ function ThreadComposer({
         className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault()
-          if (text.trim() && !send.isPending) send.mutate()
+          if (text.trim() && !send.isPending) send.mutate(text)
         }}
       >
         <Textarea

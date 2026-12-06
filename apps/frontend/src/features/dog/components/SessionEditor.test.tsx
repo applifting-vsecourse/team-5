@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from "react"
+import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -9,6 +9,7 @@ import { api } from "@/lib/api-client"
 import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
 
+import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 
 vi.mock("@/lib/api-client", () => ({
@@ -17,13 +18,23 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("./EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
+    isDirty,
     title,
     children,
   }: {
     isOpen: boolean
+    isDirty?: boolean
     title: string
     children: ReactNode
-  }) => (isOpen ? <section aria-label={title}>{children}</section> : null),
+  }) =>
+    isOpen ? (
+      <section
+        aria-label={title}
+        data-dirty={String(Boolean(isDirty))}
+      >
+        {children}
+      </section>
+    ) : null,
 }))
 vi.mock("./SessionScheduleSheet", () => ({
   SessionScheduleSheet: ({
@@ -77,6 +88,7 @@ const mount = (
   options: {
     session?: TrainingSession
     sessions?: TrainingSession[]
+    commands?: SessionCommands
   } = {},
 ) => {
   const activeSession = options.session ?? session
@@ -94,6 +106,7 @@ const mount = (
         dog={dog}
         goal={goal}
         isReadOnly={isReadOnly}
+        commands={options.commands}
         onBack={vi.fn()}
       />
     </QueryClientProvider>,
@@ -103,15 +116,52 @@ const mount = (
 describe("training editor", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(api.post).mockResolvedValue({} as never)
+    vi.mocked(api.post).mockReturnValue({
+      json: () => Promise.resolve(aStep("saved", "Krok")),
+    } as never)
   })
-  it("saves a new step under the selected training with its criterion and duration", async () => {
+  it("saves a template step through commands and leaves the goal API alone", async () => {
+    const user = userEvent.setup()
+    const saveStep = vi.fn().mockResolvedValue(undefined)
+    const addStep = vi.fn().mockResolvedValue(undefined)
+    const commands = {
+      saveStep,
+      reorderSteps: vi.fn(),
+      deleteStep: vi.fn(),
+      renameSession: vi.fn(),
+      addStep,
+    } satisfies SessionCommands
+    mount(false, { commands })
+    await user.click(screen.getByRole("button", { name: "Nový krok" }))
+    await user.type(screen.getByLabelText("Název kroku"), "Návrat")
+    await user.click(screen.getByRole("button", { name: "Přidat krok" }))
+    await waitFor(() => expect(saveStep).toHaveBeenCalled())
+    await user.click(screen.getByRole("button", { name: /Přivolání na píšťalku/ }))
+    await waitFor(() =>
+      expect(addStep).toHaveBeenCalledWith(
+        "session-2",
+        expect.objectContaining({ title: "Přivolání na píšťalku", durationMinutes: 8 }),
+      ),
+    )
+    expect(api.post).not.toHaveBeenCalled()
+  })
+  it("saves a new step with duration preset and progressively disclosed instruction and criterion", async () => {
     const user = userEvent.setup()
     mount()
     await user.click(screen.getByRole("button", { name: "Nový krok" }))
+    expect(screen.queryByLabelText("Instrukce")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Hotovo, když…")).not.toBeInTheDocument()
+
     await user.type(screen.getByLabelText("Název kroku"), "Návrat")
-    await user.type(screen.getByLabelText("Instrukce"), "Odměň u nohy")
-    await user.type(screen.getByLabelText("Hotovo, když…"), "Vrátí se na první povel")
+    await user.click(screen.getByRole("button", { name: "10 min" }))
+    await user.click(screen.getByRole("button", { name: "Instrukce" }))
+    const instructionInput = screen.getByLabelText("Instrukce")
+    expect(instructionInput).toHaveFocus()
+    await user.type(instructionInput, "Odměň u nohy")
+    await user.click(screen.getByRole("button", { name: "Hotovo, když…" }))
+    const criterionInput = screen.getByLabelText("Hotovo, když…")
+    expect(criterionInput).toHaveFocus()
+    await user.type(criterionInput, "Vrátí se na první povel")
     await user.click(screen.getByRole("button", { name: "Přidat krok" }))
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
@@ -119,13 +169,32 @@ describe("training editor", () => {
           title: "Návrat",
           instruction: "Odměň u nohy",
           criterion: "Vrátí se na první povel",
-          durationMinutes: 5,
+          durationMinutes: 10,
         },
       }),
     )
   })
+  it("shows existing instruction and criterion immediately when editing a step", async () => {
+    const user = userEvent.setup()
+    const withDetail: TrainingSession = {
+      ...session,
+      steps: [
+        {
+          ...aStep("s1", "Přivolání"),
+          instruction: "Zavolej jednou.",
+          criterion: "Přiběhne do 3 s.",
+        },
+      ],
+    }
+    mount(false, { session: withDetail })
+    await user.click(screen.getByRole("button", { name: "Upravit krok Přivolání" }))
+    expect(screen.getByLabelText("Instrukce")).toHaveValue("Zavolej jednou.")
+    expect(screen.getByLabelText("Hotovo, když…")).toHaveValue("Přiběhne do 3 s.")
+  })
   it("keeps entered values after a failed save", async () => {
-    vi.mocked(api.post).mockRejectedValueOnce(new Error("Offline"))
+    vi.mocked(api.post).mockReturnValueOnce({
+      json: () => Promise.reject(new Error("Offline")),
+    } as never)
     const user = userEvent.setup()
     mount()
     await user.click(screen.getByRole("button", { name: "Nový krok" }))
@@ -134,17 +203,34 @@ describe("training editor", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     expect(screen.getByLabelText("Název kroku")).toHaveValue("Návrat")
   })
-  it("copies templates into this training and retries only templates that failed", async () => {
-    vi.mocked(api.post)
-      .mockResolvedValueOnce({} as never)
-      .mockRejectedValueOnce(new Error("Offline"))
-      .mockResolvedValue({} as never)
+  it("adds a template with a single click from the desktop library panel", async () => {
     const user = userEvent.setup()
     mount()
-    // Desktop library is always mounted (jsdom ignores Tailwind `hidden`); pick the first match.
+    // Empty training defaults the desktop panel to the library with single-click insert.
+    await user.click(screen.getByRole("button", { name: /Přivolání na píšťalku/ }))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
+        json: {
+          title: "Přivolání na píšťalku",
+          instruction: "Zapískej jednou. Jakmile pes přiběhne, odměň ho u nohy.",
+          criterion: "Přiběhne do 3 s na 10 m",
+          durationMinutes: 8,
+        },
+      }),
+    )
+  })
+  it("copies templates in mobile library multiselect and retries only templates that failed", async () => {
+    vi.mocked(api.post)
+      .mockReturnValueOnce({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
+      .mockReturnValueOnce({ json: () => Promise.reject(new Error("Offline")) } as never)
+      .mockReturnValue({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
+    const user = userEvent.setup()
+    mount()
+    await user.click(screen.getAllByRole("button", { name: "Z knihovny" })[0]!)
+    expect(screen.queryByRole("button", { name: "+ Přidat do tréninku" })).not.toBeInTheDocument()
     await user.click(screen.getAllByRole("button", { name: /Přivolání na píšťalku/ })[0]!)
     await user.click(screen.getAllByRole("button", { name: /Přivolání od jiného psa/ })[0]!)
-    await user.click(screen.getAllByRole("button", { name: "+ Přidat do tréninku" })[0]!)
+    await user.click(screen.getByRole("button", { name: "+ Přidat do tréninku" }))
     await screen.findByRole("alert")
     expect(api.post).toHaveBeenCalledTimes(2)
     expect(api.post).toHaveBeenNthCalledWith(1, "goal-trainings/session-2/steps", {
@@ -155,7 +241,7 @@ describe("training editor", () => {
         durationMinutes: 8,
       },
     })
-    await user.click(screen.getAllByRole("button", { name: "+ Přidat do tréninku" })[0]!)
+    await user.click(screen.getByRole("button", { name: "+ Přidat do tréninku" }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3))
     expect(api.post).toHaveBeenLastCalledWith("goal-trainings/session-2/steps", {
       json: {
@@ -181,14 +267,13 @@ describe("training editor", () => {
       }),
     )
   })
-  it("shows the desktop library panel and owner preview for the current steps", async () => {
+  it("switches desktop panel between owner preview and step library", async () => {
     const user = userEvent.setup()
     const withSteps: TrainingSession = {
       ...session,
       steps: [aStep("s1", "Kontakt"), aStep("s2", "Volně"), aStep("c1", "Kousek", "s1")],
     }
     mount(false, { session: withSteps })
-    expect(screen.getByRole("heading", { name: "Knihovna kroků" })).toBeInTheDocument()
     const preview = screen.getByRole("complementary", { name: "Náhled pro psovoda" })
     // Same order as the walkthrough on Dnes: sub-steps before their parent (#174, #162).
     expect(
@@ -200,11 +285,19 @@ describe("training editor", () => {
 
     await user.click(within(preview).getByRole("button", { name: "Začít trénink" }))
     expect(screen.getByRole("dialog", { name: "Náhled psovoda" })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Zavřít náhled" }))
+
+    await user.click(screen.getByRole("button", { name: "Knihovna" }))
+    expect(
+      screen.queryByRole("complementary", { name: "Náhled pro psovoda" }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Hledat vzor/i)).toBeInTheDocument()
   })
   it("offers preview but no editing or scheduling for read-only history", () => {
     mount(true)
     expect(screen.queryByRole("button", { name: "Nový krok" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Z knihovny" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Upravit název tréninku" })).not.toBeInTheDocument()
     // Desktop + mobile action bars both mount; jsdom does not apply Tailwind `hidden`.
     expect(
       screen
@@ -215,7 +308,8 @@ describe("training editor", () => {
       screen.getAllByRole("button", { name: "Náhled" }).some((b) => !b.hasAttribute("disabled")),
     ).toBe(true)
   })
-  it("renders steps without current-step controls or duplicated goal principle", () => {
+  it("renders steps without current-step controls and keeps goal principle collapsible", async () => {
+    const user = userEvent.setup()
     const withSteps: TrainingSession = {
       ...session,
       steps: [aStep("s1", "Kontakt"), aStep("s2", "Volně")],
@@ -224,11 +318,28 @@ describe("training editor", () => {
     // Step titles also appear in the desktop owner preview.
     expect(screen.getAllByText("Kontakt").length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText("Volně").length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText("Princip tréninku")).toHaveLength(1)
+    const principleToggle = screen.getByRole("button", { name: /Princip cíle/ })
+    expect(principleToggle).toHaveAttribute("aria-expanded", "false")
+    await user.click(principleToggle)
+    expect(principleToggle).toHaveAttribute("aria-expanded", "true")
     expect(screen.queryByText("Aktuální")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Zvládnuto, další krok" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Přeskočit" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Zpět o krok" })).not.toBeInTheDocument()
+  })
+  it("offers quick actions from the step row menu and renames from the header", async () => {
+    const user = userEvent.setup()
+    const withSteps: TrainingSession = {
+      ...session,
+      steps: [aStep("s1", "Kontakt"), aStep("s2", "Volně")],
+    }
+    mount(false, { session: withSteps })
+    await user.click(screen.getByRole("button", { name: "Akce pro krok Kontakt" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Přidat dílčí krok" }))
+    expect(screen.getByRole("region", { name: "Dílčí krok" })).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Upravit název tréninku" }))
+    expect(screen.getByRole("region", { name: "Název tréninku" })).toBeInTheDocument()
   })
   it("lets a root step split into indented sub-steps (#67)", async () => {
     const user = userEvent.setup()
@@ -327,5 +438,41 @@ describe("training editor", () => {
     rerender(view(true))
     await user.click(screen.getByRole("button", { name: "Hotovo, zpět na záznam" }))
     expect(onReturnToRecord).toHaveBeenCalledOnce()
+  })
+  it("marks EditorSheet dirty while editing a step and clears it after saving", async () => {
+    const user = userEvent.setup()
+    const onDirtyChange = vi.fn()
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+          })
+        }
+      >
+        <SessionEditor
+          session={session}
+          sessions={[session]}
+          dog={dog}
+          goal={goal}
+          isReadOnly={false}
+          onBack={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Nový krok" }))
+    expect(screen.getByRole("region", { name: "Nový krok" })).toHaveAttribute("data-dirty", "false")
+
+    await user.type(screen.getByLabelText("Název kroku"), "Návrat")
+    expect(screen.getByRole("region", { name: "Nový krok" })).toHaveAttribute("data-dirty", "true")
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+
+    await user.click(screen.getByRole("button", { name: "Přidat krok" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Nový krok" })).not.toBeInTheDocument(),
+    )
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
   })
 })
