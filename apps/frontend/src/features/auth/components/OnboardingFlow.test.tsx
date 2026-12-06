@@ -173,7 +173,9 @@ describe("OnboardingFlow", () => {
     })
 
     await user.click(screen.getByRole("button", { name: "Začít" }))
-    expect(await screen.findByRole("dialog", { name: "Všechno už máš hotové!" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("dialog", { name: "Všechno už máš hotové!" }),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Přejít do aplikace" }))
     expect(onClose).toHaveBeenCalledOnce()
     expect(onNavigate).toHaveBeenCalledWith("/dashboard")
