@@ -117,7 +117,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       persist(addTemplateStep(contentRef.current, id, values)).then(() => undefined),
   }
 
-  const allowNextNavigationRef = useRef(() => {})
+  const allowNextNavigationRef = useRef<(() => void) | null>(null)
 
   const { saveMeta, createTraining, archiveTraining, reorderTrainings, remove } =
     useGoalTemplateMutations({
@@ -125,19 +125,19 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       contentRef,
       persist,
       onMetaSaved: () => {
-        allowNextNavigationRef.current()
+        allowNextNavigationRef.current?.()
         setGoalFormDirty(false)
         setEditing(false)
       },
       onTrainingCreated: (id) => {
-        allowNextNavigationRef.current()
+        allowNextNavigationRef.current?.()
         setNewTraining(false)
         setTitle("")
         setTitleError("")
         setSessionId(id)
       },
       onDeleted: () => {
-        allowNextNavigationRef.current()
+        allowNextNavigationRef.current?.()
         void navigate({ to: "/templates" })
       },
     })
