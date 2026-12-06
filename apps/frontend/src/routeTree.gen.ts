@@ -22,10 +22,13 @@ import { Route as ProtectedPagesClientsRouteImport } from './routes/_ProtectedPa
 import { Route as ProtectedPagesDashboardRouteImport } from './routes/_ProtectedPages/dashboard'
 import { Route as ProtectedPagesHistoryRouteImport } from './routes/_ProtectedPages/history'
 import { Route as ProtectedPagesMessagesRouteImport } from './routes/_ProtectedPages/messages'
+import { Route as ProtectedPagesTemplatesRouteImport } from './routes/_ProtectedPages/templates'
 import { Route as ProtectedPagesWeekRouteImport } from './routes/_ProtectedPages/week'
 import { Route as ProtectedPagesClientsIndexRouteImport } from './routes/_ProtectedPages/clients.index'
 import { Route as ProtectedPagesClientsClientIdRouteImport } from './routes/_ProtectedPages/clients.$clientId'
 import { Route as ProtectedPagesDogsIndexRouteImport } from './routes/_ProtectedPages/dogs.index'
+import { Route as ProtectedPagesTemplatesIndexRouteImport } from './routes/_ProtectedPages/templates.index'
+import { Route as ProtectedPagesTemplatesTemplateIdRouteImport } from './routes/_ProtectedPages/templates.$templateId'
 import { Route as ProtectedPagesDogsDogIdIndexRouteImport } from './routes/_ProtectedPages/dogs.$dogId.index'
 import { Route as ProtectedPagesDogsDogIdNotesRouteImport } from './routes/_ProtectedPages/dogs.$dogId.notes'
 import { Route as ProtectedPagesTrainingsTrainingIdIndexRouteImport } from './routes/_ProtectedPages/trainings.$trainingId.index'
@@ -101,6 +104,11 @@ const ProtectedPagesMessagesRoute = ProtectedPagesMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
+const ProtectedPagesTemplatesRoute = ProtectedPagesTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => ProtectedPagesRoute,
+} as any)
 const ProtectedPagesWeekRoute = ProtectedPagesWeekRouteImport.update({
   id: '/week',
   path: '/week',
@@ -123,6 +131,18 @@ const ProtectedPagesDogsIndexRoute = ProtectedPagesDogsIndexRouteImport.update({
   path: '/dogs/',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
+const ProtectedPagesTemplatesIndexRoute =
+  ProtectedPagesTemplatesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedPagesTemplatesRoute,
+  } as any)
+const ProtectedPagesTemplatesTemplateIdRoute =
+  ProtectedPagesTemplatesTemplateIdRouteImport.update({
+    id: '/$templateId',
+    path: '/$templateId',
+    getParentRoute: () => ProtectedPagesTemplatesRoute,
+  } as any)
 const ProtectedPagesDogsDogIdIndexRoute =
   ProtectedPagesDogsDogIdIndexRouteImport.update({
     id: '/dogs/$dogId/',
@@ -197,10 +217,13 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof ProtectedPagesDashboardRoute
   '/history': typeof ProtectedPagesHistoryRoute
   '/messages': typeof ProtectedPagesMessagesRoute
+  '/templates': typeof ProtectedPagesTemplatesRouteWithChildren
   '/week': typeof ProtectedPagesWeekRoute
   '/clients/$clientId': typeof ProtectedPagesClientsClientIdRoute
+  '/templates/$templateId': typeof ProtectedPagesTemplatesTemplateIdRoute
   '/clients/': typeof ProtectedPagesClientsIndexRoute
   '/dogs/': typeof ProtectedPagesDogsIndexRoute
+  '/templates/': typeof ProtectedPagesTemplatesIndexRoute
   '/dogs/$dogId/notes': typeof ProtectedPagesDogsDogIdNotesRoute
   '/trainings/$trainingId/done': typeof ProtectedPagesTrainingsTrainingIdDoneRoute
   '/trainings/$trainingId/finish': typeof ProtectedPagesTrainingsTrainingIdFinishRoute
@@ -226,8 +249,10 @@ export interface FileRoutesByTo {
   '/messages': typeof ProtectedPagesMessagesRoute
   '/week': typeof ProtectedPagesWeekRoute
   '/clients/$clientId': typeof ProtectedPagesClientsClientIdRoute
+  '/templates/$templateId': typeof ProtectedPagesTemplatesTemplateIdRoute
   '/clients': typeof ProtectedPagesClientsIndexRoute
   '/dogs': typeof ProtectedPagesDogsIndexRoute
+  '/templates': typeof ProtectedPagesTemplatesIndexRoute
   '/dogs/$dogId/notes': typeof ProtectedPagesDogsDogIdNotesRoute
   '/trainings/$trainingId/done': typeof ProtectedPagesTrainingsTrainingIdDoneRoute
   '/trainings/$trainingId/finish': typeof ProtectedPagesTrainingsTrainingIdFinishRoute
@@ -254,10 +279,13 @@ export interface FileRoutesById {
   '/_ProtectedPages/dashboard': typeof ProtectedPagesDashboardRoute
   '/_ProtectedPages/history': typeof ProtectedPagesHistoryRoute
   '/_ProtectedPages/messages': typeof ProtectedPagesMessagesRoute
+  '/_ProtectedPages/templates': typeof ProtectedPagesTemplatesRouteWithChildren
   '/_ProtectedPages/week': typeof ProtectedPagesWeekRoute
   '/_ProtectedPages/clients/$clientId': typeof ProtectedPagesClientsClientIdRoute
+  '/_ProtectedPages/templates/$templateId': typeof ProtectedPagesTemplatesTemplateIdRoute
   '/_ProtectedPages/clients/': typeof ProtectedPagesClientsIndexRoute
   '/_ProtectedPages/dogs/': typeof ProtectedPagesDogsIndexRoute
+  '/_ProtectedPages/templates/': typeof ProtectedPagesTemplatesIndexRoute
   '/_ProtectedPages/dogs/$dogId/notes': typeof ProtectedPagesDogsDogIdNotesRoute
   '/_ProtectedPages/trainings/$trainingId/done': typeof ProtectedPagesTrainingsTrainingIdDoneRoute
   '/_ProtectedPages/trainings/$trainingId/finish': typeof ProtectedPagesTrainingsTrainingIdFinishRoute
@@ -284,10 +312,13 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/history'
     | '/messages'
+    | '/templates'
     | '/week'
     | '/clients/$clientId'
+    | '/templates/$templateId'
     | '/clients/'
     | '/dogs/'
+    | '/templates/'
     | '/dogs/$dogId/notes'
     | '/trainings/$trainingId/done'
     | '/trainings/$trainingId/finish'
@@ -313,8 +344,10 @@ export interface FileRouteTypes {
     | '/messages'
     | '/week'
     | '/clients/$clientId'
+    | '/templates/$templateId'
     | '/clients'
     | '/dogs'
+    | '/templates'
     | '/dogs/$dogId/notes'
     | '/trainings/$trainingId/done'
     | '/trainings/$trainingId/finish'
@@ -340,10 +373,13 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/dashboard'
     | '/_ProtectedPages/history'
     | '/_ProtectedPages/messages'
+    | '/_ProtectedPages/templates'
     | '/_ProtectedPages/week'
     | '/_ProtectedPages/clients/$clientId'
+    | '/_ProtectedPages/templates/$templateId'
     | '/_ProtectedPages/clients/'
     | '/_ProtectedPages/dogs/'
+    | '/_ProtectedPages/templates/'
     | '/_ProtectedPages/dogs/$dogId/notes'
     | '/_ProtectedPages/trainings/$trainingId/done'
     | '/_ProtectedPages/trainings/$trainingId/finish'
@@ -460,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPagesMessagesRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
+    '/_ProtectedPages/templates': {
+      id: '/_ProtectedPages/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof ProtectedPagesTemplatesRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
     '/_ProtectedPages/week': {
       id: '/_ProtectedPages/week'
       path: '/week'
@@ -487,6 +530,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dogs/'
       preLoaderRoute: typeof ProtectedPagesDogsIndexRouteImport
       parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/templates/': {
+      id: '/_ProtectedPages/templates/'
+      path: '/'
+      fullPath: '/templates/'
+      preLoaderRoute: typeof ProtectedPagesTemplatesIndexRouteImport
+      parentRoute: typeof ProtectedPagesTemplatesRoute
+    }
+    '/_ProtectedPages/templates/$templateId': {
+      id: '/_ProtectedPages/templates/$templateId'
+      path: '/$templateId'
+      fullPath: '/templates/$templateId'
+      preLoaderRoute: typeof ProtectedPagesTemplatesTemplateIdRouteImport
+      parentRoute: typeof ProtectedPagesTemplatesRoute
     }
     '/_ProtectedPages/dogs/$dogId/': {
       id: '/_ProtectedPages/dogs/$dogId/'
@@ -576,12 +633,30 @@ const ProtectedPagesClientsRouteWithChildren =
     ProtectedPagesClientsRouteChildren,
   )
 
+interface ProtectedPagesTemplatesRouteChildren {
+  ProtectedPagesTemplatesTemplateIdRoute: typeof ProtectedPagesTemplatesTemplateIdRoute
+  ProtectedPagesTemplatesIndexRoute: typeof ProtectedPagesTemplatesIndexRoute
+}
+
+const ProtectedPagesTemplatesRouteChildren: ProtectedPagesTemplatesRouteChildren =
+  {
+    ProtectedPagesTemplatesTemplateIdRoute:
+      ProtectedPagesTemplatesTemplateIdRoute,
+    ProtectedPagesTemplatesIndexRoute: ProtectedPagesTemplatesIndexRoute,
+  }
+
+const ProtectedPagesTemplatesRouteWithChildren =
+  ProtectedPagesTemplatesRoute._addFileChildren(
+    ProtectedPagesTemplatesRouteChildren,
+  )
+
 interface ProtectedPagesRouteChildren {
   ProtectedPagesAccountRoute: typeof ProtectedPagesAccountRoute
   ProtectedPagesClientsRoute: typeof ProtectedPagesClientsRouteWithChildren
   ProtectedPagesDashboardRoute: typeof ProtectedPagesDashboardRoute
   ProtectedPagesHistoryRoute: typeof ProtectedPagesHistoryRoute
   ProtectedPagesMessagesRoute: typeof ProtectedPagesMessagesRoute
+  ProtectedPagesTemplatesRoute: typeof ProtectedPagesTemplatesRouteWithChildren
   ProtectedPagesWeekRoute: typeof ProtectedPagesWeekRoute
   ProtectedPagesDogsIndexRoute: typeof ProtectedPagesDogsIndexRoute
   ProtectedPagesDogsDogIdNotesRoute: typeof ProtectedPagesDogsDogIdNotesRoute
@@ -602,6 +677,7 @@ const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesDashboardRoute: ProtectedPagesDashboardRoute,
   ProtectedPagesHistoryRoute: ProtectedPagesHistoryRoute,
   ProtectedPagesMessagesRoute: ProtectedPagesMessagesRoute,
+  ProtectedPagesTemplatesRoute: ProtectedPagesTemplatesRouteWithChildren,
   ProtectedPagesWeekRoute: ProtectedPagesWeekRoute,
   ProtectedPagesDogsIndexRoute: ProtectedPagesDogsIndexRoute,
   ProtectedPagesDogsDogIdNotesRoute: ProtectedPagesDogsDogIdNotesRoute,

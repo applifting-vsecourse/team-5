@@ -186,6 +186,87 @@ export class GoalTemplateRepository {
     });
   }
 
+  private async findOrCreateDiscipline(
+    tx: Prisma.TransactionClient,
+    name: string,
+  ): Promise<{ id: string; name: string }> {
+    const trimmed = name.trim();
+    const exact = await tx.discipline.findUnique({
+      where: { name: trimmed },
+    });
+    if (exact) return exact;
+    const match = await tx.discipline.findFirst({
+      where: { name: { equals: trimmed, mode: 'insensitive' } },
+    });
+    if (match) return match;
+    try {
+      return await tx.discipline.create({ data: { name: trimmed } });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const created = await tx.discipline.findFirst({
+          where: { name: { equals: trimmed, mode: 'insensitive' } },
+        });
+        if (created) return created;
+      }
+      throw error;
+    }
+  }
+
+  async replaceOwned(data: {
+    trainerId: string;
+    templateId: string;
+    disciplineName: string;
+    title: string;
+    content: GoalTemplateContent;
+  }): Promise<{ template: GoalTemplateRecord } | { clash: TemplateClash }> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`goal-template:${data.trainerId}`}))`;
+      const owned = await tx.goalTemplate.findFirst({
+        where: { id: data.templateId, trainerId: data.trainerId },
+        select: { id: true },
+      });
+      if (!owned) {
+        throw new NotFoundException('Goal template not found');
+      }
+      const clash = await tx.goalTemplate.findFirst({
+        where: {
+          trainerId: data.trainerId,
+          id: { not: data.templateId },
+          title: { equals: data.title, mode: 'insensitive' },
+          discipline: {
+            name: { equals: data.disciplineName.trim(), mode: 'insensitive' },
+          },
+        },
+        select: { id: true, title: true },
+      });
+      if (clash) return { clash };
+      const discipline = await this.findOrCreateDiscipline(
+        tx,
+        data.disciplineName,
+      );
+      const updated = await tx.goalTemplate.update({
+        where: { id: data.templateId },
+        data: {
+          title: data.title,
+          disciplineId: discipline.id,
+          content: data.content as Prisma.InputJsonValue,
+        },
+        include: templateInclude,
+      });
+      return { template: toRecord(updated) };
+    });
+  }
+
+  async deleteOwned(trainerId: string, templateId: string): Promise<boolean> {
+    const removed = await this.prisma.goalTemplate.deleteMany({
+      where: { id: templateId, trainerId },
+    });
+    return removed.count === 1;
+  }
+
   // A new goal with active trainings and steps. No deadline, logs or schedule.
   async copyOntoDog(data: {
     dogId: string;
@@ -207,10 +288,10 @@ export class GoalTemplateRepository {
         include: withAuthor,
       });
 
-      for (const [
-        trainingIndex,
-        training,
-      ] of data.content.trainings.entries()) {
+      const activeTrainings = data.content.trainings.filter(
+        (training) => !training.isArchived,
+      );
+      for (const [trainingIndex, training] of activeTrainings.entries()) {
         const createdTraining = await tx.goalTraining.create({
           data: {
             goalId: goal.id,

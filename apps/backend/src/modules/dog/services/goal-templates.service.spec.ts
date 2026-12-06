@@ -26,9 +26,12 @@ const content: GoalTemplateContent = {
   criterion: 'Pes přijde na povel.',
   trainings: [
     {
+      id: 'training-1',
       title: 'Základ',
+      isArchived: false,
       steps: [
         {
+          id: 'step-1',
           title: 'Přivolání',
           durationMinutes: 5,
           instruction: 'Odlož a zavolej.',
@@ -218,5 +221,68 @@ describe('GoalTemplatesService', () => {
       BadRequestException,
     );
     expect(templates.copyOntoDog).not.toHaveBeenCalled();
+  });
+
+  it('replaces only the template, not goals copied from it', async () => {
+    const { service, templates } = setup();
+    templates.replaceOwned.mockResolvedValue({
+      template: template({ title: 'Nový název', discipline: 'Poslušnost' }),
+    });
+
+    await service.update(trainer, 'tpl-1', {
+      title: 'Nový název',
+      discipline: 'Poslušnost',
+      principle: 'Klid.',
+      criterion: '',
+      trainings: [
+        {
+          title: 'Krátké',
+          steps: [
+            {
+              title: 'Krok',
+              durationMinutes: 4,
+              instruction: 'Zavolej.',
+              criterion: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(templates.replaceOwned).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trainerId: 'trainer',
+        templateId: 'tpl-1',
+        disciplineName: 'Poslušnost',
+        title: 'Nový název',
+      }),
+    );
+    expect(templates.copyOntoDog).not.toHaveBeenCalled();
+  });
+
+  it('refuses to file a template under Obecné', async () => {
+    const { service, templates } = setup();
+    await expect(
+      service.update(trainer, 'tpl-1', {
+        title: 'Vzor',
+        discipline: 'Obecné',
+        trainings: [],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(templates.replaceOwned).not.toHaveBeenCalled();
+  });
+
+  it('hides another trainer’s template and a handler’s delete', async () => {
+    const { service, templates } = setup();
+    await expect(service.getOwn(otherTrainer, 'tpl-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.remove(owner, 'tpl-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    templates.deleteOwned.mockResolvedValue(false);
+    await expect(service.remove(trainer, 'missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

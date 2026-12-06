@@ -28,6 +28,7 @@ export function useSessionEditor({
   onPlanSaved,
   onReturnToRecord,
   onDirtyChange,
+  commands,
 }: SessionEditorProps) {
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
   const [isStepDirty, setStepDirty] = useState(false)
@@ -50,6 +51,7 @@ export function useSessionEditor({
     setDeleting,
     setRenaming,
     onPlanSaved,
+    commands,
   })
   const { isLibraryBusy, libraryError, insertTemplates } = useInsertStepTemplates({
     sessionId: session.id,
@@ -58,6 +60,7 @@ export function useSessionEditor({
     setLibrary,
     refresh,
     onPlanSaved,
+    commands,
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),

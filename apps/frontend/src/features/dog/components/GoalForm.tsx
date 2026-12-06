@@ -5,6 +5,13 @@ import { useForm } from "react-hook-form"
 
 import { Button } from "@/components/ui/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Form,
   FormControl,
   FormField,
@@ -45,6 +52,8 @@ type GoalFormProps = {
   templates?: GoalTemplateSummary[]
   onApplyTemplate?: (templateId: string) => void
   isApplyingTemplate?: boolean
+  isDeadlineVisible?: boolean
+  isDisciplineRequired?: boolean
 }
 
 // Radix Select rejects an empty item value, so "none" gets a stand-in that
@@ -60,32 +69,55 @@ function GoalTemplateChoices({
   isDisabled: boolean
   onApply: (templateId: string) => void
 }) {
+  const [isOpen, setOpen] = useState(false)
   if (templates.length === 0) return null
   return (
-    <div className="space-y-2 pt-3">
-      <p className="text-sm font-semibold">Začít ze vzoru</p>
-      <ul className="space-y-2">
-        {templates.map((template) => (
-          <li key={template.id}>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-11 w-full justify-start py-2 whitespace-normal"
-              disabled={isDisabled}
-              onClick={() => onApply(template.id)}
-            >
-              <span className="flex flex-col items-start text-left">
-                <span>{template.title}</span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  {countPhrase(template.trainingCount, "trénink", "tréninky", "tréninků")}
-                  {" · "}
-                  {countPhrase(template.stepCount, "krok", "kroky", "kroků")}
-                </span>
-              </span>
-            </Button>
-          </li>
-        ))}
-      </ul>
+    <div className="pt-3">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-full"
+        disabled={isDisabled}
+        onClick={() => setOpen(true)}
+      >
+        Začít ze vzoru
+      </Button>
+      <Dialog
+        open={isOpen}
+        onOpenChange={setOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Začít ze vzoru</DialogTitle>
+            <DialogDescription>Vyber vzor a z něj se založí nový cíl.</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2">
+            {templates.map((template) => (
+              <li key={template.id}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 w-full justify-start py-2 whitespace-normal"
+                  disabled={isDisabled}
+                  onClick={() => {
+                    setOpen(false)
+                    onApply(template.id)
+                  }}
+                >
+                  <span className="flex flex-col items-start text-left">
+                    <span>{template.title}</span>
+                    <span className="text-sm font-normal text-muted-foreground">
+                      {countPhrase(template.trainingCount, "trénink", "tréninky", "tréninků")}
+                      {" · "}
+                      {countPhrase(template.stepCount, "krok", "kroky", "kroků")}
+                    </span>
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -105,6 +137,8 @@ export function GoalForm({
   templates = [],
   onApplyTemplate,
   isApplyingTemplate = false,
+  isDeadlineVisible = true,
+  isDisciplineRequired = false,
 }: GoalFormProps) {
   const [addedDisciplines, setAddedDisciplines] = useState<string[]>([])
   const [isAddingDiscipline, setIsAddingDiscipline] = useState(false)
@@ -251,7 +285,9 @@ export function GoalForm({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
+                        {!isDisciplineRequired && (
+                          <SelectItem value={NO_DISCIPLINE}>Bez disciplíny</SelectItem>
+                        )}
                         {disciplineOptions.map((discipline) => (
                           <SelectItem
                             key={discipline}
@@ -386,24 +422,26 @@ export function GoalForm({
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name="deadline"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Termín (nepovinný)</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  value={field.value ?? ""}
-                  type="date"
-                  className="min-h-field rounded-field"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {isDeadlineVisible && (
+          <FormField
+            control={form.control}
+            name="deadline"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Termín (nepovinný)</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    value={field.value ?? ""}
+                    type="date"
+                    className="min-h-field rounded-field"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         {onSubmitAndSchedule ? (
           <div className="grid grid-cols-2 gap-2">
             <Button

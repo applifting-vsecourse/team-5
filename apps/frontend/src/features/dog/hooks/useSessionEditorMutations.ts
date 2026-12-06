@@ -11,6 +11,7 @@ import {
   updateSession,
 } from "@/features/dog/api/editorMutations"
 import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
+import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 
 export function useSessionEditorMutations({
   session,
@@ -23,6 +24,7 @@ export function useSessionEditorMutations({
   setDeleting,
   setRenaming,
   onPlanSaved,
+  commands,
 }: {
   session: { id: string }
   step: PlanBlock | "new" | null
@@ -34,9 +36,11 @@ export function useSessionEditorMutations({
   setDeleting: (step: PlanBlock | null) => void
   setRenaming: (isOpen: boolean) => void
   onPlanSaved?: () => void
+  commands?: SessionCommands
 }) {
   const client = useQueryClient()
   const refresh = async () => {
+    if (commands) return
     await Promise.all([
       client.invalidateQueries({ queryKey: dogKeys.all }),
       client.invalidateQueries({ queryKey: weekKeys.all }),
@@ -44,6 +48,15 @@ export function useSessionEditorMutations({
   }
   const save = useMutation({
     mutationFn: async (values: ExerciseFormValues) => {
+      if (commands) {
+        await commands.saveStep({
+          sessionId: session.id,
+          stepId: step && step !== "new" ? step.id : null,
+          parentId: parentForNew,
+          values,
+        })
+        return
+      }
       if (step && step !== "new") await updatePlanBlock(step.id, values)
       else {
         await createSessionStep(session.id, {
@@ -65,7 +78,13 @@ export function useSessionEditorMutations({
       }),
   })
   const reorder = useMutation({
-    mutationFn: (ids: string[]) => reorderSessionSteps(session.id, ids),
+    mutationFn: async (ids: string[]) => {
+      if (commands) {
+        await commands.reorderSteps(session.id, ids)
+        return
+      }
+      await reorderSessionSteps(session.id, ids)
+    },
     onSuccess: async () => {
       await refresh()
       onPlanSaved?.()
@@ -74,7 +93,7 @@ export function useSessionEditorMutations({
       toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
   })
   const remove = useMutation({
-    mutationFn: (id: string) => deletePlanBlock(id),
+    mutationFn: (id: string) => (commands ? commands.deleteStep(id) : deletePlanBlock(id)),
     onSuccess: async () => {
       await refresh()
       setDeleting(null)
@@ -84,7 +103,13 @@ export function useSessionEditorMutations({
       toastApiError(error, "Krok se nepodařilo odebrat.", { queryClient: client }),
   })
   const rename = useMutation({
-    mutationFn: () => updateSession(session.id, { title: title.trim() }),
+    mutationFn: async () => {
+      if (commands) {
+        await commands.renameSession(session.id, title.trim())
+        return
+      }
+      await updateSession(session.id, { title: title.trim() })
+    },
     onSuccess: async () => {
       await refresh()
       setRenaming(false)
@@ -94,13 +119,19 @@ export function useSessionEditorMutations({
       toastApiError(error, "Název se nepodařilo uložit.", { queryClient: client }),
   })
   const pause = useMutation({
-    mutationFn: () =>
-      createSessionStep(session.id, {
+    mutationFn: async () => {
+      const values = {
         title: "Pauza",
         instruction: "Nech psa odpočinout a nabídni mu vodu.",
         criterion: "Pes je připravený pokračovat.",
         durationMinutes: 2,
-      }),
+      }
+      if (commands) {
+        await commands.addStep(session.id, values)
+        return
+      }
+      await createSessionStep(session.id, values)
+    },
     onSuccess: async () => {
       await refresh()
       onPlanSaved?.()

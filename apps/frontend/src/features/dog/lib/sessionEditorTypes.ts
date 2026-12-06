@@ -1,5 +1,6 @@
 import { type Dog, type DogGoal, type PlanBlock } from "@/features/dog/api/dogSchemas"
 import { type TrainingSession } from "@/features/dog/api/trainingEditor"
+import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 
 export type StepRowProps = {
   step: PlanBlock
@@ -22,4 +23,5 @@ export type SessionEditorProps = {
   onPlanSaved?: () => void
   onReturnToRecord?: () => void
   onDirtyChange?: (isDirty: boolean) => void
+  commands?: SessionCommands
 }

@@ -76,6 +76,7 @@ function Layout() {
       <AppSidebar
         user={{ name: user.name }}
         isTrainer={isTrainer}
+        canOpenTemplates={user.role === "trainer"}
       />
       <main className="min-w-0 flex-1 pb-[calc(var(--spacing-tab-bar)+var(--spacing-safe-bottom)+4rem)] md:pb-8">
         <Outlet />

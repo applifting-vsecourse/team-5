@@ -140,6 +140,15 @@ export function AccountPage() {
               </section>
             )}
 
+            {user.role === "trainer" && (
+              <Link
+                to="/templates"
+                className="flex min-h-11 items-center rounded-card border border-border bg-card px-4 font-bold md:hidden"
+              >
+                Vzory
+              </Link>
+            )}
+
             <EmailNotificationsToggle
               isEnabled={user.emailNotificationsEnabled ?? true}
               isTrainer={isTrainer}
