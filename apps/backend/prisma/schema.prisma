@@ -96,8 +96,12 @@ model User {
   trainingEmailNotifications      TrainingEmailNotification[]      @relation("NotificationRecipient")
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
   goalTemplates                   GoalTemplate[]
+  handledRecords                  HandledRecord[]
   role                            UserRole                         @default(user)
+  trainingRemindersEnabled        Boolean                          @default(true)
   emailNotificationsEnabled       Boolean                          @default(true)
+  onboardingCompleted             Boolean                          @default(false)
+  onboardingChecklistHidden       Boolean                          @default(false)
 
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
@@ -221,6 +225,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([createdById])
   @@map("training_goal")
 }
 
@@ -272,15 +277,18 @@ model ScheduledTraining {
   dog         Dog            @relation(fields: [dogId], references: [id], onDelete: Cascade)
   createdById String?
   createdBy   User?          @relation("TrainingScheduler", fields: [createdById], references: [id], onDelete: SetNull)
-  date        DateTime       @db.Date
-  status      TrainingStatus @default(PLANNED)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @default(now()) @updatedAt
-  workoutLog  WorkoutLog?
+  date                DateTime       @db.Date
+  status              TrainingStatus @default(PLANNED)
+  reminderSentForDate DateTime?      @db.Date
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @default(now()) @updatedAt
+  workoutLog          WorkoutLog?
 
   @@index([dogId, date])
   @@index([goalId, status])
   @@index([trainingId, date])
+  @@index([status, date])
+  @@index([createdById])
   @@map("scheduled_training")
 }
 
@@ -310,6 +318,7 @@ model WorkoutLog {
   videoUrl            String?                     @db.VarChar(500)
   messages            TrainingMessage[]
   emailNotifications  TrainingEmailNotification[]
+  handledBy           HandledRecord[]
   // The planned training this record closes (#75): undoing a skip removes
   // exactly this record. Null for records written without a plan.
   scheduledTrainingId String?            @unique
@@ -319,6 +328,9 @@ model WorkoutLog {
   updatedAt           DateTime           @default(now()) @updatedAt
 
   @@index([dogId, completedAt(sort: Desc)])
+  @@index([goalId])
+  @@index([trainingId])
+  @@index([authorId])
   @@map("workout_log")
 }
 
@@ -361,6 +373,7 @@ model DogDiscipline {
   updatedAt    DateTime       @default(now()) @updatedAt
 
   @@unique([dogId, disciplineId])
+  @@index([disciplineId])
   @@map("dog_discipline")
 }
 
@@ -507,6 +520,7 @@ model TrainingEmailNotification {
 
   @@unique([workoutLogId, recipientId])
   @@index([nextDigestAt])
+  @@index([recipientId])
   @@map("training_email_notification")
 }
 
@@ -521,6 +535,7 @@ model TrainingEmailNotificationEvent {
   createdAt      DateTime                  @default(now())
 
   @@index([notificationId, createdAt])
+  @@index([actorId])
   @@map("training_email_notification_event")
 }
 
@@ -540,4 +555,19 @@ model TrainingReply {
   @@index([workoutLogId])
   @@index([scheduledTrainingId])
   @@map("training_reply")
+}
+
+// A trainer took a client's record out of their "čeká na reakci" queue without
+// replying (#83, Vyřízeno). Only client activity after handledAt brings the
+// record back; a trainer's reply in the thread needs no row here.
+model HandledRecord {
+  trainerId    String
+  trainer      User       @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  handledAt    DateTime   @default(now())
+
+  @@id([trainerId, workoutLogId])
+  @@index([workoutLogId])
+  @@map("handled_record")
 }

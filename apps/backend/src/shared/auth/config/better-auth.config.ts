@@ -125,6 +125,16 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
       }
       if (ctx.path === '/update-user') {
         if (
+          ctx.body?.trainingRemindersEnabled !== undefined &&
+          typeof ctx.body.trainingRemindersEnabled !== 'boolean'
+        ) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'INVALID_TRAINING_REMINDERS',
+            message:
+              'Nastavení připomínek tréninků musí být pravda nebo nepravda.',
+          });
+        }
+        if (
           ctx.body?.emailNotificationsEnabled !== undefined &&
           typeof ctx.body.emailNotificationsEnabled !== 'boolean'
         ) {
@@ -132,6 +142,19 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
             code: 'INVALID_EMAIL_NOTIFICATIONS',
             message:
               'Nastavení e-mailových upozornění musí být pravda/nepravda.',
+          });
+        }
+        if (
+          (ctx.body?.onboardingCompleted !== undefined &&
+            ctx.body.onboardingCompleted !== true) ||
+          (ctx.body?.onboardingChecklistHidden !== undefined &&
+            ctx.body.onboardingChecklistHidden !== true)
+        ) {
+          // The guide and its checklist are shown once: finishing, skipping or
+          // hiding them cannot be undone.
+          throw new APIError('BAD_REQUEST', {
+            code: 'INVALID_ONBOARDING_FLAG',
+            message: 'Úvodní průvodce lze označit jen jako dokončený.',
           });
         }
         if (ctx.body?.name !== undefined) {
@@ -227,10 +250,28 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
         defaultValue: 'user',
         input: false,
       },
+      trainingRemindersEnabled: {
+        type: 'boolean',
+        required: false,
+        defaultValue: true,
+        input: true,
+      },
       emailNotificationsEnabled: {
         type: 'boolean',
         required: false,
         defaultValue: true,
+        input: true,
+      },
+      onboardingCompleted: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: true,
+      },
+      onboardingChecklistHidden: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
         input: true,
       },
     },

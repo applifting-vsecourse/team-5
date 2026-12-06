@@ -117,7 +117,7 @@ adminpassword
 2. [ ] **MáŠ vidět:** jedna hero karta s barvou psa (ne „dashboard“ metrik uvnitř hero).
 3. [ ] Hero: **dnešní** trénink, jinak **zmeškaný**, jinak **volno** — ne trénink až pozítří (ten je na kartě psa / Týdnu).
 4. [ ] Metriky jsou **mimo** hero, vlastní karty.
-5. [ ] Barva primary = cognac (ne fialová / default shadcn).
+5. [ ] Barva primary = pine (tmavě zelená) (ne fialová / default shadcn).
 
 ### 3.2 Týden
 
@@ -192,7 +192,7 @@ Pak: Účet → **Odhlásit**. DevTools znovu **390 × 844**.
 1. [ ] Jsi na `/dashboard` = Přehled (po loginu automaticky).
 2. [ ] **MáŠ vidět:** heatmapu i na 390 (horiz. scroll OK), metriky, klienty.
 3. [ ] Klepni klienta / psa → panel nebo detail.
-4. [ ] Cognac na primárních akcích.
+4. [ ] Pine na primárních akcích.
 
 ### 5.2 Klienti + odpověď na Janův záznam
 
@@ -285,7 +285,7 @@ Projdi a zaškrtni — odkazuje na to, cos už udělal:
 | R2  | Edit **plánu** po COMPLETED **instanci** (ne edit instance) | 5.4 A                 | [ ] |
 | R3  | Pozvánka 8 znaků                                            | 5.3                   | [ ] |
 | R4  | Heatmapa na 390 px                                          | 5.1                   | [ ] |
-| R5  | Cognac primary                                              | 3.1 / 5.1             | [ ] |
+| R5  | Pine primary                                                | 3.1 / 5.1             | [ ] |
 | R6  | Seed 1–2 tréninky/den, ne shluk                             | 3.2                   | [ ] |
 | R7  | Klikr neruší průchod                                        | 3.3                   | [ ] |
 | R8  | Sub-steps parts-then-whole                                  | 5.4 / editor          | [ ] |

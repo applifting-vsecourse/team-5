@@ -49,7 +49,7 @@ Tailwind palette colours in feature code.
 | `border`, `input`, `ring`                              | Hairline separators, field borders and keyboard focus        |
 
 Calm palette (#256, sprint 3 review “too colourful, red confirm button is a bad
-idea”): `primary` is cognac brown, not terracotta red. `destructive` and the
+idea”): `primary` is pine green, not terracotta red or cognac brown. `destructive` and the
 danger tokens are reserved for irreversible actions (deleting, ending a
 collaboration, deleting the account) and errors. Reversible confirmations
 (archiving a dog, ending a discipline, removing a training to the archive) use
@@ -59,7 +59,7 @@ Status surfaces are muted so they do not compete with actions. Dog colours are
 identity markers read at a glance (week dots, card stripes, dog cards), so they
 keep six clearly different hues at medium saturation: calmer than raw Tailwind
 600s, but never greyed out to the point where two dogs look alike. None of them
-sits near the cognac primary or the destructive red. The palette values are to
+sits near the pine primary or the destructive red. The palette values are to
 be confirmed with the product owner in the pull request.
 
 Pair each surface with its corresponding foreground. Use `text-success-foreground`,

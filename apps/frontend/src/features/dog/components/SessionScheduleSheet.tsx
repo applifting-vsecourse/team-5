@@ -1,22 +1,17 @@
-import { useRef, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useRef } from "react"
 import { cs } from "react-day-picker/locale"
 
 import { EditorIcon } from "@/components/EditorIcon"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { api } from "@/lib/api-client"
 import { todayCalendarDate } from "@/lib/calendarDate"
-import { dogKeys } from "@/lib/dogKeys"
-import { weekKeys } from "@/lib/weekKeys"
 
-import { goalTrainingsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
+import { useScheduleSession } from "@/features/dog/hooks/useScheduleSession"
+import { localDay } from "@/features/dog/lib/localDay"
 
 import { EditorSheet } from "./EditorSheet"
 
-export const localDay = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-
+export { localDay } from "@/features/dog/lib/localDay"
 const trainingCount = (count: number) =>
   `${count} ${count === 1 ? "trénink" : count >= 2 && count <= 4 ? "tréninky" : "tréninků"}`
 
@@ -42,51 +37,14 @@ function SessionScheduleContent({
 }: Omit<SessionScheduleSheetProps, "isOpen" | "description"> & {
   onBusyChange: (isBusyNext: boolean) => void
 }) {
-  const client = useQueryClient()
-  const planned = useQuery(goalTrainingsQueryOptions(goalId))
-  const [days, setDays] = useState<Date[]>([])
-  const [isPending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const isBusy = useRef(false)
-  const unavailable = (planned.data ?? [])
-    .filter((t) => t.status === "PLANNED" && (!t.trainingId || t.trainingId === sessionId))
-    .map((t) => t.date)
-  const submit = async () => {
-    if (isBusy.current) return
-    if (!days.length) {
-      setError("Vyber alespoň jeden den.")
-      return
-    }
-    isBusy.current = true
-    onBusyChange(true)
-    setPending(true)
-    setError(null)
-    const saved = new Set<string>()
-    try {
-      // Remember successes individually: retry after a partial failure never duplicates them.
-      for (const day of [...days].sort((a, b) => a.getTime() - b.getTime())) {
-        await api.post(`goal-trainings/${sessionId}/schedule`, { json: { date: localDay(day) } })
-        saved.add(localDay(day))
-      }
-      setDays([])
-      onOpenChange(false)
-      onScheduled?.()
-    } catch {
-      setDays((current) => current.filter((day) => !saved.has(localDay(day))))
-      setError(
-        "Některé tréninky se nepodařilo naplánovat. Úspěšně uložené dny zůstávají v kalendáři; zkus zbývající znovu.",
-      )
-    } finally {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: dogKeys.all }),
-        client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
-        client.invalidateQueries({ queryKey: weekKeys.all }),
-      ])
-      isBusy.current = false
-      onBusyChange(false)
-      setPending(false)
-    }
-  }
+  const { planned, days, setDays, isPending, error, unavailable, submit } = useScheduleSession({
+    sessionId,
+    goalId,
+    dogId,
+    onOpenChange,
+    onBusyChange,
+    onScheduled,
+  })
   return (
     <>
       {onBack && (

@@ -60,6 +60,8 @@ type CreateDogDialogProps = {
   onOpenChange?: (isOpen: boolean) => void
   onSuccess?: (dog: Dog) => void
   trigger?: ReactNode
+  /** Disciplines selected when the form opens, e.g. answered in the onboarding guide. */
+  defaultDisciplines?: string[]
 }
 
 export function CreateDogDialog({
@@ -68,6 +70,7 @@ export function CreateDogDialog({
   onOpenChange: onControlledOpenChange,
   onSuccess,
   trigger,
+  defaultDisciplines,
 }: CreateDogDialogProps) {
   const [isInternalOpen, setIsInternalOpen] = useState(false)
   const isControlled = isControlledOpen !== undefined
@@ -80,7 +83,7 @@ export function CreateDogDialog({
   const [birthDate, setBirthDate] = useState("")
   const [weight, setWeight] = useState("")
   const [color, setColor] = useState<number>(defaultColor)
-  const [disciplines, setDisciplines] = useState<string[]>([])
+  const [disciplines, setDisciplines] = useState<string[]>(defaultDisciplines ?? [])
   const [customDiscipline, setCustomDiscipline] = useState("")
   const [customDisciplineError, setCustomDisciplineError] = useState<string | null>(null)
   const [errors, setErrors] = useState<{
@@ -109,7 +112,7 @@ export function CreateDogDialog({
     setWeight("")
     setBreed("")
     setColor(defaultColor)
-    setDisciplines([])
+    setDisciplines(defaultDisciplines ?? [])
     setCustomDiscipline("")
     setCustomDisciplineError(null)
     setPhotoFile(null)
@@ -120,7 +123,7 @@ export function CreateDogDialog({
     setPreviewUrl(null)
     if (fileInputRef.current) fileInputRef.current.value = ""
     setErrors({})
-  }, [defaultColor, previewUrl])
+  }, [defaultColor, defaultDisciplines, previewUrl])
 
   const handleOpenChange = useCallback(
     (isNextOpen: boolean) => {

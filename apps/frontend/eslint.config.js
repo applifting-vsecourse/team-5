@@ -174,9 +174,35 @@ export default [
       ...pluginReactHooks.configs.recommended.rules,
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
+      "max-lines-per-function": ["warn", { max: 150, skipBlankLines: true, skipComments: true }],
+      "react/no-multi-comp": "warn",
       ...typescriptRules,
       ...commonRules,
       ...importRules,
+    },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          ...commonRules["no-restricted-imports"][1],
+          paths: [
+            ...commonRules["no-restricted-imports"][1].paths,
+            {
+              name: "@/lib/api-client",
+              message: "Keep requests in feature API modules and call them from hooks.",
+            },
+            {
+              name: "@tanstack/react-query",
+              importNames: ["useMutation"],
+              message: "Keep mutations in feature hooks, not JSX components.",
+            },
+          ],
+        },
+      ],
     },
   },
 ]

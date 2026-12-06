@@ -314,15 +314,6 @@ export class ScheduledTrainingRepository {
     });
   }
 
-  // Removes future calendar slots when a goal is completed or archived (#69).
-  // Completed and skipped records stay for the dog's history.
-  async deletePlannedForGoal(goalId: string): Promise<number> {
-    const { count } = await this.prisma.scheduledTraining.deleteMany({
-      where: { goalId, status: TrainingStatus.PLANNED },
-    });
-    return count;
-  }
-
   // A dog's trainings still to be done, for its Activities (#74): the owner
   // and a trainer with a share see the day each one is planned for.
   async getPlannedTrainingsByDogId(dogId: string): Promise<WeekTraining[]> {

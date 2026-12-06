@@ -35,10 +35,12 @@ let mockUser: {
   name: string
   email: string
   role?: string
+  trainingRemindersEnabled?: boolean
   emailNotificationsEnabled?: boolean
 } | null = {
   name: "Jan Novák",
   email: "jan.novak@example.com",
+  trainingRemindersEnabled: true,
   emailNotificationsEnabled: true,
 }
 
@@ -191,6 +193,28 @@ describe("AccountPage", () => {
     render(<AccountPage />)
 
     expect(screen.queryByRole("button", { name: /mám kód od trenéra/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("switch", { name: /ranní připomínky tréninků/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("toggles morning training reminders preference for handlers", async () => {
+    const user = userEvent.setup()
+    mockUpdateUser.mockResolvedValue({ data: { status: true }, error: null })
+    mockUser = {
+      name: "Jan Psovod",
+      email: "psovod@example.com",
+      role: "user",
+      trainingRemindersEnabled: true,
+    }
+    render(<AccountPage />)
+
+    const toggle = screen.getByRole("switch", { name: /ranní připomínky tréninků/i })
+    expect(toggle).toHaveAttribute("aria-checked", "true")
+
+    await user.click(toggle)
+
+    expect(mockUpdateUser).toHaveBeenCalledWith({ trainingRemindersEnabled: false })
   })
 
   it("allows disabling e-mail notifications from Account", async () => {
