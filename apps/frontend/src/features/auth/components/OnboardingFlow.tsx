@@ -37,7 +37,7 @@ export type OnboardingFlowActions = {
   renderInviteClient: (props: { onClosed: () => void }) => ReactNode
 }
 
-export type OnboardingDog = { name: string; trainerNames: string[] }
+export type OnboardingDog = { id?: string; name: string; trainerNames: string[] }
 
 type OnboardingFlowProps = OnboardingFlowActions & {
   isOpen: boolean
@@ -48,6 +48,8 @@ type OnboardingFlowProps = OnboardingFlowActions & {
   ownDogs: OnboardingDog[]
   /** Finished, skipped, or dismissed with Escape. */
   onClose: () => void
+  /** Optional navigation callback used when the user continues to the next step from finish. */
+  onNavigate?: (to: string) => void
 }
 
 /**
@@ -80,6 +82,7 @@ function FlowSteps({
   userName,
   ownDogs,
   onClose,
+  onNavigate,
   renderAddDog,
   renderEnterCode,
   renderInviteClient,
@@ -324,43 +327,85 @@ function FlowSteps({
           trainerAnswer === "code" ||
           trainerAnswer === "later",
       )
-      title = "Připraveno!"
-      description = `${isTrainer ? "Na Přehledu" : "Na Dnes"} tě čeká checklist Začínáme. Kroky se odškrtnou samy, jak budeš postupovat.`
+      const isItemDone = (itemId: (typeof preview)[number]["id"]) =>
+        isStepDone(progress.data, itemId) ||
+        (itemId === "dog" && ownDogs.length > 0) ||
+        (itemId === "trainer" && isConnected)
+      const nextPending = preview.find((item) => !isItemDone(item.id))
+      const isAllDone = preview.length > 0 && !nextPending
+      const targetDog = addedDog ?? ownDogs[0]
+
+      let nextRoute: string | null = null
+      if (isAllDone) {
+        nextRoute = "/dashboard"
+      } else if (nextPending?.id === "goal") {
+        nextRoute = targetDog?.id ? `/dogs/${targetDog.id}/goals/new` : "/dogs"
+      } else if (nextPending?.id === "plannedTraining") {
+        nextRoute = targetDog?.id ? `/dogs/${targetDog.id}/goals` : "/week"
+      } else if (nextPending?.action?.to) {
+        nextRoute = nextPending.action.to
+      }
+
+      const handleFinish = () => {
+        onClose()
+        if (nextRoute) {
+          onNavigate?.(nextRoute)
+        }
+      }
+
+      title = isAllDone ? "Všechno už máš hotové!" : "Připraveno!"
+      description = isAllDone
+        ? isTrainer
+          ? "Všechny úvodní kroky už máš za sebou — klienti, cíle i plán už běží. Můžeš pokračovat rovnou do Přehledu."
+          : "Všechny úvodní kroky už máš za sebou — psa, cíl i první trénink už máš hotové. Můžeš pokračovat v tréninku."
+        : nextPending?.id === "goal" && targetDog
+          ? `Další krok je nastavit psovi ${targetDog.name} první cíl. Kliknutím níže tě rovnou přeneseme do formuláře.`
+          : `${isTrainer ? "Na Přehledu" : "Na Dnes"} tě čeká checklist Začínáme. Kroky se odškrtnou samy, jak budeš postupovat.`
       body = (
-        <ol className="space-y-2.5">
-          {preview.map((item) => {
-            const isDone =
-              isStepDone(progress.data, item.id) || (item.id === "dog" && Boolean(addedDog))
-            return (
-              <li
-                key={item.id}
-                className="flex items-center gap-3"
-              >
-                <span
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full",
-                    isDone ? "bg-primary text-primary-foreground" : "border border-border",
-                  )}
+        <div className="space-y-4">
+          {isAllDone && <DonePanel>Všechny úvodní kroky jsou splněné</DonePanel>}
+          <ol className="space-y-2.5">
+            {preview.map((item) => {
+              const isDone = isItemDone(item.id)
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-center gap-3"
                 >
-                  {isDone && (
-                    <Check
-                      aria-hidden="true"
-                      className="size-4"
-                    />
-                  )}
-                </span>
-                <span
-                  className={cn("font-semibold", isDone && "text-muted-foreground line-through")}
-                >
-                  {item.title}
-                  <span className="sr-only">{isDone ? " – hotovo" : ""}</span>
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-full",
+                      isDone ? "bg-primary text-primary-foreground" : "border border-border",
+                    )}
+                  >
+                    {isDone && (
+                      <Check
+                        aria-hidden="true"
+                        className="size-4"
+                      />
+                    )}
+                  </span>
+                  <span
+                    className={cn("font-semibold", isDone && "text-muted-foreground line-through")}
+                  >
+                    {item.title}
+                    <span className="sr-only">{isDone ? " – hotovo" : ""}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       )
-      primary = <PrimaryButton onClick={onClose}>Jdeme na to</PrimaryButton>
+      primary = (
+        <PrimaryButton onClick={handleFinish}>
+          {isAllDone
+            ? "Přejít do aplikace"
+            : nextPending?.id === "goal" && targetDog
+              ? "Nastavit první cíl"
+              : "Jdeme na to"}
+        </PrimaryButton>
+      )
       break
     }
   }

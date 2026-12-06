@@ -11,7 +11,7 @@ import { StripCard } from "@/components/StripCard"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { RecordUnreadBadge, UnreadReplyList } from "@/components/UnreadReplies"
+import { RecordUnreadBadge } from "@/components/UnreadReplies"
 import {
   addCalendarDays,
   daysOfWeek,
@@ -251,7 +251,6 @@ export function WeekView({
           <DesignIcon name="week-ChevR" />
         </Button>
       </header>
-      <UnreadReplyList zpet="tyden" />
       <ToggleGroup
         type="single"
         spacing={1.5}

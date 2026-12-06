@@ -359,6 +359,78 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     return this.repository.findRecentErrors(safeLimit);
   }
 
+  async sendTestAlert(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<{
+    sent: boolean;
+    emailConfigured: boolean;
+    webhookConfigured: boolean;
+  }> {
+    const alertEmail = this.config.alertEmail?.trim() ?? '';
+    const alertWebhookUrl = this.config.alertWebhookUrl?.trim() ?? '';
+    const emailConfigured = alertEmail.length > 0;
+    const webhookConfigured = alertWebhookUrl.length > 0;
+
+    const fingerprint = computeFingerprint({
+      source: ErrorSource.BACKEND,
+      method: 'POST',
+      path: '/monitoring/test-alert',
+      statusCode: 500,
+      message: `Test alert ${now.toISOString()}`,
+    });
+
+    const testLog: ErrorLog = {
+      id: 'test-alert',
+      source: ErrorSource.BACKEND,
+      fingerprint,
+      statusCode: 500,
+      method: 'POST',
+      path: '/monitoring/test-alert',
+      message: 'Testovací monitoring alert (vyvolán administrátorem)',
+      stack: null,
+      userId: userId.slice(0, 128),
+      createdAt: now,
+    };
+
+    let saved: ErrorLog | null = null;
+    try {
+      saved = await this.repository.createErrorLog({
+        source: testLog.source,
+        fingerprint: testLog.fingerprint,
+        statusCode: testLog.statusCode,
+        method: testLog.method,
+        path: testLog.path,
+        message: testLog.message,
+        stack: null,
+        userId: testLog.userId,
+        createdAt: now,
+      });
+    } catch (error) {
+      this.logger.error(
+        JSON.stringify({
+          event: 'test_alert_persistence_failed',
+          fingerprint,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+
+    if (!emailConfigured && !webhookConfigured) {
+      return { sent: false, emailConfigured: false, webhookConfigured: false };
+    }
+
+    const logEntry = saved ?? testLog;
+    if (emailConfigured) {
+      await this.sendAlertEmail(alertEmail, logEntry, now);
+    }
+    if (webhookConfigured) {
+      await this.sendAlertWebhook(alertWebhookUrl, logEntry, now);
+    }
+
+    return { sent: true, emailConfigured, webhookConfigured };
+  }
+
   private async sendAlertEmail(
     to: string,
     errorLog: ErrorLog,

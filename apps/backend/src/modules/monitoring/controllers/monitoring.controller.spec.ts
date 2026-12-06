@@ -178,4 +178,46 @@ describe('MonitoringController', () => {
       });
     });
   });
+
+  describe('triggerTestAlert', () => {
+    it('rejects non-admin users with ForbiddenException', async () => {
+      const monitoringService = mock<MonitoringService>();
+      const betterAuth = {} as BetterAuth;
+      const controller = new MonitoringController(
+        monitoringService,
+        betterAuth,
+      );
+
+      await expect(
+        controller.triggerTestAlert(
+          new Identity('u-1', 'user@example.test', 'User', 'user'),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('dispatches a test alert for admin users', async () => {
+      const monitoringService = mock<MonitoringService>();
+      const betterAuth = {} as BetterAuth;
+      monitoringService.sendTestAlert.mockResolvedValue({
+        sent: true,
+        emailConfigured: true,
+        webhookConfigured: false,
+      });
+
+      const controller = new MonitoringController(
+        monitoringService,
+        betterAuth,
+      );
+      const result = await controller.triggerTestAlert(
+        new Identity('admin-1', 'admin@example.test', 'Admin', 'admin'),
+      );
+
+      expect(monitoringService.sendTestAlert).toHaveBeenCalledWith('admin-1');
+      expect(result).toEqual({
+        sent: true,
+        emailConfigured: true,
+        webhookConfigured: false,
+      });
+    });
+  });
 });

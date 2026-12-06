@@ -103,4 +103,27 @@ export class MonitoringController {
     const errors = await this.monitoringService.getRecentErrors(parsedLimit);
     return errors.map((entry) => ErrorLogResponseDto.fromEntity(entry));
   }
+
+  @Post('test-alert')
+  @UseGuards(AuthenticatedUserGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Send a test monitoring alert email/webhook (admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Test alert dispatch status' })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 403, description: 'Admin role required' })
+  async triggerTestAlert(@User() user: Identity): Promise<{
+    sent: boolean;
+    emailConfigured: boolean;
+    webhookConfigured: boolean;
+  }> {
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Admin access required');
+    }
+
+    return this.monitoringService.sendTestAlert(user.id);
+  }
 }

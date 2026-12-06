@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import { KeyRound, PawPrint, UserPlus } from "lucide-react"
 
 import { InviteCodeDialog } from "@/components/InviteCodeDialog"
@@ -22,6 +23,7 @@ type OnboardingGuideProps = {
  * import one another, so the guide (auth) meets dogs and clients here (#239).
  */
 export function OnboardingGuide({ isOpen, isTrainer, user, onClose }: OnboardingGuideProps) {
+  const navigate = useNavigate()
   const dogs = useQuery({ ...dogsQueryOptions(), enabled: !isTrainer })
   const ownDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === user.id && !dog.isArchived)
 
@@ -35,10 +37,14 @@ export function OnboardingGuide({ isOpen, isTrainer, user, onClose }: Onboarding
       userId={user.id}
       userName={user.name}
       ownDogs={ownDogs.map((dog) => ({
+        id: dog.id,
         name: dog.name,
         trainerNames: (dog.trainers ?? []).map((trainer) => trainer.name),
       }))}
       onClose={onClose}
+      onNavigate={(to) => {
+        void navigate({ to })
+      }}
       renderAddDog={({ disciplines }) => (
         <CreateDogDialog
           existingDogs={ownDogs}

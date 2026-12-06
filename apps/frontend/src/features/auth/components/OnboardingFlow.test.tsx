@@ -16,6 +16,7 @@ function renderFlow({
   ownDogs = [],
 }: { isTrainer?: boolean; ownDogs?: OnboardingDog[] } = {}) {
   const onClose = vi.fn()
+  const onNavigate = vi.fn()
   const renderAddDog = vi.fn(({ disciplines }: { disciplines: string[] }) => (
     <button type="button">Přidat psa ({disciplines.join(", ")})</button>
   ))
@@ -26,6 +27,7 @@ function renderFlow({
     userId: "user-1",
     userName: "Jana Nová",
     onClose,
+    onNavigate,
     renderAddDog,
     renderEnterCode: ({ onLeave: leave }: { onLeave: () => void }) => (
       <button
@@ -144,5 +146,38 @@ describe("OnboardingFlow", () => {
 
     await user.click(screen.getByRole("button", { name: "Přeskočit" }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it("navigates directly to creating the first goal when the handler already has a dog", async () => {
+    mockSteps = [{ id: "dog", isDone: true }]
+    const { user, onClose, onNavigate } = renderFlow({
+      ownDogs: [{ id: "dog-1", name: "Rex", trainerNames: ["Marek"] }],
+    })
+
+    await user.click(screen.getByRole("button", { name: "Začít" }))
+    await user.click(screen.getByRole("button", { name: "Nastavit první cíl" }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onNavigate).toHaveBeenCalledWith("/dogs/dog-1/goals/new")
+  })
+
+  it("shows a clear completion state when all onboarding steps are already done", async () => {
+    mockSteps = [
+      { id: "dog", isDone: true },
+      { id: "trainer", isDone: true },
+      { id: "goal", isDone: true },
+      { id: "plannedTraining", isDone: true },
+      { id: "completedTraining", isDone: true },
+    ]
+    const { user, onClose, onNavigate } = renderFlow({
+      ownDogs: [{ id: "dog-1", name: "Rex", trainerNames: ["Marek"] }],
+    })
+
+    await user.click(screen.getByRole("button", { name: "Začít" }))
+    expect(
+      await screen.findByRole("dialog", { name: "Všechno už máš hotové!" }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Přejít do aplikace" }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onNavigate).toHaveBeenCalledWith("/dashboard")
   })
 })
