@@ -27,6 +27,7 @@ import { useGoalTemplateMutations } from "@/features/dog/hooks/useGoalTemplateMu
 
 import { EditorSheet } from "./EditorSheet"
 import { GoalForm } from "./GoalForm"
+import { GoalSessionList } from "./GoalSessionList"
 import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 import {
@@ -37,7 +38,6 @@ import {
   reorderTemplateSteps,
   saveTemplateStep,
 } from "./templatePlan"
-import { GoalSessionList } from "./GoalSessionList"
 
 export function GoalTemplatePage({ templateId }: { templateId: string }) {
   const template = useQuery(goalTemplateQueryOptions(templateId))
