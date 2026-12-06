@@ -25,6 +25,7 @@ export class TrainingNotificationRepository {
             id: true,
             name: true,
             ownerId: true,
+            isArchived: true,
             owner: { select: userSelect },
             shares: {
               select: {

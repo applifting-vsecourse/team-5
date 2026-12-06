@@ -1,10 +1,16 @@
+import { awaitingReactionSince } from '@/modules/dog/domain/awaiting-reaction';
 import { walkOrder } from '@/modules/dog/domain/step-order';
 import { presentTrainingMessage } from '@/modules/dog/domain/training-message';
 import { ConversationRepository } from '@/modules/dog/repositories/conversation.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { TrainingNotificationService } from '@/modules/dog/services/training-notification.service';
 import { Identity } from '@/shared/auth/domain/identity';
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 
 @Injectable()
 export class ConversationService {
@@ -25,12 +31,22 @@ export class ConversationService {
   async record(user: Identity, id: string) {
     const row = await this.repository.record(id, user.id);
     if (!row) throw new NotFoundException('Training record not found');
-    await this.access.getAccessibleDog(user, row.dogId);
+    try {
+      await this.access.getAccessibleDog(user, row.dogId);
+    } catch (error) {
+      // Report the record, not its dog: the dog's ID must not leak to a caller
+      // who cannot see it (#295).
+      if (error instanceof NotFoundException) {
+        throw new NotFoundException('Training record not found');
+      }
+      throw error;
+    }
     return row;
   }
 
   async detail(user: Identity, id: string) {
     const row = await this.record(user, id);
+    const { shares, ...dog } = row.dog;
     const messages = row.messages.map(presentTrainingMessage);
     // Older records stored the opening message only as a note.
     if (
@@ -54,7 +70,7 @@ export class ConversationService {
     }
     return {
       id: row.id,
-      dog: row.dog,
+      dog,
       goalId: row.goalId ?? null,
       title: row.title,
       completedAt: row.completedAt,
@@ -77,6 +93,16 @@ export class ConversationService {
             })),
           }
         : null,
+      // Only a sharing trainer has a queue (#83); the owner never waits.
+      awaitingReaction: Boolean(
+        dog.ownerId !== user.id &&
+        shares[0] &&
+        awaitingReactionSince(row, {
+          ownerId: dog.ownerId,
+          trainerId: user.id,
+          sharedSince: shares[0].createdAt,
+        }),
+      ),
       unreadReplyIds: [
         ...(row.unreadReplies ?? []),
         ...(row.scheduledTraining?.unreadReplies ?? []),
@@ -85,12 +111,20 @@ export class ConversationService {
     };
   }
 
+  async markHandled(user: Identity, id: string) {
+    const row = await this.record(user, id);
+    if (row.dog.ownerId === user.id) {
+      throw new ForbiddenException('Only a trainer can mark a record handled');
+    }
+    await this.repository.markHandled(id, user.id);
+  }
+
   async reply(user: Identity, id: string, text: string) {
     await this.record(user, id);
     const trimmed = text.trim();
-    const message = presentTrainingMessage(
-      await this.repository.reply(id, user.id, trimmed),
-    );
+    const created = await this.repository.reply(id, user.id, trimmed);
+    if (!created) throw new NotFoundException('Training record not found');
+    const message = presentTrainingMessage(created);
     await this.notifications?.notifyMessage(id, user.id, trimmed);
     return message;
   }

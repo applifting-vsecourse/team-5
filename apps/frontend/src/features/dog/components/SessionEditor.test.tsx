@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from "react"
+import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -116,7 +116,9 @@ const mount = (
 describe("training editor", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(api.post).mockResolvedValue({} as never)
+    vi.mocked(api.post).mockReturnValue({
+      json: () => Promise.resolve(aStep("saved", "Krok")),
+    } as never)
   })
   it("saves a template step through commands and leaves the goal API alone", async () => {
     const user = userEvent.setup()
@@ -190,7 +192,9 @@ describe("training editor", () => {
     expect(screen.getByLabelText("Hotovo, když…")).toHaveValue("Přiběhne do 3 s.")
   })
   it("keeps entered values after a failed save", async () => {
-    vi.mocked(api.post).mockRejectedValueOnce(new Error("Offline"))
+    vi.mocked(api.post).mockReturnValueOnce({
+      json: () => Promise.reject(new Error("Offline")),
+    } as never)
     const user = userEvent.setup()
     mount()
     await user.click(screen.getByRole("button", { name: "Nový krok" }))
@@ -217,9 +221,9 @@ describe("training editor", () => {
   })
   it("copies templates in mobile library multiselect and retries only templates that failed", async () => {
     vi.mocked(api.post)
-      .mockResolvedValueOnce({} as never)
-      .mockRejectedValueOnce(new Error("Offline"))
-      .mockResolvedValue({} as never)
+      .mockReturnValueOnce({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
+      .mockReturnValueOnce({ json: () => Promise.reject(new Error("Offline")) } as never)
+      .mockReturnValue({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
     const user = userEvent.setup()
     mount()
     await user.click(screen.getAllByRole("button", { name: "Z knihovny" })[0]!)

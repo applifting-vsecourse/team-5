@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
@@ -12,36 +12,19 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/api-client"
-import { toastApiError } from "@/lib/api-errors"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
   SLEEP_QUALITY_LABELS,
   TRAINING_ENVIRONMENT_LABELS,
 } from "@/lib/conversations"
-import { dogKeys } from "@/lib/dogKeys"
+
+import { useSendTrainingMessage } from "@/features/dog/hooks/useSendTrainingMessage"
 
 function Thread({ activityId }: { activityId: string }) {
-  const client = useQueryClient()
   const detail = useQuery(conversationQueryOptions(activityId))
   const [text, setText] = useState("")
-  const send = useMutation({
-    mutationFn: () =>
-      api.post(`activities/${activityId}/messages`, { json: { text: text.trim() } }),
-    onSuccess: async () => {
-      setText("")
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
-        client.invalidateQueries({ queryKey: ["training-updates"] }),
-        client.invalidateQueries({ queryKey: dogKeys.all }),
-      ])
-    },
-    onError: (error) =>
-      toastApiError(error, "Zprávu se nepodařilo odeslat. Text zůstal rozepsaný.", {
-        queryClient: client,
-      }),
-  })
+  const send = useSendTrainingMessage(activityId, () => setText(""), false)
   return (
     <QueryState
       isLoading={detail.isLoading}
@@ -118,7 +101,7 @@ function Thread({ activityId }: { activityId: string }) {
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault()
-              if (text.trim() && !send.isPending) send.mutate()
+              if (text.trim() && !send.isPending) send.mutate(text)
             }}
           >
             <Label htmlFor="training-reply">Odpověď</Label>

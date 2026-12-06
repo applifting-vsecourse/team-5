@@ -181,8 +181,15 @@ describe("save and schedule goal", () => {
     const user = userEvent.setup()
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     const { api } = await import("@/lib/api-client")
-    const patch = vi.spyOn(api, "patch").mockResolvedValue({
-      json: () => Promise.resolve({}),
+    const patch = vi.spyOn(api, "patch").mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          id: "s2",
+          goalId: "goal",
+          title: "Nový trénink",
+          position: 1,
+          isArchived: true,
+        }),
     } as never)
     client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
     client.setQueryData(dogKeys.goal("goal"), {

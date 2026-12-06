@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { toast } from "sonner"
 
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
@@ -12,11 +11,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
-import { toastApiError } from "@/lib/api-errors"
 
-import type { Dog, DogGoal, GoalFormValues } from "@/features/dog/api/dogSchemas"
+import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
 import {
-  deleteGoalTemplate,
   goalTemplateKeys,
   goalTemplateQueryOptions,
   isTemplatableDiscipline,
@@ -26,23 +23,21 @@ import {
   type GoalTemplateContent,
   type GoalTemplateDetail,
 } from "@/features/dog/api/goalTemplates"
+import { useGoalTemplateMutations } from "@/features/dog/hooks/useGoalTemplateMutations"
 
 import { EditorSheet } from "./EditorSheet"
 import { GoalForm } from "./GoalForm"
-import { GoalSessionList } from "./GoalSessionList"
 import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 import {
   addTemplateStep,
-  addTemplateTraining,
-  archiveTemplateTraining,
   contentToSessions,
   deleteTemplateStep,
   renameTemplateSession,
   reorderTemplateSteps,
-  reorderTemplateTrainings,
   saveTemplateStep,
 } from "./templatePlan"
+import { GoalSessionList } from "./GoalSessionList"
 
 export function GoalTemplatePage({ templateId }: { templateId: string }) {
   const template = useQuery(goalTemplateQueryOptions(templateId))
@@ -125,81 +120,30 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       persist(addTemplateStep(contentRef.current, id, values)).then(() => undefined),
   }
 
-  const saveMeta = useMutation({
-    mutationFn: (values: GoalFormValues) => {
-      if (!isTemplatableDiscipline(values.discipline)) {
-        throw new Error("Nastav disciplínu jinou než Obecné.")
-      }
-      const principle = values.principle.trim()
-      const criterion = values.criterion?.trim() ?? ""
-      return persist(
-        {
-          ...contentRef.current,
-          principle: principle.length > 0 ? principle : null,
-          criterion: criterion.length > 0 ? criterion : null,
-        },
-        { title: values.title.trim(), discipline: values.discipline.trim() },
-      )
-    },
-    onSuccess: () => {
-      blocker.allowNextNavigation()
-      setGoalFormDirty(false)
-      setEditing(false)
-      toast.success("Změny jsou uložené")
-    },
-    onError: (error) => {
-      if (error instanceof Error && error.message.startsWith("Nastav")) {
-        toast.error(error.message)
-        return
-      }
-      toastApiError(error, "Vzor se nepodařilo uložit. Zkontroluj název a disciplínu.", {
-        queryClient: client,
-        messages: {
-          409: "Vzor s tímhle názvem už v téhle disciplíně existuje.",
-        },
-      })
-    },
-  })
-  const createTraining = useMutation({
-    mutationFn: () => {
-      const next = addTemplateTraining(contentRef.current, title.trim())
-      return persist(next.content).then(() => next.id)
-    },
-    onSuccess: (id) => {
-      blocker.allowNextNavigation()
-      setNewTraining(false)
-      setTitle("")
-      setTitleError("")
-      setSessionId(id)
-    },
-    onError: (error) =>
-      toastApiError(error, "Trénink se nepodařilo vytvořit. Zkus to znovu.", {
-        queryClient: client,
-      }),
-  })
-  const archiveTraining = useMutation({
-    mutationFn: (id: string) => persist(archiveTemplateTraining(contentRef.current, id)),
-    onSuccess: () => toast.success("Trénink byl odstraněn ze vzoru"),
-    onError: (error) =>
-      toastApiError(error, "Trénink se nepodařilo odstranit.", { queryClient: client }),
-  })
-  const reorderTrainings = useMutation({
-    mutationFn: (ids: string[]) => persist(reorderTemplateTrainings(contentRef.current, ids)),
-    onError: (error) =>
-      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
-  })
-  const remove = useMutation({
-    mutationFn: () => deleteGoalTemplate(template.id),
-    onSuccess: async () => {
-      await client.invalidateQueries({
-        predicate: (query) => query.queryKey.includes("goal-templates"),
-      })
-      blocker.allowNextNavigation()
-      toast.success("Vzor je smazaný")
-      void navigate({ to: "/templates" })
-    },
-    onError: (error) => toastApiError(error, "Vzor se nepodařilo smazat.", { queryClient: client }),
-  })
+  const allowNextNavigationRef = useRef<(() => void) | null>(null)
+
+  const { saveMeta, createTraining, archiveTraining, reorderTrainings, remove } =
+    useGoalTemplateMutations({
+      templateId: template.id,
+      contentRef,
+      persist,
+      onMetaSaved: () => {
+        allowNextNavigationRef.current?.()
+        setGoalFormDirty(false)
+        setEditing(false)
+      },
+      onTrainingCreated: (id) => {
+        allowNextNavigationRef.current?.()
+        setNewTraining(false)
+        setTitle("")
+        setTitleError("")
+        setSessionId(id)
+      },
+      onDeleted: () => {
+        allowNextNavigationRef.current?.()
+        void navigate({ to: "/templates" })
+      },
+    })
 
   const sessions = contentToSessions(template.id, template.content)
   const selected = sessions.find((session) => session.id === sessionId)
@@ -210,6 +154,9 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
     isNewTrainingDirty ||
     (Boolean(selected) && isSessionDirty)
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
+  useEffect(() => {
+    allowNextNavigationRef.current = blocker.allowNextNavigation
+  }, [blocker.allowNextNavigation])
   const unsavedChangesDialog = (
     <UnsavedChangesDialog
       isOpen={blocker.isBlocked}
@@ -400,7 +347,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
               return
             }
             setTitleError("")
-            createTraining.mutate()
+            createTraining.mutate(title)
           }}
         >
           <Label htmlFor="template-session-title">Název tréninku</Label>

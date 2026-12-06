@@ -284,6 +284,9 @@ describe('ClientRepository (Authorization & Multi-Tenancy)', () => {
       trainerNote: {
         deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
       },
+      handledRecord: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       trainingEmailNotification: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -301,6 +304,12 @@ describe('ClientRepository (Authorization & Multi-Tenancy)', () => {
     });
     expect(tx.trainerNote.deleteMany).toHaveBeenCalledWith({
       where: { trainerId: 'trainer-1', clientId: 'client-1' },
+    });
+    expect(tx.handledRecord.deleteMany).toHaveBeenCalledWith({
+      where: {
+        trainerId: 'trainer-1',
+        workoutLog: { dog: { ownerId: 'client-1' } },
+      },
     });
     expect(tx.trainingEmailNotification.deleteMany).toHaveBeenCalledWith({
       where: {

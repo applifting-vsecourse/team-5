@@ -186,7 +186,9 @@ export class TrainingNotificationService
 
     const recipients = (
       isOwnerActing
-        ? context.dog.shares.map((share) => share.trainer)
+        ? context.dog.isArchived
+          ? []
+          : context.dog.shares.map((share) => share.trainer)
         : [context.dog.owner]
     ).filter(
       (recipient) =>

@@ -1,12 +1,21 @@
+import { useEffect } from "react"
 import { Link, useRouter } from "@tanstack/react-router"
 
 import { DesignIcon } from "@/components/DesignIcon"
 import { Button } from "@/components/ui/button"
+import { reportClientError } from "@/lib/error-reporter"
 
 import { ErrorLayout } from "./ErrorLayout"
 
-export function RootErrorBoundary({ reset }: { error: unknown; reset?: () => void }) {
+export function RootErrorBoundary({ error, reset }: { error: unknown; reset?: () => void }) {
   const router = useRouter()
+
+  useEffect(() => {
+    if (error) {
+      void reportClientError(error)
+    }
+  }, [error])
+
   return (
     <ErrorLayout
       chip="CHYBA SERVERU"

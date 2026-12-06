@@ -17,7 +17,6 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   BookOpen,
   ChevronDown,
@@ -57,11 +56,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api-client"
-import { toastApiError } from "@/lib/api-errors"
 import { dogColorClass } from "@/lib/dogColors"
-import { dogKeys } from "@/lib/dogKeys"
 import { cn } from "@/lib/utils"
-import { weekKeys } from "@/lib/weekKeys"
 
 import {
   exerciseFormSchema,
@@ -70,8 +66,8 @@ import {
   type ExerciseFormValues,
   type PlanBlock,
 } from "@/features/dog/api/dogSchemas"
-import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
 import { stepTemplates, type TrainingSession } from "@/features/dog/api/trainingEditor"
+import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditorMutations"
 import { walkOrder } from "@/features/dog/lib/stepOrder"
 
 import { EditorSheet } from "./EditorSheet"
@@ -527,7 +523,6 @@ export function SessionEditor({
   onDirtyChange?: (isDirty: boolean) => void
   commands?: SessionCommands
 }) {
-  const client = useQueryClient()
   const principleId = useId()
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
   const [isStepDirty, setStepDirty] = useState(false)
@@ -547,108 +542,18 @@ export function SessionEditor({
   const [desktopPanel, setDesktopPanel] = useState<"library" | "preview">(() =>
     !isReadOnly && session.steps.length === 0 ? "library" : "preview",
   )
-  const refresh = async () => {
-    if (commands) return
-    await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-      client.invalidateQueries({ queryKey: weekKeys.all }),
-    ])
-  }
-  const save = useMutation({
-    mutationFn: async (values: ExerciseFormValues) => {
-      if (commands) {
-        await commands.saveStep({
-          sessionId: session.id,
-          stepId: step && step !== "new" ? step.id : null,
-          parentId: parentForNew,
-          values,
-        })
-        return
-      }
-      if (step && step !== "new") await updatePlanBlock(step.id, values)
-      else {
-        await api.post(`goal-trainings/${session.id}/steps`, {
-          json: { ...values, ...(parentForNew ? { parentId: parentForNew } : {}) },
-        })
-      }
-    },
-    onSuccess: async () => {
-      await refresh()
-      setStepDirty(false)
-      setStep(null)
-      setParentForNew(null)
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Krok se nepodařilo uložit. Změny zůstaly ve formuláři.", {
-        queryClient: client,
-      }),
-  })
-  const reorder = useMutation({
-    mutationFn: async (ids: string[]) => {
-      if (commands) {
-        await commands.reorderSteps(session.id, ids)
-        return
-      }
-      await api.put(`goal-trainings/${session.id}/steps/order`, { json: { ids } })
-    },
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
-  })
-  const remove = useMutation({
-    mutationFn: (id: string) => (commands ? commands.deleteStep(id) : deletePlanBlock(id)),
-    onSuccess: async (_data, deletedId) => {
-      await refresh()
-      setDeleting(null)
-      if (step && step !== "new" && step.id === deletedId) {
-        setStepDirty(false)
-        setStep(null)
-      }
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Krok se nepodařilo odebrat.", { queryClient: client }),
-  })
-  const rename = useMutation({
-    mutationFn: async () => {
-      if (commands) {
-        await commands.renameSession(session.id, title.trim())
-        return
-      }
-      await api.patch(`goal-trainings/${session.id}`, { json: { title: title.trim() } })
-    },
-    onSuccess: async () => {
-      await refresh()
-      setRenaming(false)
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Název se nepodařilo uložit.", { queryClient: client }),
-  })
-  const pause = useMutation({
-    mutationFn: async () => {
-      const values = {
-        title: "Pauza",
-        instruction: "Nech psa odpočinout a nabídni mu vodu.",
-        criterion: "Pes je připravený pokračovat.",
-        durationMinutes: 2,
-      }
-      if (commands) {
-        await commands.addStep(session.id, values)
-        return
-      }
-      await api.post(`goal-trainings/${session.id}/steps`, { json: values })
-    },
-    onSuccess: async () => {
-      await refresh()
-      onPlanSaved?.()
-    },
-    onError: (error) =>
-      toastApiError(error, "Pauzu se nepodařilo přidat.", { queryClient: client }),
+  const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+    session,
+    step,
+    parentForNew,
+    title,
+    setStepDirty,
+    setStep,
+    setParentForNew,
+    setDeleting,
+    setRenaming,
+    onPlanSaved,
+    commands,
   })
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),

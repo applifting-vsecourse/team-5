@@ -4,14 +4,8 @@ import {
   HistoryFilters,
   historyMonthRange,
 } from '@/modules/dog/domain/history-period';
+import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
 import { Injectable } from '@nestjs/common';
-
-export function accessibleDogWhere(userId: string): Prisma.DogWhereInput {
-  return {
-    isArchived: false,
-    OR: [{ ownerId: userId }, { shares: { some: { trainerId: userId } } }],
-  };
-}
 
 @Injectable()
 export class HistoryRepository {

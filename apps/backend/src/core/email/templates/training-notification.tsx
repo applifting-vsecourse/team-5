@@ -231,7 +231,7 @@ export const TrainingNotification = ({
       >
         <Button
           href={recordUrl}
-          className="bg-[#8b5a2b] text-white font-semibold rounded-md px-6 py-3.5 text-center inline-block"
+          className="bg-[#1b5e4a] text-white font-semibold rounded-md px-6 py-3.5 text-center inline-block"
           style={{
             backgroundColor: EMAIL_THEME.colors.primary,
             color: EMAIL_THEME.colors.primaryForeground,
@@ -261,7 +261,7 @@ export const TrainingNotification = ({
         prohlížeče:
       </Text>
       <Text
-        className="text-[#8b5a2b] text-sm break-all m-0"
+        className="text-[#1b5e4a] text-sm break-all m-0"
         style={{
           color: EMAIL_THEME.colors.primary,
           fontSize: '14px',
@@ -271,7 +271,7 @@ export const TrainingNotification = ({
       >
         <Link
           href={recordUrl}
-          className="text-[#8b5a2b] underline"
+          className="text-[#1b5e4a] underline"
           style={{
             color: EMAIL_THEME.colors.primary,
             textDecoration: 'underline',
@@ -296,7 +296,7 @@ export const TrainingNotification = ({
         E-mailová upozornění můžete kdykoli vypnout v nastavení{' '}
         <Link
           href={accountUrl}
-          className="text-[#8b5a2b] underline"
+          className="text-[#1b5e4a] underline"
           style={{
             color: EMAIL_THEME.colors.primary,
             textDecoration: 'underline',
