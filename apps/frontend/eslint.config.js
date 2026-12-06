@@ -174,6 +174,8 @@ export default [
       ...pluginReactHooks.configs.recommended.rules,
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
+      "max-lines-per-function": ["warn", { max: 150, skipBlankLines: true, skipComments: true }],
+      "react/no-multi-comp": "warn",
       ...typescriptRules,
       ...commonRules,
       ...importRules,
