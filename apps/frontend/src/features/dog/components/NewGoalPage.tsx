@@ -31,8 +31,11 @@ export function NewGoalPage({
     enabled: isTrainer,
   })
   const create = useCreateGoal(dogId)
+  const applyTemplate = useCreateGoalFromTemplate(dogId)
   const navigate = useNavigate()
   const [isFormDirty, setFormDirty] = useState(false)
+  const hasUnsavedChanges = isFormDirty && !create.isPending && !applyTemplate.isPending
+  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const openGoal = (goalId: string) => {
     blocker.allowNextNavigation()
     setFormDirty(false)
@@ -42,9 +45,6 @@ export function NewGoalPage({
       replace: true,
     })
   }
-  const applyTemplate = useCreateGoalFromTemplate(dogId, openGoal)
-  const hasUnsavedChanges = isFormDirty && !create.isPending && !applyTemplate.isPending
-  const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const isOwner = Boolean(currentUserId && dogQuery.data?.ownerId === currentUserId)
   const { mutateAsync: addDiscipline } = useAddDogDiscipline(dogId)
   return (
@@ -78,7 +78,10 @@ export function NewGoalPage({
             isDisciplineFirst
             templates={isTrainer ? templatesQuery.data : undefined}
             onApplyTemplate={
-              isTrainer ? (templateId) => applyTemplate.mutate(templateId) : undefined
+              isTrainer
+                ? (templateId) =>
+                    applyTemplate.mutate(templateId, { onSuccess: (goal) => openGoal(goal.id) })
+                : undefined
             }
             isApplyingTemplate={applyTemplate.isPending}
             onDirtyChange={setFormDirty}

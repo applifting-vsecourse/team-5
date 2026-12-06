@@ -21,7 +21,7 @@ function conflictClash(error: unknown): { id: string; title: string } | null {
   return { id, title }
 }
 
-export function useCreateGoalFromTemplate(dogId: string, onCreated: (goalId: string) => void) {
+export function useCreateGoalFromTemplate(dogId: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (templateId: string) => createGoalFromTemplate(dogId, templateId),
@@ -32,7 +32,6 @@ export function useCreateGoalFromTemplate(dogId: string, onCreated: (goalId: str
         client.invalidateQueries({ queryKey: goalTemplateKeys.forDog(dogId) }),
       ])
       toast.success("Cíl je vytvořený ze vzoru")
-      onCreated(goal.id)
     },
     onError: (error) => {
       toastApiError(error, "Cíl se ze vzoru nepodařilo vytvořit. Zkuste to prosím znovu.", {
