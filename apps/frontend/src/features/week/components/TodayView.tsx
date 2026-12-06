@@ -11,7 +11,6 @@ import { ProgressRing } from "@/components/ProgressRing"
 import { QueryState } from "@/components/QueryState"
 import { useTrainingUpdates } from "@/components/TrainingUpdates"
 import { Button } from "@/components/ui/button"
-import { UnreadReplyList } from "@/components/UnreadReplies"
 import {
   addCalendarDays,
   formatDayLong,
@@ -179,7 +178,6 @@ export function TodayView({ checklist, userName, userId, isSessionPending }: Tod
         <LogFreeTrainingDialog dogs={dogs} />
       </header>
       {checklist}
-      <UnreadReplyList zpet="dnes" />
 
       <QueryState
         isLoading={isLoading}
