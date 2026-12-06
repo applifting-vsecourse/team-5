@@ -17,7 +17,7 @@ const dog = z.object({
   color: z.number(),
   ownerId: z.string().optional(),
 })
-const message = z.object({
+export const trainingMessageSchema = z.object({
   id: z.string(),
   workoutLogId: z.string(),
   text: z.string(),
@@ -51,11 +51,15 @@ const conversationDetail = z.object({
     })
     .nullable()
     .optional(),
+  // True only for a sharing trainer the client is waiting on (#83).
+  awaitingReaction: z.boolean().default(false),
   unreadReplyIds: z.array(z.string()).default([]),
-  messages: z.array(message),
+  messages: z.array(trainingMessageSchema),
 })
 export type ConversationDetail = z.infer<typeof conversationDetail>
-const update = message.extend({ activity: z.object({ id: z.string(), title: z.string(), dog }) })
+const update = trainingMessageSchema.extend({
+  activity: z.object({ id: z.string(), title: z.string(), dog }),
+})
 export type TrainingUpdate = z.infer<typeof update>
 export const updatesQueryOptions = () =>
   queryOptions({
@@ -68,3 +72,8 @@ export const conversationQueryOptions = (id: string) =>
     enabled: Boolean(id),
     queryFn: async () => conversationDetail.parse(await api.get(`activities/${id}`).json()),
   })
+
+// Vyřízeno (#83): takes a client's record out of the trainer's queue without a reply.
+export async function markRecordHandled(activityId: string): Promise<void> {
+  await api.post(`activities/${activityId}/handled`)
+}

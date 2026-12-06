@@ -11,6 +11,7 @@ import { ROUTES } from "@/app/routes"
 import { AppSidebar } from "@/components/AppSidebar"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { Seo } from "@/components/Seo"
+import { FirstSignInOnboarding } from "@/routes/-onboarding/FirstSignInOnboarding"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -81,6 +82,12 @@ function Layout() {
         <Outlet />
       </main>
       <BottomNav isTrainer={isTrainer} />
+      {user.onboardingCompleted === false && (
+        <FirstSignInOnboarding
+          isTrainer={isTrainer}
+          user={user}
+        />
+      )}
     </div>
   )
 }

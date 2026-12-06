@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsSemVer,
   IsUrl,
+  Matches,
   Min,
 } from 'class-validator';
 
@@ -99,6 +100,21 @@ export class Config {
   @IsOptional()
   readonly smtpPassword?: string;
 
+  @Env('TRAINING_REMINDER_ENABLED', { expose: true, defaultValue: true })
+  @IsBoolean()
+  readonly trainingReminderEnabled!: boolean;
+
+  @Env('TRAINING_REMINDER_TIME', { expose: true, defaultValue: '08:00' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  readonly trainingReminderTime!: string;
+
+  @Env('TRAINING_REMINDER_TIMEZONE', {
+    expose: true,
+    defaultValue: 'Europe/Prague',
+  })
+  @IsNotEmpty()
+  readonly trainingReminderTimezone!: string;
+
   @Env('GOOGLE_CLIENT_ID')
   @IsOptional()
   readonly googleClientId?: string;
@@ -106,6 +122,17 @@ export class Config {
   @Env('GOOGLE_CLIENT_SECRET')
   @IsOptional()
   readonly googleClientSecret?: string;
+
+  @Env('ALERT_EMAIL')
+  @IsOptional()
+  readonly alertEmail?: string;
+
+  @Env('ALERT_WEBHOOK_URL')
+  @IsOptional()
+  readonly alertWebhookUrl?: string;
+
+  @Env('ERROR_LOG_RETENTION_DAYS', { defaultValue: 14, expose: true })
+  readonly errorLogRetentionDays!: number;
 
   @Env('DATABASE_URL')
   @IsOptional()
@@ -138,6 +165,7 @@ export class Config {
   @Env('BACKUP_INTERVAL_HOURS', { defaultValue: 24, expose: true })
   @IsOptional()
   readonly backupIntervalHours!: number;
+
   @Env('RATE_LIMIT_TTL_MS', { expose: true, defaultValue: 60_000 })
   @IsInt()
   @Min(1)

@@ -1,7 +1,5 @@
 import { useId, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { HTTPError } from "ky"
-import { toast } from "sonner"
+import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -15,28 +13,16 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { toastApiError } from "@/lib/api-errors"
 
 import {
   disciplineGoalTemplatesQueryOptions,
-  goalTemplateKeys,
   isTemplatableDiscipline,
   sameDiscipline,
   sameLabel,
-  saveGoalTemplate,
 } from "@/features/dog/api/goalTemplates"
+import { useSaveGoalTemplate } from "@/features/dog/hooks/useGoalTemplates"
 
 const NEW_TEMPLATE = "new"
-
-function conflictClash(error: unknown): { id: string; title: string } | null {
-  if (!(error instanceof HTTPError) || error.response.status !== 409) return null
-  const data: unknown = error.data
-  if (!data || typeof data !== "object") return null
-  const id: unknown = Reflect.get(data, "templateId")
-  const title: unknown = Reflect.get(data, "title")
-  if (typeof id !== "string" || typeof title !== "string") return null
-  return { id, title }
-}
 
 export function SaveGoalTemplateButton({
   goalId,
@@ -135,7 +121,6 @@ function SaveGoalTemplateForm({
   discipline: string
   onSaved: () => void
 }) {
-  const client = useQueryClient()
   const templates = useQuery(disciplineGoalTemplatesQueryOptions(discipline))
   const [title, setTitle] = useState(goalTitle)
   const [choice, setChoice] = useState(NEW_TEMPLATE)
@@ -150,31 +135,14 @@ function SaveGoalTemplateForm({
       : loaded
   const replaceId = choice === NEW_TEMPLATE ? undefined : choice
 
-  const save = useMutation({
-    mutationFn: () =>
-      saveGoalTemplate(goalId, {
-        title: title.trim(),
-        replaceTemplateId: replaceId,
-      }),
-    onSuccess: async () => {
-      await client.invalidateQueries({
-        predicate: (query) => query.queryKey.includes("goal-templates"),
-      })
-      toast.success(replaceId ? "Vzor je nahrazený" : "Vzor je uložený")
-      onSaved()
-    },
-    onError: (mutationError) => {
-      const clash = conflictClash(mutationError)
-      if (clash) {
-        setServerClash(clash)
-        setChoice(clash.id)
-        setError(`Vzor „${clash.title}“ už v téhle disciplíně je. Potvrď jeho nahrazení.`)
-        void client.invalidateQueries({ queryKey: goalTemplateKeys.forDiscipline(discipline) })
-        return
-      }
-      toastApiError(mutationError, "Vzor se nepodařilo uložit. Zkuste to prosím znovu.", {
-        queryClient: client,
-      })
+  const save = useSaveGoalTemplate({
+    goalId,
+    discipline,
+    onSaved,
+    onConflict: (clash) => {
+      setServerClash(clash)
+      setChoice(clash.id)
+      setError(`Vzor „${clash.title}“ už v téhle disciplíně je. Potvrď jeho nahrazení.`)
     },
   })
 
@@ -191,7 +159,7 @@ function SaveGoalTemplateForm({
       return
     }
     setError(null)
-    save.mutate()
+    save.mutate({ title: trimmed, replaceTemplateId: replaceId })
   }
 
   return (

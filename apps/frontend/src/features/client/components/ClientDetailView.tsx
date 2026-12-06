@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { clientDogGoalsQueryOptions } from "@/features/client/api/clientDogGoals"
 import type { Client } from "@/features/client/api/clientSchemas"
 import { trainerOverviewQueryOptions } from "@/features/client/api/trainerOverview"
+import { AwaitingReactionSection } from "@/features/client/components/AwaitingReactionSection"
 
 type ClientDetailViewProps = {
   client: Client
@@ -107,6 +108,8 @@ export function ClientDetailView({ client, onSchedule }: ClientDetailViewProps) 
       </header>
 
       <UnreadReplyList dogIds={client.dogs.map((dog) => dog.id)} />
+
+      {client.dogs.length > 0 && <AwaitingReactionSection clientId={client.id} />}
 
       <section
         aria-label="Sdílení psi"

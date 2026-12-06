@@ -11,6 +11,8 @@ import type { Client } from "@/features/client/api/clientSchemas"
 export type ClientListExtras = {
   successRate: number | null
   lastActivity: string
+  // Records waiting for the trainer's reaction (#83).
+  awaitingCount?: number
 }
 
 type ClientCardProps = {
@@ -61,6 +63,11 @@ export function ClientCard({ client, extras }: ClientCardProps) {
         <span className="min-w-0 flex-1 space-y-1">
           <span className="block truncate text-sm font-bold">{client.name}</span>
           <RecordUnreadBadge dogIds={client.dogs.map((dog) => dog.id)} />
+          {Boolean(extras?.awaitingCount) && (
+            <span className="inline-flex rounded-full bg-warning px-2 py-0.5 text-xs font-extrabold text-warning-foreground">
+              Čeká na reakci: {extras?.awaitingCount}
+            </span>
+          )}
           <span className="flex flex-wrap items-center gap-1.5">
             {dogs.length ? (
               dogs.map((dog) => (

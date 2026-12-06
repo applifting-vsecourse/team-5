@@ -5,6 +5,7 @@ import {
   getTrainingNotificationSubject,
   TrainingNotification,
 } from './training-notification';
+import { TrainingReminder } from './training-reminder';
 import { VerifyEmail } from './verify-email';
 
 describe('Email templates', () => {
@@ -20,7 +21,7 @@ describe('Email templates', () => {
     expect(tree).toContain('Train');
     expect(tree).toContain('Loop');
     expect(tree).toContain(EMAIL_THEME.colors.background); // #faf8f5
-    expect(tree).toContain(EMAIL_THEME.colors.primary); // #8b5a2b
+    expect(tree).toContain(EMAIL_THEME.colors.primary); // #1b5e4a
     expect(tree).toContain(EMAIL_THEME.colors.border); // #e6dfd3
     expect(tree).toContain('TrainLoop · Tréninkový deník psa');
   });
@@ -41,7 +42,7 @@ describe('Email templates', () => {
     expect(tree).toContain('https://trainloop.app/invite?code=K7M2PQ');
     expect(tree).toContain('Přijmout pozvánku');
     // Design tokens & styling
-    expect(tree).toContain('#8b5a2b'); // Primary brand/button color
+    expect(tree).toContain('#1b5e4a'); // Primary brand/button color
     expect(tree).toContain('#f2eee5'); // Muted code box
     expect(tree).toContain('#e6dfd3'); // Border
     expect(tree).toContain('TrainLoop');
@@ -78,7 +79,7 @@ describe('Email templates', () => {
     expect(tree).toContain('Obnovit heslo');
     expect(tree).toContain('Pokud jste o obnovu hesla nežádali');
     // Design tokens & styling
-    expect(tree).toContain('#8b5a2b');
+    expect(tree).toContain('#1b5e4a');
     expect(tree).toContain('#1c2628');
     expect(tree).toContain('#e6dfd3');
   });
@@ -96,9 +97,52 @@ describe('Email templates', () => {
     expect(tree).toContain('Ověřit e-mail');
     expect(tree).toContain('Pokud jste si účet v TrainLoop nevytvořili');
     // Design tokens & styling
-    expect(tree).toContain('#8b5a2b');
+    expect(tree).toContain('#1b5e4a');
     expect(tree).toContain('#1c2628');
     expect(tree).toContain('#e6dfd3');
+  });
+
+  it('instantiates TrainingReminder template with Czech text and training list', () => {
+    const element = TrainingReminder({
+      recipientName: 'Jana Nováková',
+      dateLabel: '20. 11. 2026',
+      trainings: [
+        {
+          dogName: 'Rex',
+          goalTitle: 'Přivolání u rušivek',
+          trainingTitle: 'Trénink 1 — Park',
+          discipline: 'Poslušnost',
+          stepCount: 3,
+          durationMinutes: 15,
+        },
+        {
+          dogName: 'Bela',
+          goalTitle: 'Chůze u nohy',
+          trainingTitle: 'Chůze u nohy',
+          discipline: null,
+          stepCount: 1,
+          durationMinutes: 10,
+        },
+      ],
+      todayUrl: 'https://trainloop.app/',
+      accountSettingsUrl: 'https://trainloop.app/account',
+    });
+
+    expect(element).toBeDefined();
+    const tree = JSON.stringify(element);
+    expect(tree).toContain('Dnešní tréninky (20. 11. 2026)');
+    expect(tree).toContain('Jana Nováková');
+    expect(tree).toContain('2 naplánované tréninky');
+    expect(tree).toContain('Rex');
+    expect(tree).toContain('Poslušnost');
+    expect(tree).toContain('Trénink 1 — Park');
+    expect(tree).toContain('Přivolání u rušivek');
+    expect(tree).toContain('3 kroky · cca 15 min');
+    expect(tree).toContain('Bela');
+    expect(tree).toContain('Chůze u nohy');
+    expect(tree).toContain('1 krok · cca 10 min');
+    expect(tree).toContain('Otevřít dnešní plán');
+    expect(tree).toContain('https://trainloop.app/account');
   });
 
   it('instantiates TrainingNotification template for a single trainer reply', () => {
@@ -127,7 +171,7 @@ describe('Email templates', () => {
     expect(tree).toContain('https://trainloop.app/dogs/dog-1/activities/log-1');
     expect(tree).toContain('https://trainloop.app/account');
     expect(tree).toContain('Otevřít záznam tréninku');
-    expect(tree).toContain('#8b5a2b');
+    expect(tree).toContain('#1b5e4a');
     expect(tree).toContain('#f2eee5');
     expect(tree).toContain('#e6dfd3');
     expect(

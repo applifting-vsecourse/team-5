@@ -1,11 +1,11 @@
-# Quacker — starter template
+# TrainLoop
 
-Full-stack teaching template: pnpm monorepo with two apps.
+Dog training collaboration app for trainers and handlers: pnpm monorepo with two apps.
 
 - `apps/backend` — NestJS + Prisma + Postgres. Auth: BetterAuth (mounted at `/api/auth/*`, treat as a black box). API docs: Swagger at `/api/docs`.
 - `apps/frontend` — React + Vite + TanStack Router/Query, Tailwind + shadcn/ui, `ky` + `zod` API client. Feature folders under `src/features/`.
 
-The worked example is the quack feed: `Quack` model → seed → repository → service → `GET`/`POST /api/quacks` (DTO-validated, author taken from the session) → zod schema → TanStack Query → list page + post form. Copy its pattern for new features.
+Backend modules follow the pattern: Prisma model → repository → service → DTO-validated controller (author taken from the session) → frontend zod schema (`features/*/api`) → TanStack Query hook (`features/*/hooks`) → feature component.
 
 **Before writing or changing any UI, read [`DESIGN.md`](DESIGN.md).** It is a contract, not a suggestion — it exists to stop generated screens drifting into generic nested cards.
 
@@ -26,9 +26,15 @@ Deliberately sparse — this file grows as the team learns what it expects from 
 
 - `dev` is the integration branch: every change goes in through a pull request from a feature branch (`feature/<issue>-<short-name>`, `fix/…`, `docs/…`, `chore/…`) cut from `dev`.
 - `main` is what runs on staging (`team-5.vsepractical.applifting.dev`). It only receives release pull requests from `dev`; every merge to `main` deploys.
-- Both branches need a green CI (`verify`) and one approving review from someone other than the author. Never push to them directly.
+- **1 PR = 1 user-visible change.** Keep PRs focused and reviewable (aim for ~400–500 lines when practical); split larger work into stacked PRs.
+- Both `dev` and `main` require a green CI (`verify`) and one approving review from someone other than the author. Never push to them directly, and do not bypass review rules (enforced by the GitHub repository ruleset without admin bypass).
 - Stacked pull requests (each one containing the previous one's commits) are merged by their author, bottom-up; the reviewer only approves. Merging the lower PR changes the diff of the ones above it, and the `dev` ruleset then refuses an approval from whoever did that merge. Approve the upper PRs only once the lower ones are in.
 - Reference the user story in the PR with `Refs #62`, not `Closes #62`: the PO closes stories when accepting them (last column of the board). Implementation details belong in the PR description, not in the story.
+
+### Frontend API and mutation boundaries
+
+- Components never import `api`; requests live in `features/*/api`, mutations in `features/*/hooks`.
+- Validate API responses at the boundary with `zod` schemas.
 
 ### UI controls come from the kit
 

@@ -27,9 +27,31 @@ beforeEach(() => vi.clearAllMocks())
 
 it("schedules a concrete training and retries only the remaining day after a partial failure", async () => {
   vi.mocked(api.post)
-    .mockResolvedValueOnce({} as never)
-    .mockRejectedValueOnce(new Error("Offline"))
-    .mockResolvedValue({} as never)
+    .mockReturnValueOnce({
+      json: () =>
+        Promise.resolve({
+          id: "scheduled",
+          trainingId: "session-2",
+          goalId: "goal-1",
+          dogId: "dog-1",
+          date: "2099-11-03",
+          status: "PLANNED",
+          createdAt: "2026-11-01T10:00:00Z",
+        }),
+    } as never)
+    .mockReturnValueOnce({ json: () => Promise.reject(new Error("Offline")) } as never)
+    .mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          id: "scheduled",
+          trainingId: "session-2",
+          goalId: "goal-1",
+          dogId: "dog-1",
+          date: "2099-11-03",
+          status: "PLANNED",
+          createdAt: "2026-11-01T10:00:00Z",
+        }),
+    } as never)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })

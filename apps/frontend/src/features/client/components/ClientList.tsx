@@ -90,6 +90,7 @@ export function ClientList() {
       const overviewClient = overviewByClient.get(client.id)
       map.set(client.id, {
         successRate: overviewClient?.successRate ?? null,
+        awaitingCount: overviewClient?.awaiting.length ?? 0,
         lastActivity: lastActivityLabel(
           overviewClient?.lastTraining ?? null,
           client.dogs.length,
