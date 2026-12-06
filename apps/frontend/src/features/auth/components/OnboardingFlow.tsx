@@ -328,7 +328,9 @@ function FlowSteps({
           trainerAnswer === "later",
       )
       const isItemDone = (itemId: (typeof preview)[number]["id"]) =>
-        isStepDone(progress.data, itemId) || (itemId === "dog" && ownDogs.length > 0)
+        isStepDone(progress.data, itemId) ||
+        (itemId === "dog" && ownDogs.length > 0) ||
+        (itemId === "trainer" && isConnected)
       const nextPending = preview.find((item) => !isItemDone(item.id))
       const isAllDone = preview.length > 0 && !nextPending
       const targetDog = addedDog ?? ownDogs[0]
