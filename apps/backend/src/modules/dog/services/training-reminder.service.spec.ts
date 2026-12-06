@@ -7,6 +7,9 @@ import { Config } from '@/shared/config/config.service';
 import {
   formatCzechDateLabel,
   getDateAndTimeInZone,
+  isWithinSendWindow,
+  MAX_ATTEMPTS_PER_DAY,
+  ReminderRunSummary,
   TrainingReminderService,
 } from './training-reminder.service';
 
@@ -203,5 +206,109 @@ describe('TrainingReminderService', () => {
       await service.handleTick(new Date('2026-11-21T07:00:00.000Z')),
     ).toEqual({ sentCount: 0, skippedCount: 0, failedCount: 0 });
     expect(findPendingRemindersForDate).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps release failures from stopping the run for other owners', async () => {
+    const service = new TrainingReminderService(
+      repository,
+      emailService,
+      makeConfig(),
+    );
+
+    findPendingRemindersForDate.mockResolvedValue([
+      makeReminder({ id: 'st-1', ownerId: 'owner-1', ownerEmail: 'a@test.cz' }),
+      makeReminder({ id: 'st-2', ownerId: 'owner-2', ownerEmail: 'b@test.cz' }),
+    ]);
+    claimRemindersForDate
+      .mockResolvedValueOnce(['st-1'])
+      .mockResolvedValueOnce(['st-2']);
+    sendEmail
+      .mockRejectedValueOnce(new Error('SMTP down'))
+      .mockResolvedValueOnce(undefined);
+    releaseRemindersForDate.mockRejectedValueOnce(new Error('DB gone'));
+
+    const summary = await service.sendDailyReminders(
+      new Date('2026-11-20T07:00:00.000Z'),
+    );
+
+    expect(summary).toEqual({ sentCount: 1, skippedCount: 0, failedCount: 1 });
+    expect(sendEmail).toHaveBeenLastCalledWith(
+      'b@test.cz',
+      expect.any(String),
+      expect.any(String),
+    );
+  });
+
+  it('only sends within the window after the configured time, capped at midnight', () => {
+    expect(isWithinSendWindow('07:59', '08:00')).toBe(false);
+    expect(isWithinSendWindow('08:00', '08:00')).toBe(true);
+    expect(isWithinSendWindow('09:59', '08:00')).toBe(true);
+    expect(isWithinSendWindow('10:00', '08:00')).toBe(false);
+    expect(isWithinSendWindow('22:45', '08:00')).toBe(false);
+    expect(isWithinSendWindow('23:59', '23:00')).toBe(true);
+    expect(isWithinSendWindow('00:30', '23:00')).toBe(false);
+  });
+
+  it('handleTick does nothing when the process starts after the send window', async () => {
+    const service = new TrainingReminderService(
+      repository,
+      emailService,
+      makeConfig({ trainingReminderTime: '08:00' }),
+    );
+
+    // 22:45 Prague time, e.g. right after an evening deploy
+    expect(
+      await service.handleTick(new Date('2026-11-20T21:45:00.000Z')),
+    ).toBeNull();
+    expect(findPendingRemindersForDate).not.toHaveBeenCalled();
+  });
+
+  it('handleTick retries failed deliveries a bounded number of times, spaced out', async () => {
+    const service = new TrainingReminderService(
+      repository,
+      emailService,
+      makeConfig({ trainingReminderTime: '08:00' }),
+    );
+    findPendingRemindersForDate.mockResolvedValue([makeReminder()]);
+    claimRemindersForDate.mockResolvedValue(['st-1']);
+    sendEmail.mockRejectedValue(new Error('mailbox does not exist'));
+
+    const at = (pragueHHMM: string): Promise<ReminderRunSummary | null> =>
+      service.handleTick(new Date(`2026-11-20T${pragueHHMM}:00+01:00`));
+
+    expect(await at('08:00')).toMatchObject({ failedCount: 1 });
+    // Too soon for a retry
+    expect(await at('08:01')).toBeNull();
+    expect(await at('08:14')).toBeNull();
+    expect(await at('08:15')).toMatchObject({ failedCount: 1 });
+    expect(await at('08:30')).toMatchObject({ failedCount: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(MAX_ATTEMPTS_PER_DAY);
+
+    // Given up for today
+    expect(await at('08:45')).toBeNull();
+    expect(await at('09:30')).toBeNull();
+    expect(sendEmail).toHaveBeenCalledTimes(MAX_ATTEMPTS_PER_DAY);
+
+    // Next day starts fresh
+    sendEmail.mockResolvedValue(undefined);
+    expect(
+      await service.handleTick(new Date('2026-11-21T08:00:00+01:00')),
+    ).toMatchObject({ sentCount: 1, failedCount: 0 });
+  });
+
+  it('handleTick counts a thrown run as an attempt', async () => {
+    const service = new TrainingReminderService(
+      repository,
+      emailService,
+      makeConfig({ trainingReminderTime: '08:00' }),
+    );
+    findPendingRemindersForDate.mockRejectedValue(new Error('DB down'));
+
+    for (const hhmm of ['08:00', '08:15', '08:30', '08:45', '09:00']) {
+      await service.handleTick(new Date(`2026-11-20T${hhmm}:00+01:00`));
+    }
+    expect(findPendingRemindersForDate).toHaveBeenCalledTimes(
+      MAX_ATTEMPTS_PER_DAY,
+    );
   });
 });

@@ -22,6 +22,31 @@ import {
 } from '@nestjs/common';
 
 const TICK_INTERVAL_MS = 60_000;
+/** Reminders are only sent this long after the configured time, never later. */
+export const SEND_WINDOW_MINUTES = 120;
+/** Runs per day (first run + retries) before failed deliveries are given up. */
+export const MAX_ATTEMPTS_PER_DAY = 3;
+export const RETRY_DELAY_MS = 15 * 60_000;
+const MINUTES_PER_DAY = 24 * 60;
+
+const toMinutes = (timeHHMM: string): number => {
+  const [hour, minute] = timeHHMM.split(':').map(Number);
+  return hour * 60 + minute;
+};
+
+/**
+ * True when `timeHHMM` falls in [start, start + SEND_WINDOW_MINUTES), capped
+ * at midnight so a late start never spills into the next calendar day.
+ */
+export const isWithinSendWindow = (
+  timeHHMM: string,
+  startHHMM: string,
+): boolean => {
+  const current = toMinutes(timeHHMM);
+  const start = toMinutes(startHHMM);
+  const end = Math.min(start + SEND_WINDOW_MINUTES, MINUTES_PER_DAY);
+  return current >= start && current < end;
+};
 
 export interface ReminderRunSummary {
   sentCount: number;
@@ -63,6 +88,8 @@ export class TrainingReminderService implements OnModuleInit, OnModuleDestroy {
   private intervalHandle: NodeJS.Timeout | null = null;
   private isRunning = false;
   private lastCompletedDate: string | null = null;
+  private attempts: { date: string; count: number; lastAt: number } | null =
+    null;
 
   constructor(
     private readonly repository: TrainingReminderRepository,
@@ -104,15 +131,33 @@ export class TrainingReminderService implements OnModuleInit, OnModuleDestroy {
     if (this.lastCompletedDate === calendarDate) {
       return null;
     }
-    if (timeHHMM < this.config.trainingReminderTime) {
+    if (!isWithinSendWindow(timeHHMM, this.config.trainingReminderTime)) {
       return null;
     }
 
+    const attempts =
+      this.attempts?.date === calendarDate
+        ? this.attempts
+        : { date: calendarDate, count: 0, lastAt: 0 };
+    if (
+      attempts.count > 0 &&
+      now.getTime() - attempts.lastAt < RETRY_DELAY_MS
+    ) {
+      return null;
+    }
+    attempts.count += 1;
+    attempts.lastAt = now.getTime();
+    this.attempts = attempts;
+
     this.isRunning = true;
+    let succeeded = false;
     try {
       const summary = await this.sendDailyReminders(now);
-      if (summary.failedCount === 0) {
-        this.lastCompletedDate = calendarDate;
+      succeeded = summary.failedCount === 0;
+      if (!succeeded && attempts.count < MAX_ATTEMPTS_PER_DAY) {
+        this.logger.warn(
+          `Daily training reminders: ${summary.failedCount} owner(s) failed, retrying in ${RETRY_DELAY_MS / 60_000} min (attempt ${attempts.count}/${MAX_ATTEMPTS_PER_DAY}).`,
+        );
       }
       return summary;
     } catch (error) {
@@ -123,6 +168,14 @@ export class TrainingReminderService implements OnModuleInit, OnModuleDestroy {
       return null;
     } finally {
       this.isRunning = false;
+      if (succeeded) {
+        this.lastCompletedDate = calendarDate;
+      } else if (attempts.count >= MAX_ATTEMPTS_PER_DAY) {
+        this.logger.error(
+          `Daily training reminders for ${calendarDate} still failing after ${attempts.count} attempts; giving up for today.`,
+        );
+        this.lastCompletedDate = calendarDate;
+      }
     }
   }
 
@@ -194,7 +247,18 @@ export class TrainingReminderService implements OnModuleInit, OnModuleDestroy {
           `Failed to send daily training reminder to owner ${recipient.ownerId}`,
           error instanceof Error ? error.stack : String(error),
         );
-        await this.repository.releaseRemindersForDate(claimedIds, todayDate);
+        try {
+          await this.repository.releaseRemindersForDate(claimedIds, todayDate);
+        } catch (releaseError) {
+          // The rows stay claimed, so this owner won't be retried today.
+          // Log it and move on rather than abandoning the remaining owners.
+          this.logger.error(
+            `Failed to release reminder claim for owner ${recipient.ownerId} (scheduled trainings ${claimedIds.join(', ')}); no reminder will be sent to them today`,
+            releaseError instanceof Error
+              ? releaseError.stack
+              : String(releaseError),
+          );
+        }
       }
     }
 
