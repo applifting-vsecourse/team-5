@@ -1,6 +1,22 @@
-import { GoalStatus, TrainingGoal } from '@/generated/prisma/client';
+import { GoalStatus } from '@/modules/dog/domain/enums';
 
-export type { GoalStatus, TrainingGoal };
+export { GoalStatus };
+
+export type TrainingGoal = {
+  id: string;
+  dogId: string;
+  createdById: string | null;
+  title: string;
+  discipline: string | null;
+  disciplineId: string;
+  deadline: string | null;
+  criterion: string | null;
+  principle: string | null;
+  status: GoalStatus;
+  order: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 export type GoalAuthor = {
   id: string;

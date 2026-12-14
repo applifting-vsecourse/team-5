@@ -1,19 +1,30 @@
 import {
   FocusLevel,
   MistakeLevel,
-  ScheduledTraining,
   SleepQuality,
   TrainingEnvironment,
   TrainingStatus,
-} from '@/generated/prisma/client';
+} from '@/modules/dog/domain/enums';
 
-export type {
+export {
   FocusLevel,
   MistakeLevel,
-  ScheduledTraining,
   SleepQuality,
   TrainingEnvironment,
   TrainingStatus,
+};
+
+export type ScheduledTraining = {
+  id: string;
+  goalId: string;
+  trainingId: string;
+  dogId: string;
+  createdById: string | null;
+  date: Date;
+  status: TrainingStatus;
+  reminderSentForDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 // A training as the week shows it (#72): which dog, which goal and the plan's

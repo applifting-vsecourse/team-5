@@ -5,7 +5,7 @@ import {
   TrainingNotification,
   TrainingNotificationItem,
 } from '@/core/email/templates/training-notification';
-import { TrainingNotificationKind } from '@/generated/prisma/client';
+import { TrainingNotificationKind } from '@/modules/dog/domain/enums';
 import { TrainingNotificationRepository } from '@/modules/dog/repositories/training-notification.repository';
 import { presentAuthor } from '@/shared/auth/domain/present-author';
 import { Config } from '@/shared/config/config.service';

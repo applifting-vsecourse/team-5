@@ -4,6 +4,14 @@ import {
   SetDisciplineDto,
   UpdateGoalTrainingDto,
 } from '@/modules/dog/controllers/dto/hierarchy.dto';
+import {
+  DisciplineMembershipResponseDto,
+  DisciplineResponseDto,
+  DogPlanItemResponseDto,
+  GoalTrainingDetailResponseDto,
+  GoalTrainingResponseDto,
+  HierarchyStepResponseDto,
+} from '@/modules/dog/controllers/dto/hierarchy.response.dto';
 import { CreatePlanBlockDto } from '@/modules/dog/controllers/dto/plan-block.dto';
 import {
   ScheduleTrainingDto,
@@ -25,7 +33,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('training hierarchy')
 @ApiCookieAuth()
@@ -42,78 +50,107 @@ export class HierarchyController {
   constructor(private readonly service: HierarchyService) {}
 
   @Get('disciplines')
-  listDisciplines(): ReturnType<HierarchyService['listDisciplines']> {
-    return this.service.listDisciplines();
+  @ApiResponse({ status: 200, type: [DisciplineResponseDto] })
+  async listDisciplines(): Promise<DisciplineResponseDto[]> {
+    const disciplines = await this.service.listDisciplines();
+    return disciplines.map((d) => DisciplineResponseDto.fromDomain(d));
   }
 
   @Get('dogs/:dogId/plan')
-  getPlan(
+  @ApiResponse({ status: 200, type: [DogPlanItemResponseDto] })
+  async getPlan(
     @User() user: Identity,
     @Param('dogId') dogId: string,
-  ): ReturnType<HierarchyService['getPlan']> {
-    return this.service.getPlan(user, dogId);
+  ): Promise<DogPlanItemResponseDto[]> {
+    const plan = await this.service.getPlan(user, dogId);
+    return plan.map((item) => DogPlanItemResponseDto.fromDomain(item));
   }
 
   @Put('dogs/:dogId/disciplines')
-  setDiscipline(
+  @ApiResponse({ status: 200, type: DisciplineMembershipResponseDto })
+  async setDiscipline(
     @User() user: Identity,
     @Param('dogId') dogId: string,
     @Body() body: SetDisciplineDto,
-  ): ReturnType<HierarchyService['setDiscipline']> {
-    return this.service.setDiscipline(user, dogId, body.name, body.isArchived);
+  ): Promise<DisciplineMembershipResponseDto> {
+    return DisciplineMembershipResponseDto.fromDomain(
+      await this.service.setDiscipline(user, dogId, body.name, body.isArchived),
+    );
   }
 
   @Post('goals/:goalId/sessions')
-  create(
+  @ApiResponse({ status: 201, type: GoalTrainingResponseDto })
+  async create(
     @User() user: Identity,
     @Param('goalId') goalId: string,
     @Body() body: CreateGoalTrainingDto,
-  ): ReturnType<HierarchyService['createTraining']> {
-    return this.service.createTraining(user, goalId, body);
+  ): Promise<GoalTrainingResponseDto> {
+    return GoalTrainingResponseDto.fromDomain(
+      await this.service.createTraining(user, goalId, body),
+    );
   }
 
   @Put('goals/:goalId/sessions/order')
-  order(
+  @ApiResponse({ status: 200, type: [GoalTrainingResponseDto] })
+  async order(
     @User() user: Identity,
     @Param('goalId') goalId: string,
     @Body() body: ReorderHierarchyDto,
-  ): ReturnType<HierarchyService['reorderTrainings']> {
-    return this.service.reorderTrainings(user, goalId, body.ids);
+  ): Promise<GoalTrainingResponseDto[]> {
+    const trainings = await this.service.reorderTrainings(
+      user,
+      goalId,
+      body.ids,
+    );
+    return trainings.map((training) =>
+      GoalTrainingResponseDto.fromDomain(training),
+    );
   }
 
   @Get('goal-trainings/:id')
-  get(
+  @ApiResponse({ status: 200, type: GoalTrainingDetailResponseDto })
+  async get(
     @User() user: Identity,
     @Param('id') id: string,
-  ): ReturnType<HierarchyService['getTraining']> {
-    return this.service.getTraining(user, id);
+  ): Promise<GoalTrainingDetailResponseDto> {
+    return GoalTrainingDetailResponseDto.fromDomain(
+      await this.service.getTraining(user, id),
+    );
   }
 
   @Patch('goal-trainings/:id')
-  update(
+  @ApiResponse({ status: 200, type: GoalTrainingResponseDto })
+  async update(
     @User() user: Identity,
     @Param('id') id: string,
     @Body() body: UpdateGoalTrainingDto,
-  ): ReturnType<HierarchyService['updateTraining']> {
-    return this.service.updateTraining(user, id, body);
+  ): Promise<GoalTrainingResponseDto> {
+    return GoalTrainingResponseDto.fromDomain(
+      await this.service.updateTraining(user, id, body),
+    );
   }
 
   @Post('goal-trainings/:id/steps')
-  createStep(
+  @ApiResponse({ status: 201, type: HierarchyStepResponseDto })
+  async createStep(
     @User() user: Identity,
     @Param('id') id: string,
     @Body() body: CreatePlanBlockDto,
-  ): ReturnType<HierarchyService['createStep']> {
-    return this.service.createStep(user, id, body);
+  ): Promise<HierarchyStepResponseDto> {
+    return HierarchyStepResponseDto.fromDomain(
+      await this.service.createStep(user, id, body),
+    );
   }
 
   @Put('goal-trainings/:id/steps/order')
-  orderSteps(
+  @ApiResponse({ status: 200, type: [HierarchyStepResponseDto] })
+  async orderSteps(
     @User() user: Identity,
     @Param('id') id: string,
     @Body() body: ReorderHierarchyDto,
-  ): ReturnType<HierarchyService['reorderSteps']> {
-    return this.service.reorderSteps(user, id, body.ids);
+  ): Promise<HierarchyStepResponseDto[]> {
+    const steps = await this.service.reorderSteps(user, id, body.ids);
+    return steps.map((step) => HierarchyStepResponseDto.fromDomain(step));
   }
 
   @Post('goal-trainings/:id/schedule')

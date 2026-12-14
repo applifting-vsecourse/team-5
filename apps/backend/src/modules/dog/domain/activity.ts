@@ -3,19 +3,42 @@ import {
   MistakeLevel,
   SleepQuality,
   TrainingEnvironment,
-  TrainingMessage,
-  WorkoutLog,
   WorkoutStatus,
-} from '@/generated/prisma/client';
+} from '@/modules/dog/domain/enums';
+import { TrainingMessage } from '@/modules/dog/domain/training-message';
 import { Author } from '@/shared/auth/domain/present-author';
 
-export type {
+export {
   FocusLevel,
   MistakeLevel,
   SleepQuality,
   TrainingEnvironment,
-  WorkoutLog,
   WorkoutStatus,
+};
+
+export type WorkoutLog = {
+  id: string;
+  dogId: string;
+  goalId: string | null;
+  trainingId: string | null;
+  authorId: string | null;
+  title: string;
+  discipline: string | null;
+  status: WorkoutStatus;
+  completedAt: Date;
+  successRate: number | null;
+  rating: number | null;
+  focus: FocusLevel | null;
+  repeatedMistakes: MistakeLevel | null;
+  sleepQuality: SleepQuality | null;
+  environment: TrainingEnvironment | null;
+  note: string | null;
+  videoUrl: string | null;
+  mistakeDetails: string[];
+  scheduledTrainingId: string | null;
+  skipReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export type ActivityWithMessages = WorkoutLog & {

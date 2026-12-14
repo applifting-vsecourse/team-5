@@ -4,7 +4,7 @@ import {
   SleepQuality,
   TrainingEnvironment,
   WorkoutStatus,
-} from '@/generated/prisma/client';
+} from '@/modules/dog/domain/activity';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {

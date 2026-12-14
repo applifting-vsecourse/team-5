@@ -1,5 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
+import { accessibleDogWhere } from '@/modules/dog/repositories/dog-access.where';
 import { Injectable } from '@nestjs/common';
 import { recordMessageReply } from './training-reply.repository';
 

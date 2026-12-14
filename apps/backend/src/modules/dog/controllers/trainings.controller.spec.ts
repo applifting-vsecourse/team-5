@@ -1,11 +1,9 @@
+import { CompleteTrainingDto } from '@/modules/dog/controllers/dto/training.dto';
+import { WorkoutLog, WorkoutStatus } from '@/modules/dog/domain/activity';
 import {
   ScheduledTraining,
   TrainingStatus,
-  WorkoutLog,
-  WorkoutStatus,
-} from '@/generated/prisma/client';
-import { CompleteTrainingDto } from '@/modules/dog/controllers/dto/training.dto';
-import { TrainingReplyRepository } from '@/modules/dog/repositories/training-reply.repository';
+} from '@/modules/dog/domain/scheduled-training';
 import { TrainingsService } from '@/modules/dog/services/trainings.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { HttpStatus } from '@nestjs/common';
@@ -23,10 +21,7 @@ describe('TrainingsController', () => {
   describe('completeTraining', () => {
     it('calls service and serializes created workout log into ActivityResponseDto', async () => {
       const service = mock<TrainingsService>();
-      const controller = new TrainingsController(
-        service,
-        mock<TrainingReplyRepository>(),
-      );
+      const controller = new TrainingsController(service);
 
       const fakeLog: WorkoutLog = {
         mistakeDetails: [],
@@ -108,10 +103,7 @@ describe('TrainingsController', () => {
 
     it('skips through the service and answers 200 with the training', async () => {
       const service = mock<TrainingsService>();
-      const controller = new TrainingsController(
-        service,
-        mock<TrainingReplyRepository>(),
-      );
+      const controller = new TrainingsController(service);
       const skipped = aTraining(TrainingStatus.SKIPPED);
       service.skipTraining.mockResolvedValue(skipped);
 
@@ -138,10 +130,7 @@ describe('TrainingsController', () => {
 
     it('undoes the skip through the service and returns the planned training', async () => {
       const service = mock<TrainingsService>();
-      const controller = new TrainingsController(
-        service,
-        mock<TrainingReplyRepository>(),
-      );
+      const controller = new TrainingsController(service);
       service.undoSkip.mockResolvedValue(aTraining(TrainingStatus.PLANNED));
 
       const result = await controller.undoSkip(user, 't1');
