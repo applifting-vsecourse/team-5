@@ -24,3 +24,10 @@ export interface Invitation {
   usedAt?: Date | null;
   createdAt: Date;
 }
+
+export class DuplicateInvitationCodeError extends Error {
+  constructor() {
+    super('Invitation code already exists');
+    this.name = 'DuplicateInvitationCodeError';
+  }
+}

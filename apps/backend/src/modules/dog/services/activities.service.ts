@@ -1,7 +1,8 @@
-import { WorkoutLog, WorkoutStatus } from '@/generated/prisma/client';
 import {
   ActivityPage,
   CreateActivityData,
+  WorkoutLog,
+  WorkoutStatus,
 } from '@/modules/dog/domain/activity';
 import { ActivityRepository } from '@/modules/dog/repositories/activity.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';

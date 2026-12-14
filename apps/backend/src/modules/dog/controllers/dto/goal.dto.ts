@@ -1,5 +1,4 @@
-import { GoalStatus } from '@/generated/prisma/client';
-import { Goal } from '@/modules/dog/domain/goal';
+import { Goal, GoalStatus } from '@/modules/dog/domain/goal';
 import { presentAuthor } from '@/shared/auth/domain/present-author';
 import { Trim } from '@/shared/validation/trim';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';

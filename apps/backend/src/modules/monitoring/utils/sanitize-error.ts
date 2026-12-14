@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { ErrorSource } from '@/generated/prisma/client';
+import { ErrorSource } from '@/modules/monitoring/domain/error-log';
 
 export const MAX_PATH_LENGTH = 512;
 export const MAX_MESSAGE_LENGTH = 1000;

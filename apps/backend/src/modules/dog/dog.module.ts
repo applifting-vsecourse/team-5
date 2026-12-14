@@ -50,6 +50,7 @@ import { PlanBlocksService } from './services/plan-blocks.service';
 import { TrainerOverviewService } from './services/trainer-overview.service';
 import { TrainingNotificationService } from './services/training-notification.service';
 import { TrainingReminderService } from './services/training-reminder.service';
+import { TrainingRepliesService } from './services/training-replies.service';
 import { TrainingsService } from './services/trainings.service';
 
 @Module({
@@ -77,6 +78,7 @@ import { TrainingsService } from './services/trainings.service';
   ],
   providers: [
     TrainingReplyRepository,
+    TrainingRepliesService,
     TrainerOverviewRepository,
     TrainerOverviewService,
     HistoryRepository,

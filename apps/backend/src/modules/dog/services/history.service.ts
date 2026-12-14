@@ -1,5 +1,5 @@
-import { GoalStatus } from '@/generated/prisma/client';
 import { todayInAppZone } from '@/modules/dog/domain/calendar-date';
+import { GoalStatus } from '@/modules/dog/domain/goal';
 import {
   HistoryFilters,
   plannedMinutes,
