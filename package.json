@@ -19,11 +19,13 @@
     "format:workspaces:write": "pnpm -r --stream --if-present run format:write",
     "format:workspaces:check": "pnpm -r --stream --if-present run format:check",
     "prepare": "husky || true",
+    "knip": "knip --include files,exports --no-config-hints",
     "security:audit": "pnpm audit --audit-level=high"
   },
   "devDependencies": {
     "dotenv-flow": "^4.1.0",
     "husky": "^9.1.7",
+    "knip": "^6.56.0",
     "lint-staged": "^17.6.2",
     "npm-run-all": "^4.1.5",
     "prettier": "catalog:",
@@ -41,13 +43,13 @@
       "unrs-resolver"
     ],
     "overrides": {
-      "cross-spawn@\u003c6.0.7": "^6.0.7",
-      "cross-spawn@\u003e=7.0.0 \u003c7.1.0": "^7.1.0",
-      "minimatch@\u003e=11.0.0 \u003c=11.0.6": "\u003e=11.0.7",
-      "effect@\u003c=3.22.0": "\u003e=3.22.1"
+      "cross-spawn@<6.0.7": "^6.0.7",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0",
+      "minimatch@>=11.0.0 <=11.0.6": ">=11.0.7",
+      "effect@<=3.22.0": ">=3.22.1"
     }
   },
   "engines": {
-    "node": "\u003e=24.22.2"
+    "node": ">=24.22.2"
   }
 }

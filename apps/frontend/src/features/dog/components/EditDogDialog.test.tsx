@@ -107,8 +107,9 @@ describe("EditDogDialog", () => {
     )
   })
 
-  it("allows removing existing photo", async () => {
+  it("allows removing existing photo and sends removePhoto: true on submit", async () => {
     const user = userEvent.setup()
+    vi.mocked(updateDog).mockResolvedValue({ ...aDog, photoUrl: null })
     render(
       <EditDogDialog
         dog={aDog}
@@ -123,6 +124,12 @@ describe("EditDogDialog", () => {
 
     expect(screen.queryByRole("button", { name: /odstranit fotku/i })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: /nahrát fotku/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /uložit změny/i }))
+    expect(updateDog).toHaveBeenCalledWith(
+      aDog.id,
+      expect.objectContaining({ photo: null, removePhoto: true }),
+    )
   })
 
   it("validates required name field on submission", async () => {

@@ -4,6 +4,8 @@ import { TrainingNotificationRepository } from '@/modules/dog/repositories/train
 import { Config } from '@/shared/config/config.service';
 import { mock } from 'jest-mock-extended';
 import {
+  DIGEST_MAX_FAILURES,
+  DIGEST_RETRY_BACKOFF_MS,
   NOTIFICATION_COOLDOWN_MS,
   TrainingNotificationService,
 } from './training-notification.service';
@@ -470,6 +472,112 @@ describe('TrainingNotificationService', () => {
       kind: TrainingNotificationKind.TRAINER_REPLY,
       actorId: 'trainer-1',
       text: 'Skvělá práce!',
+    });
+  });
+
+  describe('digest retry backoff and cap', () => {
+    const makeDueDigest = () => ({
+      id: 'notif-retry',
+      workoutLogId: 'log-1',
+      recipientId: 'trainer-1',
+      lastSentAt: new Date('2026-11-19T12:00:00Z'),
+      nextDigestAt: new Date('2026-11-19T13:00:00Z'),
+      createdAt: new Date('2026-11-19T12:00:00Z'),
+      updatedAt: new Date('2026-11-19T12:20:00Z'),
+      recipient: {
+        id: 'trainer-1',
+        name: 'Veronika Trenérka',
+        email: 'veronika@example.test',
+        emailNotificationsEnabled: true,
+      },
+      workoutLog: {
+        id: 'log-1',
+        title: 'Přivolání v parku',
+        dogId: 'dog-1',
+        dog: {
+          id: 'dog-1',
+          name: 'Rex',
+          ownerId: 'owner-1',
+          isArchived: false,
+          shares: [{ trainerId: 'trainer-1' }],
+        },
+      },
+      pendingEvents: [
+        {
+          id: 'evt-retry-1',
+          notificationId: 'notif-retry',
+          kind: TrainingNotificationKind.CLIENT_MESSAGE,
+          actorId: 'owner-1',
+          actor: { id: 'owner-1', name: 'Jan Novák' },
+          text: 'Doplnění',
+          createdAt: new Date('2026-11-19T12:10:00Z'),
+        },
+      ],
+    });
+
+    it('moves nextDigestAt forward with stepped backoff and drops the digest after exceeding the retry limit', async () => {
+      const { service, repository, emailService } = createService();
+      emailService.sendEmail.mockRejectedValue(new Error('SMTP timeout'));
+      repository.findDueDigests.mockResolvedValue([makeDueDigest()]);
+
+      let current = new Date('2026-11-19T13:00:00Z');
+      for (const expectedDelay of DIGEST_RETRY_BACKOFF_MS) {
+        const sent = await service.flushDueDigests(current);
+        expect(sent).toBe(0);
+        expect(repository.rescheduleDigest).toHaveBeenLastCalledWith(
+          'notif-retry',
+          new Date(current.getTime() + expectedDelay),
+        );
+        expect(repository.clearEvents).not.toHaveBeenCalled();
+        current = new Date(current.getTime() + expectedDelay);
+      }
+
+      expect(repository.rescheduleDigest).toHaveBeenCalledTimes(
+        DIGEST_MAX_FAILURES - 1,
+      );
+
+      // Final failure exceeds DIGEST_MAX_FAILURES: drop pending events instead of retrying forever.
+      const sentOnFinalFailure = await service.flushDueDigests(current);
+      expect(sentOnFinalFailure).toBe(0);
+      expect(repository.rescheduleDigest).toHaveBeenCalledTimes(
+        DIGEST_MAX_FAILURES - 1,
+      );
+      expect(repository.clearEvents).toHaveBeenCalledTimes(1);
+      expect(repository.clearEvents).toHaveBeenCalledWith('notif-retry', [
+        'evt-retry-1',
+      ]);
+      expect(repository.markDigestSent).not.toHaveBeenCalled();
+    });
+
+    it('resets the failure counter after a successful retry', async () => {
+      const { service, repository, emailService } = createService();
+      repository.findDueDigests.mockResolvedValue([makeDueDigest()]);
+
+      const firstAttemptAt = new Date('2026-11-19T13:00:00Z');
+      emailService.sendEmail.mockRejectedValueOnce(new Error('Transient SMTP'));
+      await service.flushDueDigests(firstAttemptAt);
+      expect(repository.rescheduleDigest).toHaveBeenLastCalledWith(
+        'notif-retry',
+        new Date(firstAttemptAt.getTime() + DIGEST_RETRY_BACKOFF_MS[0]),
+      );
+
+      // Second attempt succeeds.
+      const retryAt = new Date(
+        firstAttemptAt.getTime() + DIGEST_RETRY_BACKOFF_MS[0],
+      );
+      emailService.sendEmail.mockResolvedValueOnce(undefined);
+      const sent = await service.flushDueDigests(retryAt);
+      expect(sent).toBe(1);
+      expect(repository.markDigestSent).toHaveBeenCalledTimes(1);
+
+      // A later failure starts from the first backoff step again.
+      const laterFailureAt = new Date('2026-11-19T15:00:00Z');
+      emailService.sendEmail.mockRejectedValueOnce(new Error('SMTP again'));
+      await service.flushDueDigests(laterFailureAt);
+      expect(repository.rescheduleDigest).toHaveBeenLastCalledWith(
+        'notif-retry',
+        new Date(laterFailureAt.getTime() + DIGEST_RETRY_BACKOFF_MS[0]),
+      );
     });
   });
 });

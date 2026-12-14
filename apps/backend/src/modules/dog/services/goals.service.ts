@@ -1,8 +1,8 @@
-import { GoalStatus } from '@/generated/prisma/client';
 import { Dog } from '@/modules/dog/domain/dog';
 import {
   CreateGoalData,
   Goal,
+  GoalStatus,
   UpdateGoalData,
 } from '@/modules/dog/domain/goal';
 import { GoalRepository } from '@/modules/dog/repositories/goal.repository';

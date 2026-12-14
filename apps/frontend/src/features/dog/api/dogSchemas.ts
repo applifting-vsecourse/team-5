@@ -79,6 +79,38 @@ export type Dog = z.infer<typeof dogSchema>
 export type CreateDogInput = z.infer<typeof createDogInputSchema>
 export type UpdateDogInput = z.infer<typeof updateDogInputSchema>
 
+export const dogFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Jméno psa je povinné")
+    .max(40, "Maximální délka jména je 40 znaků"),
+  breed: z.string().trim().max(100, "Maximální délka plemene je 100 znaků"),
+  birthDate: z.iso
+    .date("Zadej platné datum.")
+    .refine((value) => value <= todayCalendarDate(), "Datum narození nesmí být v budoucnosti.")
+    .or(z.literal("")),
+  weightKg: z.string().superRefine((value, ctx) => {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const num = Number(trimmed)
+    if (!Number.isFinite(num)) {
+      ctx.addIssue({ code: "custom", message: "Zadej platnou váhu." })
+      return
+    }
+    const parsed = profileFields.weightKg.safeParse(num)
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.addIssue({ code: "custom", message: issue.message })
+      }
+    }
+  }),
+  color: dogColorSchema,
+  disciplines: z.array(z.string().trim().max(40)),
+})
+
+export type DogFormValues = z.infer<typeof dogFormSchema>
+
 export { dogGoalSchema, dogGoalsSchema, type DogGoal } from "@/lib/dogGoals"
 
 // Limits match the API (goal.dto.ts). An empty discipline means "none".

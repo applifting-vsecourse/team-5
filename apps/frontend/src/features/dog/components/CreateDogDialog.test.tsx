@@ -3,9 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { createDog } from "@/features/dog/api/createDog"
 import type { Dog } from "@/features/dog/api/dogSchemas"
 
 import { CreateDogDialog, DEFAULT_DISCIPLINES, getFirstUnusedColor } from "./CreateDogDialog"
+
+vi.mock("@/features/dog/api/createDog", () => ({ createDog: vi.fn() }))
 
 const aDog = (color: number): Dog => ({
   id: `d-${color}`,
@@ -256,5 +259,42 @@ describe("CreateDogDialog", () => {
       screen.getByText("Podporovány jsou pouze obrázky ve formátu JPG, PNG nebo HEIC."),
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /odstranit fotku/i })).not.toBeInTheDocument()
+  })
+
+  it("submits create payload via createDog API and calls onSuccess", async () => {
+    const user = userEvent.setup()
+    const createdDog = { ...aDog(2), id: "new-dog", name: "Rex", breed: "Ohař" }
+    vi.mocked(createDog).mockResolvedValue(createdDog)
+    const onSuccess = vi.fn()
+    const onOpenChange = vi.fn()
+
+    render(
+      <CreateDogDialog
+        isOpen={true}
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+        existingDogs={[aDog(1)]}
+      />,
+      { wrapper: createWrapper() },
+    )
+
+    await user.type(screen.getByLabelText(/jméno psa \*/i), "Rex")
+    await user.type(screen.getByLabelText(/plemeno/i), "Ohař")
+    await user.click(screen.getByRole("checkbox", { name: /nosework/i }))
+    await user.click(screen.getByRole("button", { name: /vytvořit psa/i }))
+
+    await waitFor(() => {
+      expect(createDog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Rex",
+          breed: "Ohař",
+          color: 2,
+          disciplines: ["Nosework"],
+          weightKg: null,
+        }),
+      )
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onSuccess).toHaveBeenCalledWith(createdDog)
+    })
   })
 })

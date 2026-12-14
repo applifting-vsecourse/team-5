@@ -1,17 +1,15 @@
 import {
-  FocusLevel,
-  MistakeLevel,
-  SleepQuality,
-  TrainingEnvironment,
-  TrainingStatus,
-} from '@/generated/prisma/client';
-import {
   CALENDAR_DATE_PATTERN,
   toCalendarDate,
 } from '@/modules/dog/domain/calendar-date';
 import {
+  FocusLevel,
+  MistakeLevel,
   ScheduledTraining,
   ScheduledTrainingDetail,
+  SleepQuality,
+  TrainingEnvironment,
+  TrainingStatus,
   WeekTraining,
 } from '@/modules/dog/domain/scheduled-training';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';

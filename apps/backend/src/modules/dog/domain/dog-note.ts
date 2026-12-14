@@ -1,6 +1,12 @@
-import { DogNote as PrismaDogNote } from '@/generated/prisma/client';
-
-export type DogNote = PrismaDogNote;
+export type DogNote = {
+  id: string;
+  dogId: string;
+  date: Date;
+  title: string;
+  text: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 export type CreateDogNoteData = {
   date?: string;

@@ -1,10 +1,11 @@
-import { GoalStatus } from '@/generated/prisma/client';
 import { todayInAppZone } from '@/modules/dog/domain/calendar-date';
+import { GoalStatus } from '@/modules/dog/domain/goal';
 import {
   HistoryFilters,
   plannedMinutes,
 } from '@/modules/dog/domain/history-period';
 import { presentTrainingMessage } from '@/modules/dog/domain/training-message';
+import { average } from '@/modules/dog/domain/training-metrics';
 import { HistoryRepository } from '@/modules/dog/repositories/history.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -70,9 +71,7 @@ export class HistoryService {
         trainedDays: new Set(
           result.monthRecords.map((row) => todayInAppZone(row.completedAt)),
         ).size,
-        successRate: rates.length
-          ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length)
-          : null,
+        successRate: average(rates),
         plannedDurationMinutes: durations.length
           ? durations.reduce((a, b) => a + b, 0)
           : null,
