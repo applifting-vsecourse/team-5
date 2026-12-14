@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.{js,mjs}"]
+    },
+    "apps/frontend": {
+      "vite": false,
+      "vitest": false,
+      "entry": [
+        "src/main.tsx",
+        "src/routes/**/*.tsx",
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**/*.{ts,tsx}"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "apps/backend": {
+      "prisma": false,
+      "entry": [
+        "src/main.ts",
+        "src/scripts/**/*.ts",
+        "src/shared/auth/utils/cli-auth-client.ts",
+        "src/core/email/templates/**/*.tsx",
+        "src/**/*.spec.ts",
+        "test/**/*.mjs"
+      ],
+      "project": ["src/**/*.ts", "src/**/*.tsx"]
+    }
+  }
+}

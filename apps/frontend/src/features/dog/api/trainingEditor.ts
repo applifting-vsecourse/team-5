@@ -42,12 +42,13 @@ export const planSchema = z.array(
     goals: z.array(planGoalSchema),
   }),
 )
+export type DogPlan = z.infer<typeof planSchema>
 export type PlanGoal = z.infer<typeof planGoalSchema>
 export type TrainingSession = z.infer<typeof sessionSchema>
 
 export function dogPlanQueryOptions(dogId: string) {
   return queryOptions({
-    queryKey: [...dogKeys.detail(dogId), "plan"],
+    queryKey: dogKeys.plan(dogId),
     enabled: Boolean(dogId),
     queryFn: async () => planSchema.parse(await api.get(`dogs/${dogId}/plan`).json()),
   })
