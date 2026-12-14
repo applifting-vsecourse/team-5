@@ -41,7 +41,7 @@ export type TrainingMetrics = {
 };
 const shiftDay = (day: string, offset: number): string =>
   toCalendarDate(new Date(fromCalendarDate(day).getTime() + offset * 86400000));
-const average = (values: number[]): number | null =>
+export const average = (values: number[]): number | null =>
   values.length
     ? Math.round((values.reduce((sum, n) => sum + n, 0) / values.length) * 10) /
       10

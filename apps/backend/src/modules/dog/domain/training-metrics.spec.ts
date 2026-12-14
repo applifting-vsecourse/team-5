@@ -1,4 +1,8 @@
-import { calculateTrainingMetrics, MetricLog } from './training-metrics';
+import {
+  average,
+  calculateTrainingMetrics,
+  MetricLog,
+} from './training-metrics';
 
 const log = (
   date: string,
@@ -97,6 +101,14 @@ describe('training metrics', () => {
       longestStreak: 3,
       trainedDates: ['2026-11-04'],
     });
+  });
+
+  it('rounds averages to 1 decimal place and returns null for empty input', () => {
+    expect(average([])).toBeNull();
+    expect(average([0])).toBe(0);
+    expect(average([80, 60, 50])).toBe(63.3);
+    expect(average([85, 86])).toBe(85.5);
+    expect(average([100, 100, 99])).toBe(99.7);
   });
 
   it('uses an inclusive 28-day range and compares scored weeks only', () => {

@@ -270,6 +270,35 @@ describe('TrainerOverviewService', () => {
       activityId: 'r-today',
       dogId: 'Rex',
     });
+    expect(row.averageSuccessRate).toBe(70);
     expect(result.metrics.unreadNotes).toBe(0);
+  });
+
+  it('rounds activity matrix cell and row success rates to 1 decimal place', async () => {
+    const service = setup([
+      {
+        createdAt: daysAgo(3),
+        client: {
+          id: 'c1',
+          name: 'Jana',
+          dogs: [
+            dog('Rex', [
+              log('r1', 0, 80),
+              log('r2', 0, 60),
+              log('r3', 0, 50),
+              log('r4', 1, 100),
+              log('r5', 2, 100),
+            ]),
+          ],
+        },
+      },
+    ]);
+
+    const result = await service.overview(trainer, now);
+    const row = result.activityMatrix.rows[0];
+    const todayCell = row.cells.find((cell) => cell.date === '2026-10-28');
+
+    expect(todayCell?.successRate).toBe(63.3);
+    expect(row.averageSuccessRate).toBe(87.8);
   });
 });

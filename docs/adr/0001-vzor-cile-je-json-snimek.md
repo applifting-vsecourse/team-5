@@ -8,7 +8,7 @@ Navrženo, 2026-11-16. Z přípravy refinementu [#94 Vzory cílů podle discipl�
 
 Trenér chce osvědčený cíl uložit jako vzor a převzít ho u jiného psa se stejnou disciplínou (#94). Ve správě vzorů chce vzor upravovat stejným editorem jako cíl, včetně tréninků a kroků.
 
-Cíl je dnes strom tří tabulek: `TrainingGoal` → `GoalTraining` → `PlanBlock` (krok). Na ně jsou navázané `ScheduledTraining`, `WorkoutLog`, `currentStepId` a zámek `lockEditableGoal` (`hierarchy.repository.ts`). Vzor potřebuje jen obsah stromu, žádnou z těchto vazeb:
+Cíl je dnes strom tří tabulek: `TrainingGoal` → `GoalTraining` → `PlanBlock` (krok). Na ně jsou navázané `ScheduledTraining`, `WorkoutLog` a zámek `lockEditableGoal` (`hierarchy.repository.ts`). Vzor potřebuje jen obsah stromu, žádnou z těchto vazeb:
 
 - Kopíruje se název, princip, kritérium a aktivní tréninky s kroky (název, délka, instrukce, kritérium).
 - Nekopíruje se termín, výsledky kroků (`outcome`) ani archivované tréninky.
@@ -67,7 +67,7 @@ Pravidla:
 - **Obsah hlídá zod schéma v kódu**, ne databáze. Validuje se při zápisu i čtení.
 - **Dílčí kroky patří do snímku.** Krok může mít `subSteps` se stejnými poli. Jsou to obsah plánu (#67), ne výsledek u konkrétního psa. Chybějící pole se při čtení bere jako prázdný seznam, verze zůstává 1.
 - **`version` určuje tvar obsahu.** Starší verze převádí funkce v kódu při čtení. Žádná migrace dat nepřepisuje JSON.
-- **Vzor neobsahuje žádná ID z cíle.** Tréninky a kroky mají vlastní id jen uvnitř snímku, aby je šlo adresovat při průběžném ukládání. Snímek z cíle dostane nová id. Starší snímek bez id je dostane při čtení. Převzetí vytvoří nové řádky `TrainingGoal`, `GoalTraining` a `PlanBlock` v jedné transakci a aktuální krok nastaví na první krok.
+- **Vzor neobsahuje žádná ID z cíle.** Tréninky a kroky mají vlastní id jen uvnitř snímku, aby je šlo adresovat při průběžném ukládání. Snímek z cíle dostane nová id. Starší snímek bez id je dostane při čtení. Převzetí vytvoří nové řádky `TrainingGoal`, `GoalTraining` a `PlanBlock` v jedné transakci.
 - **Editor je stejný jako u cíle a ukládá průběžně.** Obrazovka cíle i editor tréninku volají úložiště přes příkazy. U živého cíle jdou na stávající API. U vzoru každý krok, trénink a úprava metadat přepíše JSON snímek. API cíle se nemění. Při dvou souběžných uloženích vyhraje poslední zápis. Vzor upravuje jen jeho trenér.
 - Jedinečnost názvu v rámci trenéra a disciplíny hlídá služba, ne unikátní index, protože názvy se porovnávají bez ohledu na velikost písmen.
 
