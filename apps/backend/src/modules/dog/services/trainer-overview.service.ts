@@ -4,7 +4,10 @@ import {
   toCalendarDate,
   todayInAppZone,
 } from '@/modules/dog/domain/calendar-date';
-import { calculateTrainingMetrics } from '@/modules/dog/domain/training-metrics';
+import {
+  average,
+  calculateTrainingMetrics,
+} from '@/modules/dog/domain/training-metrics';
 import { TrainerOverviewRepository } from '@/modules/dog/repositories/trainer-overview.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import { Injectable } from '@nestjs/common';
@@ -23,14 +26,6 @@ function pointChange(change: number | null): string {
 function shiftCalendarDay(day: string, offset: number): string {
   return toCalendarDate(
     new Date(fromCalendarDate(day).getTime() + offset * 86400000),
-  );
-}
-
-function averageRate(values: number[]): number | null {
-  if (!values.length) return null;
-  return (
-    Math.round((values.reduce((sum, n) => sum + n, 0) / values.length) * 10) /
-    10
   );
 }
 
@@ -219,7 +214,7 @@ export class TrainerOverviewService {
               .filter((rate): rate is number => rate !== null);
             return {
               date: day,
-              successRate: averageRate(rates),
+              successRate: average(rates),
               activityId: latest.id,
               dogId: latest.dogId,
             };
@@ -233,7 +228,7 @@ export class TrainerOverviewService {
               color: dog.color,
             })),
             cells,
-            averageSuccessRate: averageRate(
+            averageSuccessRate: average(
               cells
                 .map((cell) => cell.successRate)
                 .filter((rate): rate is number => rate !== null),
