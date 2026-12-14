@@ -1,4 +1,4 @@
-﻿import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
 import {
   closestCenter,
   DndContext,
@@ -543,6 +543,7 @@ export function SessionEditor({
     !isReadOnly && session.steps.length === 0 ? "library" : "preview",
   )
   const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+    dogId: dog.id,
     session,
     step,
     parentForNew,

@@ -2,7 +2,7 @@
 
 export type OrderedStep = {
   id: string
-  parentId: string | null
+  parentId?: string | null
   position: number
 }
 
@@ -26,4 +26,14 @@ export function walkOrder<T extends OrderedStep>(steps: T[]): T[] {
 
 export function walkOrderIds(steps: OrderedStep[]): string[] {
   return walkOrder(steps).map((step) => step.id)
+}
+
+/** Reorder a group of sibling steps (roots or children) and keep parent-first display order. */
+export function reorderStepsByIds<T extends OrderedStep>(steps: T[], ids: string[]): T[] {
+  const indexById = new Map(ids.map((id, index) => [id, index]))
+  const updated = steps.map((step) => {
+    const nextPosition = indexById.get(step.id)
+    return nextPosition === undefined ? step : { ...step, position: nextPosition }
+  })
+  return rootsThenChildren(updated, (root, children) => [root, ...children])
 }
