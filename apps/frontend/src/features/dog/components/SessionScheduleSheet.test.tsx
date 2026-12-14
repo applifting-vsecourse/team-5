@@ -4,14 +4,11 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { localDay, SessionScheduleSheet } from "./SessionScheduleSheet"
 
-vi.mock("@/lib/api-client", () => ({
-  api: { post: vi.fn(), get: vi.fn(() => ({ json: () => Promise.resolve([]) })) },
-}))
 vi.mock("./EditorSheet", () => ({
   EditorSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
@@ -23,35 +20,31 @@ vi.mock("@/components/ui/calendar", () => ({
   ),
 }))
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  server.use(http.get(apiUrl("goals/goal-1/trainings"), () => HttpResponse.json([])))
+})
 
 it("schedules a concrete training and retries only the remaining day after a partial failure", async () => {
-  vi.mocked(api.post)
-    .mockReturnValueOnce({
-      json: () =>
-        Promise.resolve({
-          id: "scheduled",
-          trainingId: "session-2",
-          goalId: "goal-1",
-          dogId: "dog-1",
-          date: "2099-11-03",
-          status: "PLANNED",
-          createdAt: "2026-11-01T10:00:00Z",
-        }),
-    } as never)
-    .mockReturnValueOnce({ json: () => Promise.reject(new Error("Offline")) } as never)
-    .mockReturnValue({
-      json: () =>
-        Promise.resolve({
-          id: "scheduled",
-          trainingId: "session-2",
-          goalId: "goal-1",
-          dogId: "dog-1",
-          date: "2099-11-03",
-          status: "PLANNED",
-          createdAt: "2026-11-01T10:00:00Z",
-        }),
-    } as never)
+  const onSchedule = vi.fn()
+  let attempt = 0
+  server.use(
+    http.post(apiUrl("goal-trainings/session-2/schedule"), async ({ request }) => {
+      attempt += 1
+      const body = (await request.json()) as { date: string }
+      onSchedule(body)
+      if (attempt === 2) return HttpResponse.error()
+      return HttpResponse.json({
+        id: "scheduled",
+        trainingId: "session-2",
+        goalId: "goal-1",
+        dogId: "dog-1",
+        date: body.date,
+        status: "PLANNED",
+        createdAt: "2026-11-01T10:00:00Z",
+      })
+    }),
+  )
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
@@ -78,13 +71,9 @@ it("schedules a concrete training and retries only the remaining day after a par
   )
   await user.click(screen.getByRole("button", { name: "Naplánovat 1 trénink" }))
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-  expect(api.post).toHaveBeenCalledTimes(3)
-  expect(api.post).toHaveBeenNthCalledWith(1, "goal-trainings/session-2/schedule", {
-    json: { date: "2099-11-03" },
-  })
-  expect(api.post).toHaveBeenLastCalledWith("goal-trainings/session-2/schedule", {
-    json: { date: "2099-11-05" },
-  })
+  expect(onSchedule).toHaveBeenCalledTimes(3)
+  expect(onSchedule).toHaveBeenNthCalledWith(1, { date: "2099-11-03" })
+  expect(onSchedule).toHaveBeenLastCalledWith({ date: "2099-11-05" })
 })
 
 it("uses the local calendar date instead of converting a selected day to UTC", () => {

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { HistoryView } from "./HistoryView"
 
@@ -31,8 +31,6 @@ vi.mock("@tanstack/react-router", () => ({
     )
   },
 }))
-
-vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
 
 afterEach(() => vi.useRealTimers())
 
@@ -68,39 +66,35 @@ describe("HistoryView calendar time zone", () => {
       vi.useFakeTimers({ toFake: ["Date"] })
       vi.setSystemTime(new Date(now))
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      vi.mocked(api.get).mockImplementation(
-        (url) =>
-          ({
-            json: () =>
-              Promise.resolve(
-                url === "overview/dogs"
-                  ? []
-                  : {
-                      items: [timestamp, `${day}T12:00:00Z`].map((completedAt, index) => ({
-                        id: `a-${index}`,
-                        dog: { id: "d-1", name: "Rex", color: 1 },
-                        title: `Trénink ${index}`,
-                        status: "COMPLETED",
-                        completedAt,
-                        successRate: 80,
-                        note: null,
-                        plannedDurationMinutes: null,
-                        messageCount: 0,
-                        lastMessage: null,
-                      })),
-                      total: 2,
-                      page: 1,
-                      pageSize: 5,
-                      firstRecordedAt: timestamp,
-                      summary: {
-                        month: day.slice(0, 7),
-                        completedSessions: 2,
-                        trainedDays: 1,
-                        successRate: 80,
-                      },
-                    },
-              ),
-          }) as ReturnType<typeof api.get>,
+      server.use(
+        http.get(apiUrl("overview/dogs"), () => HttpResponse.json([])),
+        http.get(apiUrl("training-replies"), () => HttpResponse.json([])),
+        http.get(apiUrl("history"), () =>
+          HttpResponse.json({
+            items: [timestamp, `${day}T12:00:00Z`].map((completedAt, index) => ({
+              id: `a-${index}`,
+              dog: { id: "d-1", name: "Rex", color: 1 },
+              title: `Trénink ${index}`,
+              status: "COMPLETED",
+              completedAt,
+              successRate: 80,
+              note: null,
+              plannedDurationMinutes: null,
+              messageCount: 0,
+              lastMessage: null,
+            })),
+            total: 2,
+            page: 1,
+            pageSize: 5,
+            firstRecordedAt: timestamp,
+            summary: {
+              month: day.slice(0, 7),
+              completedSessions: 2,
+              trainedDays: 1,
+              successRate: 80,
+            },
+          }),
+        ),
       )
 
       render(

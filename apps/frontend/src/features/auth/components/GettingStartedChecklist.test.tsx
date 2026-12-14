@@ -3,15 +3,13 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
+
 import { GettingStartedChecklist } from "./GettingStartedChecklist"
 
 let mockSteps: { id: string; isDone: boolean }[] = []
 let mockUser: Record<string, unknown> | null = null
 const mockUpdateUser = vi.fn()
-
-vi.mock("@/lib/api-client", () => ({
-  api: { get: () => ({ json: () => Promise.resolve({ steps: mockSteps }) }) },
-}))
 
 vi.mock("@/features/auth/hooks/useSession", () => ({
   useSession: () => ({ user: mockUser }),
@@ -49,6 +47,7 @@ describe("GettingStartedChecklist", () => {
   beforeEach(() => {
     window.localStorage.clear()
     mockUpdateUser.mockReset().mockResolvedValue({ error: null })
+    server.use(http.get(apiUrl("onboarding"), () => HttpResponse.json({ steps: mockSteps })))
     mockUser = {
       id: "user-1",
       role: "user",

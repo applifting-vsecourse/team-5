@@ -1,22 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { HTTPError, type NormalizedOptions } from "ky"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
 import { todayCalendarDate } from "@/lib/calendarDate"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { DogNotesSection } from "./DogNotesSection"
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
 
 const notes = [
   {
@@ -73,11 +63,7 @@ const renderSection = () =>
 
 beforeEach(() => {
   mockViewport(true)
-  vi.mocked(api.get).mockReset()
-  vi.mocked(api.post).mockReset()
-  vi.mocked(api.patch).mockReset()
-  vi.mocked(api.delete).mockReset()
-  vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve(notes) } as never)
+  server.use(http.get(apiUrl("dogs/d-123/notes"), () => HttpResponse.json(notes)))
 })
 
 afterEach(() => {
@@ -86,6 +72,14 @@ afterEach(() => {
 
 describe("DogNotesSection", () => {
   it("lists notes with edit and delete actions under Deník", async () => {
+    const onGetNotes = vi.fn()
+    server.use(
+      http.get(apiUrl("dogs/d-123/notes"), () => {
+        onGetNotes()
+        return HttpResponse.json(notes)
+      }),
+    )
+
     renderSection()
 
     expect(screen.getByRole("heading", { name: "Deník" })).toBeInTheDocument()
@@ -93,14 +87,16 @@ describe("DogNotesSection", () => {
     expect(screen.getByText("Lekce canicross")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /upravit poznámku seminář/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /smazat poznámku seminář/i })).toBeInTheDocument()
-    expect(api.get).toHaveBeenCalledWith("dogs/d-123/notes")
+    expect(onGetNotes).toHaveBeenCalledOnce()
   })
 
   it("opens create dialog with today prefilled and saves a note", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.post).mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    const onCreateNote = vi.fn()
+    server.use(
+      http.post(apiUrl("dogs/d-123/notes"), async ({ request }) => {
+        onCreateNote(await request.json())
+        return HttpResponse.json({
           id: "n3",
           dogId: "d-123",
           date: todayCalendarDate(),
@@ -108,8 +104,9 @@ describe("DogNotesSection", () => {
           text: "Nejdřív kontakt, pak překážka.",
           createdAt: "2026-11-03T12:00:00.000Z",
           updatedAt: "2026-11-03T12:00:00.000Z",
-        }),
-    } as never)
+        })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Seminář poslušnosti")
@@ -123,12 +120,10 @@ describe("DogNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /přidat poznámku/i }))
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith("dogs/d-123/notes", {
-        json: {
-          date: todayCalendarDate(),
-          title: "Lekce agility",
-          text: "Nejdřív kontakt, pak překážka.",
-        },
+      expect(onCreateNote).toHaveBeenCalledWith({
+        date: todayCalendarDate(),
+        title: "Lekce agility",
+        text: "Nejdřív kontakt, pak překážka.",
       })
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
@@ -136,15 +131,14 @@ describe("DogNotesSection", () => {
 
   it("keeps the dialog open and marks the field the server refused", async () => {
     const user = userEvent.setup()
-    const error = new HTTPError(
-      new Response(null, { status: 400 }),
-      new Request("http://localhost/api/dogs/d-123/notes"),
-      {} as NormalizedOptions,
+    server.use(
+      http.post(apiUrl("dogs/d-123/notes"), () =>
+        HttpResponse.json(
+          { message: ["title must be shorter than or equal to 120 characters"] },
+          { status: 400 },
+        ),
+      ),
     )
-    Object.defineProperty(error, "data", {
-      value: { message: ["title must be shorter than or equal to 120 characters"] },
-    })
-    vi.mocked(api.post).mockReturnValue({ json: () => Promise.reject(error) } as never)
 
     renderSection()
     await screen.findByText("Seminář poslušnosti")
@@ -160,14 +154,17 @@ describe("DogNotesSection", () => {
 
   it("opens edit dialog with the note prefilled and saves changes", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.patch).mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    const onPatchNote = vi.fn()
+    server.use(
+      http.patch(apiUrl("notes/n1"), async ({ request }) => {
+        onPatchNote(await request.json())
+        return HttpResponse.json({
           ...notes[0],
           title: "Seminář poslušnosti (upraveno)",
           text: "Kratší úseky a víc odměn.",
-        }),
-    } as never)
+        })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Seminář poslušnosti")
@@ -184,12 +181,10 @@ describe("DogNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /^uložit$/i }))
 
     await waitFor(() => {
-      expect(api.patch).toHaveBeenCalledWith("notes/n1", {
-        json: {
-          date: "2026-10-18",
-          title: "Seminář poslušnosti (upraveno)",
-          text: "Kratší úseky a víc odměn.",
-        },
+      expect(onPatchNote).toHaveBeenCalledWith({
+        date: "2026-10-18",
+        title: "Seminář poslušnosti (upraveno)",
+        text: "Kratší úseky a víc odměn.",
       })
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
@@ -197,7 +192,13 @@ describe("DogNotesSection", () => {
 
   it("asks for confirmation before deleting a note", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.delete).mockResolvedValue({} as never)
+    const onDeleteNote = vi.fn()
+    server.use(
+      http.delete(apiUrl("notes/n1"), () => {
+        onDeleteNote()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Seminář poslušnosti")
@@ -207,12 +208,12 @@ describe("DogNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /^smazat$/i }))
 
     await waitFor(() => {
-      expect(api.delete).toHaveBeenCalledWith("notes/n1")
+      expect(onDeleteNote).toHaveBeenCalledOnce()
     })
   })
 
   it("shows an empty state with create action when the dog has no notes", async () => {
-    vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve([]) } as never)
+    server.use(http.get(apiUrl("dogs/d-123/notes"), () => HttpResponse.json([])))
     const user = userEvent.setup()
 
     renderSection()

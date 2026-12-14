@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Client, Invitation } from "@/features/client/api/clientSchemas"
 
@@ -39,14 +39,6 @@ vi.mock("@tanstack/react-router", async () => {
     },
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
 
 const mockClients: Client[] = [
   {
@@ -144,50 +136,55 @@ describe("ClientCard", () => {
   })
 })
 
+const makeOverview = (clients: Client[], options?: { includeClientSummaries?: boolean }) => ({
+  metrics: {
+    activeClients: clients.length,
+    newClientsThisMonth: 0,
+    completedThisWeek: 0,
+    weeklySessionChange: 0,
+    successRate: null,
+    weeklyRateChange: null,
+    unreadNotes: 0,
+  },
+  clients: options?.includeClientSummaries
+    ? clients.map((client) => ({
+        id: client.id,
+        name: client.name,
+        dogs: client.dogs.map((dog) => ({
+          id: dog.id,
+          name: dog.name,
+          color: dog.color,
+        })),
+        successRate: 80,
+        weeks: [],
+        lastTraining: null,
+        awaiting: [],
+      }))
+    : [],
+  attention: [],
+  activityMatrix: { days: [], rows: [] },
+})
+
+function serveClientList(
+  clients: Client[],
+  invitations: Invitation[] = [],
+  options?: { includeClientSummaries?: boolean },
+) {
+  server.use(
+    http.get(apiUrl("clients"), () => HttpResponse.json(clients)),
+    http.get(apiUrl("clients/invitations"), () => HttpResponse.json(invitations)),
+    http.get(apiUrl("training-replies"), () => HttpResponse.json([])),
+    http.get(apiUrl("overview/trainer"), () => HttpResponse.json(makeOverview(clients, options))),
+  )
+}
+
 describe("ClientList", () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
   it("renders clients list with search and invites without filter tabs", async () => {
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve(mockClients) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve(mockInvitations) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 3,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: mockClients.map((client) => ({
-                id: client.id,
-                name: client.name,
-                dogs: client.dogs.map((dog) => ({
-                  id: dog.id,
-                  name: dog.name,
-                  color: dog.color,
-                })),
-                successRate: 80,
-                weeks: [],
-                lastTraining: null,
-              })),
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    serveClientList(mockClients, mockInvitations, { includeClientSummaries: true })
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -206,33 +203,7 @@ describe("ClientList", () => {
   })
 
   it("renders empty state when there are no clients", async () => {
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 0,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    serveClientList([])
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -245,33 +216,7 @@ describe("ClientList", () => {
 
   it("opens invite dialog when Pozvat klienta in header is clicked", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve(mockClients) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 3,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    serveClientList(mockClients)
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -284,49 +229,20 @@ describe("ClientList", () => {
 
   it("sends email invitation when email is submitted in dialog", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve(mockClients) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 3,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
-    vi.mocked(api.post).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients/invitations") {
-        return {
-          json: () =>
-            Promise.resolve({
-              id: "inv-created",
-              code: "NEW123",
-              email: "novy@example.com",
-              expiresAt: new Date(Date.now() + 100000).toISOString(),
-              createdAt: new Date().toISOString(),
-            }),
-        } as unknown as ReturnType<typeof api.post>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    const onInvite = vi.fn()
+    serveClientList(mockClients)
+    server.use(
+      http.post(apiUrl("clients/invitations"), async ({ request }) => {
+        onInvite(await request.json())
+        return HttpResponse.json({
+          id: "inv-created",
+          code: "NEW123",
+          email: "novy@example.com",
+          expiresAt: new Date(Date.now() + 100000).toISOString(),
+          createdAt: new Date().toISOString(),
+        })
+      }),
+    )
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -341,53 +257,25 @@ describe("ClientList", () => {
 
     expect(await screen.findByText("Pozvánka odeslána")).toBeInTheDocument()
     expect(screen.getByText("NEW123")).toBeInTheDocument()
+    expect(onInvite).toHaveBeenCalledWith({ email: "novy@example.com" })
   })
 
   it("generates invitation code without email when 'vygenerovat pouze kód' is clicked", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve(mockClients) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 3,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
-    vi.mocked(api.post).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients/invitations") {
-        return {
-          json: () =>
-            Promise.resolve({
-              id: "inv-code-only",
-              code: "CODE99",
-              email: null,
-              expiresAt: new Date(Date.now() + 100000).toISOString(),
-              createdAt: new Date().toISOString(),
-            }),
-        } as unknown as ReturnType<typeof api.post>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    const onInvite = vi.fn()
+    serveClientList(mockClients)
+    server.use(
+      http.post(apiUrl("clients/invitations"), async ({ request }) => {
+        onInvite(await request.json())
+        return HttpResponse.json({
+          id: "inv-code-only",
+          code: "CODE99",
+          email: null,
+          expiresAt: new Date(Date.now() + 100000).toISOString(),
+          createdAt: new Date().toISOString(),
+        })
+      }),
+    )
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -401,40 +289,12 @@ describe("ClientList", () => {
 
     expect(await screen.findByText("Kód pozvánky vygenerován")).toBeInTheDocument()
     expect(screen.getByText("CODE99")).toBeInTheDocument()
-    expect(vi.mocked(api.post)).toHaveBeenCalledWith("clients/invitations", {
-      json: {},
-    })
+    expect(onInvite).toHaveBeenCalledWith({})
   })
 
   it("opens invite dialog when Pozvěte prvního klienta in empty state is clicked", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve([]) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 0,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    serveClientList([])
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -446,34 +306,14 @@ describe("ClientList", () => {
 
   it("cancels invitation when Zrušit button is clicked", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr === "clients") {
-        return { json: () => Promise.resolve(mockClients) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "clients/invitations") {
-        return { json: () => Promise.resolve(mockInvitations) } as ReturnType<typeof api.get>
-      }
-      if (urlStr === "overview/trainer") {
-        return {
-          json: () =>
-            Promise.resolve({
-              metrics: {
-                activeClients: 3,
-                newClientsThisMonth: 0,
-                completedThisWeek: 0,
-                weeklySessionChange: 0,
-                successRate: null,
-                weeklyRateChange: null,
-              },
-              clients: [],
-              attention: [],
-            }),
-        } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
-    vi.mocked(api.delete).mockResolvedValue({} as Response)
+    const onCancel = vi.fn()
+    serveClientList(mockClients, mockInvitations)
+    server.use(
+      http.delete(apiUrl("clients/invitations/inv-1"), () => {
+        onCancel()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
 
     render(<ClientList />, { wrapper: createWrapper() })
 
@@ -482,13 +322,17 @@ describe("ClientList", () => {
     })
     await user.click(cancelBtn)
 
-    expect(api.delete).toHaveBeenCalledWith("clients/invitations/inv-1")
+    await waitFor(() => {
+      expect(onCancel).toHaveBeenCalledOnce()
+    })
   })
 
   it("renders error state when request fails", async () => {
-    vi.mocked(api.get).mockImplementation(() => {
-      throw new Error("Chyba načítání")
-    })
+    server.use(
+      http.get(apiUrl("clients"), () => HttpResponse.error()),
+      http.get(apiUrl("clients/invitations"), () => HttpResponse.error()),
+      http.get(apiUrl("overview/trainer"), () => HttpResponse.error()),
+    )
 
     render(<ClientList />, { wrapper: createWrapper() })
 

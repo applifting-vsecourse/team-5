@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type * as Router from "@tanstack/react-router"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { TrainerDogPanel } from "./TrainerDogPanel"
 
@@ -41,17 +41,8 @@ vi.mock("@tanstack/react-router", async () => {
   }
 })
 
-vi.mock("@/lib/api-client", () => ({
-  api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
-}))
-
-function respond(routes: Record<string, () => Promise<unknown>>) {
-  vi.mocked(api.get).mockImplementation((url: unknown) => {
-    const path = String(url)
-    const handler = routes[path]
-    if (!handler) throw new Error(`Unexpected path ${path}`)
-    return { json: handler } as unknown as ReturnType<typeof api.get>
-  })
+function respond(routes: Record<string, () => Response>) {
+  server.use(...Object.entries(routes).map(([path, resolver]) => http.get(apiUrl(path), resolver)))
 }
 
 function mount() {
@@ -75,9 +66,10 @@ describe("TrainerDogPanel", () => {
 
   it("surfaces goal load failures with retry instead of an empty list", async () => {
     const user = userEvent.setup()
+    const onGetGoals = vi.fn()
     respond({
       "dogs/d-1/metrics": () =>
-        Promise.resolve({
+        HttpResponse.json({
           timeZone: "Europe/Prague",
           asOf: "2026-10-28",
           weeklyTarget: 4,
@@ -90,7 +82,7 @@ describe("TrainerDogPanel", () => {
           weeks: [],
         }),
       history: () =>
-        Promise.resolve({
+        HttpResponse.json({
           items: [],
           total: 0,
           page: 1,
@@ -103,26 +95,31 @@ describe("TrainerDogPanel", () => {
             successRate: null,
           },
         }),
-      "dogs/d-1/goals": () => Promise.reject(new Error("down")),
+      "dogs/d-1/plan": () => HttpResponse.json([]),
+      "dogs/d-1/goals": () => {
+        onGetGoals()
+        return HttpResponse.error()
+      },
     })
 
     mount()
     expect(await screen.findByText("Cíle se nepodařilo načíst.")).toBeInTheDocument()
     expect(screen.queryByText("Žádný aktivní cíl.")).not.toBeInTheDocument()
+    expect(onGetGoals).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole("button", { name: "Zkusit znovu" }))
-    expect(api.get).toHaveBeenCalledWith("dogs/d-1/goals")
+    await waitFor(() => expect(onGetGoals).toHaveBeenCalledTimes(2))
   })
 
   it("shows goal progress from the plan like the dog profile", async () => {
     respond({
-      "dogs/d-1/metrics": () => Promise.reject(new Error("down")),
-      history: () => Promise.reject(new Error("down")),
+      "dogs/d-1/metrics": () => HttpResponse.error(),
+      history: () => HttpResponse.error(),
       "dogs/d-1/goals": () =>
-        Promise.resolve([
+        HttpResponse.json([
           { id: "g-1", title: "Přivolání", status: "ACTIVE", discipline: "Poslušnost" },
         ]),
       "dogs/d-1/plan": () =>
-        Promise.resolve([
+        HttpResponse.json([
           {
             id: "disc-1",
             isArchived: false,
@@ -168,12 +165,12 @@ describe("TrainerDogPanel", () => {
   it("offers Naplánovat znovu on the last record when active and linked to a goal training", async () => {
     const user = userEvent.setup()
     respond({
-      "dogs/d-1/metrics": () => Promise.reject(new Error("down")),
-      "dogs/d-1/goals": () => Promise.resolve([]),
-      "dogs/d-1/plan": () => Promise.resolve([]),
-      "goals/g-1/trainings": () => Promise.resolve([]),
+      "dogs/d-1/metrics": () => HttpResponse.error(),
+      "dogs/d-1/goals": () => HttpResponse.json([]),
+      "dogs/d-1/plan": () => HttpResponse.json([]),
+      "goals/g-1/trainings": () => HttpResponse.json([]),
       history: () =>
-        Promise.resolve({
+        HttpResponse.json({
           items: [
             {
               id: "act-1",

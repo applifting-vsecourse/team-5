@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
@@ -12,9 +12,6 @@ import type { TrainingSession } from "@/features/dog/api/trainingEditor"
 import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 
-vi.mock("@/lib/api-client", () => ({
-  api: { post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}))
 vi.mock("./EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
@@ -114,11 +111,16 @@ const mount = (
 }
 
 describe("training editor", () => {
+  const onPostStep = vi.fn()
+
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(api.post).mockReturnValue({
-      json: () => Promise.resolve(aStep("saved", "Krok")),
-    } as never)
+    server.use(
+      http.post(apiUrl("goal-trainings/session-2/steps"), async ({ request }) => {
+        onPostStep(await request.json())
+        return HttpResponse.json(aStep("saved", "Krok"))
+      }),
+    )
   })
   it("saves a template step through commands and leaves the goal API alone", async () => {
     const user = userEvent.setup()
@@ -143,7 +145,7 @@ describe("training editor", () => {
         expect.objectContaining({ title: "Přivolání na píšťalku", durationMinutes: 8 }),
       ),
     )
-    expect(api.post).not.toHaveBeenCalled()
+    expect(onPostStep).not.toHaveBeenCalled()
   })
   it("saves a new step with duration preset and progressively disclosed instruction and criterion", async () => {
     const user = userEvent.setup()
@@ -164,13 +166,11 @@ describe("training editor", () => {
     await user.type(criterionInput, "Vrátí se na první povel")
     await user.click(screen.getByRole("button", { name: "Přidat krok" }))
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
-        json: {
-          title: "Návrat",
-          instruction: "Odměň u nohy",
-          criterion: "Vrátí se na první povel",
-          durationMinutes: 10,
-        },
+      expect(onPostStep).toHaveBeenCalledWith({
+        title: "Návrat",
+        instruction: "Odměň u nohy",
+        criterion: "Vrátí se na první povel",
+        durationMinutes: 10,
       }),
     )
   })
@@ -192,15 +192,22 @@ describe("training editor", () => {
     expect(screen.getByLabelText("Hotovo, když…")).toHaveValue("Přiběhne do 3 s.")
   })
   it("keeps entered values after a failed save", async () => {
-    vi.mocked(api.post).mockReturnValueOnce({
-      json: () => Promise.reject(new Error("Offline")),
-    } as never)
+    server.use(
+      http.post(
+        apiUrl("goal-trainings/session-2/steps"),
+        async ({ request }) => {
+          onPostStep(await request.json())
+          return HttpResponse.error()
+        },
+        { once: true },
+      ),
+    )
     const user = userEvent.setup()
     mount()
     await user.click(screen.getByRole("button", { name: "Nový krok" }))
     await user.type(screen.getByLabelText("Název kroku"), "Návrat")
     await user.click(screen.getByRole("button", { name: "Přidat krok" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    await waitFor(() => expect(onPostStep).toHaveBeenCalled())
     expect(screen.getByLabelText("Název kroku")).toHaveValue("Návrat")
   })
   it("adds a template with a single click from the desktop library panel", async () => {
@@ -209,21 +216,24 @@ describe("training editor", () => {
     // Empty training defaults the desktop panel to the library with single-click insert.
     await user.click(screen.getByRole("button", { name: /Přivolání na píšťalku/ }))
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
-        json: {
-          title: "Přivolání na píšťalku",
-          instruction: "Zapískej jednou. Jakmile pes přiběhne, odměň ho u nohy.",
-          criterion: "Přiběhne do 3 s na 10 m",
-          durationMinutes: 8,
-        },
+      expect(onPostStep).toHaveBeenCalledWith({
+        title: "Přivolání na píšťalku",
+        instruction: "Zapískej jednou. Jakmile pes přiběhne, odměň ho u nohy.",
+        criterion: "Přiběhne do 3 s na 10 m",
+        durationMinutes: 8,
       }),
     )
   })
   it("copies templates in mobile library multiselect and retries only templates that failed", async () => {
-    vi.mocked(api.post)
-      .mockReturnValueOnce({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
-      .mockReturnValueOnce({ json: () => Promise.reject(new Error("Offline")) } as never)
-      .mockReturnValue({ json: () => Promise.resolve(aStep("saved", "Krok")) } as never)
+    let attempt = 0
+    server.use(
+      http.post(apiUrl("goal-trainings/session-2/steps"), async ({ request }) => {
+        attempt += 1
+        onPostStep(await request.json())
+        if (attempt === 2) return HttpResponse.error()
+        return HttpResponse.json(aStep("saved", "Krok"))
+      }),
+    )
     const user = userEvent.setup()
     mount()
     await user.click(screen.getAllByRole("button", { name: "Z knihovny" })[0]!)
@@ -232,24 +242,20 @@ describe("training editor", () => {
     await user.click(screen.getAllByRole("button", { name: /Přivolání od jiného psa/ })[0]!)
     await user.click(screen.getByRole("button", { name: "+ Přidat do tréninku" }))
     await screen.findByRole("alert")
-    expect(api.post).toHaveBeenCalledTimes(2)
-    expect(api.post).toHaveBeenNthCalledWith(1, "goal-trainings/session-2/steps", {
-      json: {
-        title: "Přivolání na píšťalku",
-        instruction: "Zapískej jednou. Jakmile pes přiběhne, odměň ho u nohy.",
-        criterion: "Přiběhne do 3 s na 10 m",
-        durationMinutes: 8,
-      },
+    expect(onPostStep).toHaveBeenCalledTimes(2)
+    expect(onPostStep).toHaveBeenNthCalledWith(1, {
+      title: "Přivolání na píšťalku",
+      instruction: "Zapískej jednou. Jakmile pes přiběhne, odměň ho u nohy.",
+      criterion: "Přiběhne do 3 s na 10 m",
+      durationMinutes: 8,
     })
     await user.click(screen.getByRole("button", { name: "+ Přidat do tréninku" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3))
-    expect(api.post).toHaveBeenLastCalledWith("goal-trainings/session-2/steps", {
-      json: {
-        title: "Přivolání od jiného psa",
-        instruction: "Začni s klidným psem v dostatečné vzdálenosti. Odměň návrat.",
-        criterion: "Vrátí se na první povel i od druhého psa",
-        durationMinutes: 10,
-      },
+    await waitFor(() => expect(onPostStep).toHaveBeenCalledTimes(3))
+    expect(onPostStep).toHaveBeenLastCalledWith({
+      title: "Přivolání od jiného psa",
+      instruction: "Začni s klidným psem v dostatečné vzdálenosti. Odměň návrat.",
+      criterion: "Vrátí se na první povel i od druhého psa",
+      durationMinutes: 10,
     })
   })
   it("adds a persisted rest step", async () => {
@@ -257,13 +263,11 @@ describe("training editor", () => {
     mount()
     await user.click(screen.getByRole("button", { name: "Pauza" }))
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
-        json: {
-          title: "Pauza",
-          instruction: "Nech psa odpočinout a nabídni mu vodu.",
-          criterion: "Pes je připravený pokračovat.",
-          durationMinutes: 2,
-        },
+      expect(onPostStep).toHaveBeenCalledWith({
+        title: "Pauza",
+        instruction: "Nech psa odpočinout a nabídni mu vodu.",
+        criterion: "Pes je připravený pokračovat.",
+        durationMinutes: 2,
       }),
     )
   })
@@ -361,14 +365,12 @@ describe("training editor", () => {
     await user.type(screen.getByLabelText("Název kroku"), "Sedni 10 s")
     await user.click(screen.getByRole("button", { name: "Přidat krok" }))
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("goal-trainings/session-2/steps", {
-        json: {
-          title: "Sedni 10 s",
-          instruction: "",
-          criterion: "",
-          durationMinutes: 5,
-          parentId: "s1",
-        },
+      expect(onPostStep).toHaveBeenCalledWith({
+        title: "Sedni 10 s",
+        instruction: "",
+        criterion: "",
+        durationMinutes: 5,
+        parentId: "s1",
       }),
     )
   })

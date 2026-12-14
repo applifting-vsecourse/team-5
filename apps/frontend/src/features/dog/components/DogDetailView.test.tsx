@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type * as Router from "@tanstack/react-router"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeAll, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import { emptyDogMetrics } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Dog, DogActivity } from "@/features/dog/api/dogSchemas"
 
@@ -25,6 +27,20 @@ beforeAll(() => {
       dispatchEvent: () => false,
     }),
   })
+})
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl("dogs/d-123/metrics"), () => HttpResponse.json(emptyDogMetrics)),
+    http.get(apiUrl("dogs/d-123/plan"), () => HttpResponse.json([])),
+    http.get(apiUrl("dogs/d-123/notes"), () => HttpResponse.json([])),
+    http.get(apiUrl("dogs/d-123/goals"), () => HttpResponse.json([])),
+    http.get(apiUrl("dogs/d-123/trainings"), () => HttpResponse.json([])),
+    http.get(apiUrl("dogs/d-123/activities"), () =>
+      HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 3 }),
+    ),
+    http.get(apiUrl("clients/u1/notes"), () => HttpResponse.json([])),
+  )
 })
 
 const demoActivities: DogActivity[] = [
@@ -276,6 +292,7 @@ describe("DogDetailView", () => {
   })
 
   it("shows retry when metrics fail to load", async () => {
+    server.use(http.get(apiUrl("dogs/d-123/metrics"), () => HttpResponse.error()))
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, staleTime: Infinity },
