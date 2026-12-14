@@ -13,7 +13,7 @@ export function useSetDogDiscipline(dogId: string) {
     mutationFn: (input: SetDisciplineInput) => setDogDiscipline(dogId, input),
     onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: dogKeys.detail(dogId) })
-      void queryClient.invalidateQueries({ queryKey: [...dogKeys.detail(dogId), "plan"] })
+      void queryClient.invalidateQueries({ queryKey: dogKeys.plan(dogId) })
       void queryClient.invalidateQueries({ queryKey: dogKeys.all })
       if (variables.isArchived) {
         toast.success(`Disciplína „${variables.name}“ byla ukončena a přesunuta do archivu`)

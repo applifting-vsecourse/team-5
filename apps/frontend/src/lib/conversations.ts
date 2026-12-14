@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
+import { conversationKeys } from "@/lib/conversationKeys"
 
 export const ANSWER_LABELS = { YES: "Ano", PARTIALLY: "Částečně", NO: "Ne" } as const
 export const SLEEP_QUALITY_LABELS = { GOOD: "Dobře", POOR: "Špatně" } as const
@@ -63,12 +64,12 @@ const update = trainingMessageSchema.extend({
 export type TrainingUpdate = z.infer<typeof update>
 export const updatesQueryOptions = () =>
   queryOptions({
-    queryKey: ["training-updates"],
+    queryKey: conversationKeys.updates(),
     queryFn: async () => z.array(update).parse(await api.get("updates").json()),
   })
 export const conversationQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: ["training-conversation", id],
+    queryKey: conversationKeys.detail(id),
     enabled: Boolean(id),
     queryFn: async () => conversationDetail.parse(await api.get(`activities/${id}`).json()),
   })

@@ -1,58 +1,16 @@
-import { queryOptions } from "@tanstack/react-query"
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
-import { dogKeys } from "@/lib/dogKeys"
 
-import { planBlockSchema } from "./dogSchemas"
-
-export const sessionSchema = z.object({
-  id: z.string(),
-  goalId: z.string(),
-  title: z.string(),
-  position: z.number(),
-  isArchived: z.boolean(),
-  steps: z.array(planBlockSchema),
-  workoutLogs: z.array(z.object({ id: z.string(), completedAt: z.coerce.date() })).optional(),
-  scheduledTrainings: z
-    .array(
-      z.object({
-        id: z.string(),
-        date: z.coerce.date(),
-        status: z.enum(["PLANNED", "COMPLETED", "SKIPPED"]),
-      }),
-    )
-    .optional(),
-})
-export const planGoalSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  createdBy: z.object({ name: z.string() }).nullable().optional(),
-  criterion: z.string().nullable(),
-  principle: z.string().nullable(),
-  deadline: z.string().nullable().optional(),
-  status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"]),
-  sessions: z.array(sessionSchema),
-})
-export const planSchema = z.array(
-  z.object({
-    id: z.string(),
-    isArchived: z.boolean(),
-    discipline: z.object({ id: z.string(), name: z.string() }),
-    goals: z.array(planGoalSchema),
-  }),
-)
-export type DogPlan = z.infer<typeof planSchema>
-export type PlanGoal = z.infer<typeof planGoalSchema>
-export type TrainingSession = z.infer<typeof sessionSchema>
-
-export function dogPlanQueryOptions(dogId: string) {
-  return queryOptions({
-    queryKey: dogKeys.plan(dogId),
-    enabled: Boolean(dogId),
-    queryFn: async () => planSchema.parse(await api.get(`dogs/${dogId}/plan`).json()),
-  })
-}
+export {
+  dogPlanQueryOptions,
+  planGoalSchema,
+  planSchema,
+  sessionSchema,
+  type DogPlan,
+  type PlanGoal,
+  type TrainingSession,
+} from "@/lib/dogPlan"
 
 export async function createSession(goalId: string, title: string) {
   return z

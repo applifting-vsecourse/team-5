@@ -14,22 +14,24 @@ import {
 import { createSession } from "@/features/dog/api/trainingEditor"
 
 export function useGoalEditorMutations({
+  dogId,
   goalId,
   title,
   markPlanSaved,
   onCreated,
 }: {
+  dogId: string
   goalId: string
   title: string
   markPlanSaved: (shouldShowToast: boolean) => void
   onCreated: (id: string) => void
 }) {
   const client = useQueryClient()
-  const refresh = () => client.invalidateQueries({ queryKey: dogKeys.all })
+  const refreshPlan = () => client.invalidateQueries({ queryKey: dogKeys.plan(dogId) })
   const create = useMutation({
     mutationFn: () => createSession(goalId, title.trim()),
     onSuccess: async (session) => {
-      await refresh()
+      await refreshPlan()
       markPlanSaved(true)
       onCreated(session.id)
     },
@@ -41,7 +43,11 @@ export function useGoalEditorMutations({
   const reorder = useMutation({
     mutationFn: (ids: string[]) => reorderSessions(goalId, ids),
     onSuccess: async () => {
-      await refresh()
+      await Promise.all([
+        refreshPlan(),
+        client.invalidateQueries({ queryKey: weekKeys.weeks() }),
+        client.invalidateQueries({ queryKey: weekKeys.ranges() }),
+      ])
       markPlanSaved(true)
     },
     onError: (error) =>
@@ -50,7 +56,13 @@ export function useGoalEditorMutations({
   const archiveSession = useMutation({
     mutationFn: (sessionId: string) => updateSession(sessionId, { isArchived: true }),
     onSuccess: async () => {
-      await refresh()
+      await Promise.all([
+        refreshPlan(),
+        client.invalidateQueries({ queryKey: dogKeys.goalTrainings(goalId) }),
+        client.invalidateQueries({ queryKey: dogKeys.plannedTrainings(dogId) }),
+        client.invalidateQueries({ queryKey: weekKeys.weeks() }),
+        client.invalidateQueries({ queryKey: weekKeys.ranges() }),
+      ])
       markPlanSaved(false)
       toast.success("Trénink byl odstraněn z cíle")
     },
@@ -60,8 +72,13 @@ export function useGoalEditorMutations({
   const status = useMutation({
     mutationFn: (value: DogGoal["status"]) => updateGoalStatus(goalId, value),
     onSuccess: async () => {
-      await refresh()
-      await client.invalidateQueries({ queryKey: weekKeys.all })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: dogKeys.goal(goalId) }),
+        client.invalidateQueries({ queryKey: dogKeys.goals(dogId) }),
+        refreshPlan(),
+        client.invalidateQueries({ queryKey: dogKeys.plannedTrainings(dogId) }),
+        client.invalidateQueries({ queryKey: weekKeys.all }),
+      ])
       markPlanSaved(true)
     },
     onError: (error) =>

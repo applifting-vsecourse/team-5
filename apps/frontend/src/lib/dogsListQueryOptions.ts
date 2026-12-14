@@ -14,7 +14,7 @@ const dogListItemSchema = z.object({
 export type DogListItem = z.infer<typeof dogListItemSchema>
 
 /** Own key so slim parse never overwrites the full dogs list cache. */
-export const dogsListSummaryKey = [...dogKeys.all, "list", "summary"] as const
+export const dogsListSummaryKey = dogKeys.listSummary()
 
 export function dogsListQueryOptions() {
   return queryOptions({

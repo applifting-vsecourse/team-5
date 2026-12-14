@@ -37,7 +37,7 @@ const createWrapper = (initialPlan?: unknown[]) => {
     },
   })
   if (initialPlan) {
-    queryClient.setQueryData([...dogKeys.detail("dog-1"), "plan"], initialPlan)
+    queryClient.setQueryData(dogKeys.plan("dog-1"), initialPlan)
   }
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

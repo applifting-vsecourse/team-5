@@ -111,22 +111,7 @@ export const dogFormSchema = z.object({
 
 export type DogFormValues = z.infer<typeof dogFormSchema>
 
-export const dogGoalSchema = z.object({
-  id: z.string(),
-  dogId: z.string(),
-  createdBy: z.object({ id: z.string().nullable(), name: z.string() }),
-  title: z.string().min(1),
-  discipline: z.string().nullable(),
-  principle: z.string().nullable(),
-  criterion: z.string().nullable().optional(),
-  deadline: z.string().nullable().optional(),
-  status: z.enum(["ACTIVE", "COMPLETED", "PAUSED", "ARCHIVED"]),
-  order: z.number(),
-  createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
-})
-
-export const dogGoalsSchema = z.array(dogGoalSchema)
+export { dogGoalSchema, dogGoalsSchema, type DogGoal } from "@/lib/dogGoals"
 
 // Limits match the API (goal.dto.ts). An empty discipline means "none".
 export const goalFormSchema = z.object({
@@ -141,23 +126,9 @@ export const goalFormSchema = z.object({
   principle: z.string().trim().max(2000, "Princip může mít nejvýš 2000 znaků"),
 })
 
-export type DogGoal = z.infer<typeof dogGoalSchema>
 export type GoalFormValues = z.infer<typeof goalFormSchema>
 
-export const planBlockSchema = z.object({
-  id: z.string(),
-  goalId: z.string(),
-  parentId: z.string().nullable().optional(),
-  position: z.number(),
-  durationMinutes: z.number().int().min(0).max(480).optional(),
-  title: z.string(),
-  instruction: z.string().nullable(),
-  criterion: z.string().nullable(),
-  createdAt: z.coerce.date(),
-  updatedAt: z.coerce.date(),
-})
-
-export const planBlocksSchema = z.array(planBlockSchema)
+export { planBlockSchema, planBlocksSchema, type PlanBlock } from "@/lib/dogPlan"
 
 // Limits match the API (plan-block.dto.ts).
 export const exerciseFormSchema = z.object({
@@ -170,8 +141,6 @@ export const exerciseFormSchema = z.object({
   instruction: z.string().trim().max(2000, "Instrukce může mít nejvýš 2000 znaků"),
   criterion: z.string().trim().max(1000, "Kritérium může mít nejvýš 1000 znaků"),
 })
-
-export type PlanBlock = z.infer<typeof planBlockSchema>
 
 // A goal's training planned for one calendar day (#71).
 export const trainingSchema = z.object({

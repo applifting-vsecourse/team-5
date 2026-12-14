@@ -10,12 +10,12 @@ import { TrainerNotesSection } from "@/components/TrainerNotesSection"
 import { Button } from "@/components/ui/button"
 import { UnreadReplyList } from "@/components/UnreadReplies"
 import { dogColorClass } from "@/lib/dogColors"
+import { dogGoalsQueryOptions } from "@/lib/dogGoals"
 import { dogMetricsQueryOptions } from "@/lib/dogMetrics"
 import { dogHistoryFirstPageQueryOptions } from "@/lib/history"
 import { formatHistoryTime } from "@/lib/historyDate"
 import { cn } from "@/lib/utils"
 
-import { clientDogGoalsQueryOptions } from "@/features/client/api/clientDogGoals"
 import type { Client } from "@/features/client/api/clientSchemas"
 import { trainerOverviewQueryOptions } from "@/features/client/api/trainerOverview"
 import { AwaitingReactionSection } from "@/features/client/components/AwaitingReactionSection"
@@ -37,7 +37,7 @@ export function ClientDetailView({ client, onSchedule }: ClientDetailViewProps) 
     queries: client.dogs.map((dog) => dogHistoryFirstPageQueryOptions(dog.id)),
   })
   const primaryDog = client.dogs[0]
-  const goalsQuery = useQuery(clientDogGoalsQueryOptions(primaryDog?.id ?? ""))
+  const goalsQuery = useQuery(dogGoalsQueryOptions(primaryDog?.id ?? ""))
   const activeGoal = (goalsQuery.data ?? []).find((goal) => goal.status === "ACTIVE")
   const recentRecords = [
     ...new Map(

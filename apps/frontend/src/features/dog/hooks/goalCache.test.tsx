@@ -17,10 +17,10 @@ describe("goal cache refresh", () => {
   const values = { title: "Goal", discipline: "", principle: "" }
   it.each(["create", "update"] as const)("refreshes the dog plan after %s", async (action) => {
     const client = new QueryClient()
-    const planKey = [...dogKeys.detail("dog"), "plan"]
+    const planKey = dogKeys.plan("dog")
     client.setQueryData(planKey, [])
     client.setQueryData(dogKeys.goals("dog"), [])
-    client.setQueryData([...dogKeys.detail("other-dog"), "plan"], [])
+    client.setQueryData(dogKeys.plan("other-dog"), [])
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     )
@@ -36,9 +36,7 @@ describe("goal cache refresh", () => {
     })
     expect(client.getQueryState(planKey)?.isInvalidated).toBe(true)
     expect(client.getQueryState(dogKeys.goals("dog"))?.isInvalidated).toBe(true)
-    expect(client.getQueryState([...dogKeys.detail("other-dog"), "plan"])?.isInvalidated).toBe(
-      false,
-    )
+    expect(client.getQueryState(dogKeys.plan("other-dog"))?.isInvalidated).toBe(false)
     client.clear()
   })
 })

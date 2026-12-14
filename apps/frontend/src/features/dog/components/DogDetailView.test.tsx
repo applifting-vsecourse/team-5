@@ -283,9 +283,9 @@ describe("DogDetailView", () => {
     })
     queryClient.setQueryData(dogKeys.notes(aDog.id), [])
     queryClient.setQueryData(dogKeys.goals(aDog.id), [])
-    queryClient.setQueryData([...dogKeys.detail(aDog.id), "plan"], [])
+    queryClient.setQueryData(dogKeys.plan(aDog.id), [])
     queryClient.setQueryData(dogKeys.plannedTrainings(aDog.id), [])
-    queryClient.setQueryData([...dogKeys.activities(aDog.id), { page: 1, pageSize: 3 }], {
+    queryClient.setQueryData(dogKeys.activitiesPage(aDog.id, 1, 3), {
       items: [],
       total: 0,
       page: 1,

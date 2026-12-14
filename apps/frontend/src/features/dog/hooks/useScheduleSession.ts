@@ -59,8 +59,9 @@ export function useScheduleSession({
       )
     } finally {
       await Promise.all([
-        client.invalidateQueries({ queryKey: dogKeys.all }),
-        client.invalidateQueries({ queryKey: dogKeys.detail(dogId) }),
+        client.invalidateQueries({ queryKey: dogKeys.goalTrainings(goalId) }),
+        client.invalidateQueries({ queryKey: dogKeys.plan(dogId) }),
+        client.invalidateQueries({ queryKey: dogKeys.plannedTrainings(dogId) }),
         client.invalidateQueries({ queryKey: weekKeys.all }),
       ])
       isBusy.current = false

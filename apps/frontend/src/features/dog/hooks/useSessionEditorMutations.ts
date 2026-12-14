@@ -51,7 +51,10 @@ export function useSessionEditorMutations({
   commands,
 }: {
   dogId: string
-  session: { id: string }
+  session: {
+    id: string
+    scheduledTrainings?: { status: "PLANNED" | "COMPLETED" | "SKIPPED" }[]
+  }
   step: PlanBlock | "new" | null
   parentForNew: string | null
   title: string
@@ -64,11 +67,19 @@ export function useSessionEditorMutations({
   commands?: SessionCommands
 }) {
   const client = useQueryClient()
+  const hasPlannedTrainings = Boolean(
+    session.scheduledTrainings?.some((training) => training.status === "PLANNED"),
+  )
   const refresh = async () => {
     if (commands) return
     await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-      client.invalidateQueries({ queryKey: weekKeys.all }),
+      client.invalidateQueries({ queryKey: dogKeys.plan(dogId) }),
+      ...(hasPlannedTrainings
+        ? [
+            client.invalidateQueries({ queryKey: weekKeys.weeks() }),
+            client.invalidateQueries({ queryKey: weekKeys.ranges() }),
+          ]
+        : []),
     ])
   }
   const save = useMutation({

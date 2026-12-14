@@ -59,8 +59,9 @@ export function useGoalEditor({
   const selected = sessions.find((s) => s.id === sessionId)
   const isReadOnly =
     goal?.status === "ARCHIVED" || goal?.status === "COMPLETED" || membership?.isArchived === true
-  const refresh = () => client.invalidateQueries({ queryKey: dogKeys.all })
+  const refresh = () => client.invalidateQueries({ queryKey: dogKeys.plan(dogId) })
   const { create, reorder, archiveSession, status } = useGoalEditorMutations({
+    dogId,
     goalId,
     title,
     markPlanSaved,

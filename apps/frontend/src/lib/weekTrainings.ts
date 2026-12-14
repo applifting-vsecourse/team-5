@@ -35,7 +35,7 @@ export type WeekTraining = z.infer<typeof weekTrainingSchema>
 
 export function weekMetricsQueryOptions(weekStart: CalendarDate) {
   return queryOptions({
-    queryKey: [...weekKeys.week(weekStart), "metrics"],
+    queryKey: weekKeys.weekMetrics(weekStart),
     queryFn: async () =>
       z
         .object({
