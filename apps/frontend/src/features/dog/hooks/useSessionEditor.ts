@@ -41,6 +41,8 @@ export function useSessionEditor({
   const [title, setTitle] = useState(session.title)
   const [selected, setSelected] = useState<string[]>([])
   const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+    dogId: dog.id,
+    goalId: goal.id,
     session,
     step,
     parentForNew,

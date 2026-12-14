@@ -236,10 +236,16 @@ describe("TrainerOverview", () => {
         Promise.resolve([
           {
             id: "g-1",
+            dogId: "d-1",
+            createdBy: { id: "u-1", name: "Trenér" },
             title: "Přivolání",
             discipline: "Poslušnost",
+            principle: null,
             status: "ACTIVE",
             criterion: null,
+            order: 0,
+            createdAt: "2026-10-01T10:00:00Z",
+            updatedAt: "2026-10-01T10:00:00Z",
           },
         ]),
     })
@@ -312,7 +318,19 @@ describe("TrainerOverview", () => {
       "dogs/d-1/goals": () => Promise.resolve([]),
       "dogs/d-2/goals": () =>
         Promise.resolve([
-          { id: "g-2", title: "Áčko", discipline: "Poslušnost", status: "ACTIVE", criterion: null },
+          {
+            id: "g-2",
+            dogId: "d-2",
+            createdBy: { id: "u-1", name: "Trenér" },
+            title: "Áčko",
+            discipline: "Poslušnost",
+            principle: null,
+            status: "ACTIVE",
+            criterion: null,
+            order: 0,
+            createdAt: "2026-10-01T10:00:00Z",
+            updatedAt: "2026-10-01T10:00:00Z",
+          },
         ]),
     })
 

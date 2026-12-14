@@ -99,7 +99,7 @@ const renderWeek = (
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
   queryClient.setQueryData(weekKeys.week(weekStart), trainings)
-  queryClient.setQueryData([...weekKeys.week(weekStart), "metrics"], {
+  queryClient.setQueryData(weekKeys.weekMetrics(weekStart), {
     weeklyTarget: 6,
     weeklyPlannedSessions: 6,
     weeklyCompletedSessions: 3,

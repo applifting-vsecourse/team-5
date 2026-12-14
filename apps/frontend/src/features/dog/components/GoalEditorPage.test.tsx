@@ -94,23 +94,20 @@ function mount(returnToActivityId?: string) {
     status: "ACTIVE",
     updatedAt: new Date(),
   })
-  client.setQueryData(
-    [...dogKeys.detail("dog"), "plan"],
-    [
-      {
-        isArchived: false,
-        goals: [
-          {
-            id: "goal",
-            sessions: [
-              { id: "archived", title: "Archiv", isArchived: true, steps: [] },
-              { id: "session", title: "V parku", isArchived: false, steps: [] },
-            ],
-          },
-        ],
-      },
-    ],
-  )
+  client.setQueryData(dogKeys.plan("dog"), [
+    {
+      isArchived: false,
+      goals: [
+        {
+          id: "goal",
+          sessions: [
+            { id: "archived", title: "Archiv", isArchived: true, steps: [] },
+            { id: "session", title: "V parku", isArchived: false, steps: [] },
+          ],
+        },
+      ],
+    },
+  ])
   // Keep this test focused on saving and navigation rather than network refresh.
   vi.spyOn(client, "invalidateQueries").mockResolvedValue()
   return render(
@@ -199,23 +196,20 @@ describe("save and schedule goal", () => {
       status: "ACTIVE",
       updatedAt: new Date(),
     })
-    client.setQueryData(
-      [...dogKeys.detail("dog"), "plan"],
-      [
-        {
-          isArchived: false,
-          goals: [
-            {
-              id: "goal",
-              sessions: [
-                { id: "s1", title: "V parku", isArchived: false, steps: [] },
-                { id: "s2", title: "Nový trénink", isArchived: false, steps: [] },
-              ],
-            },
-          ],
-        },
-      ],
-    )
+    client.setQueryData(dogKeys.plan("dog"), [
+      {
+        isArchived: false,
+        goals: [
+          {
+            id: "goal",
+            sessions: [
+              { id: "s1", title: "V parku", isArchived: false, steps: [] },
+              { id: "s2", title: "Nový trénink", isArchived: false, steps: [] },
+            ],
+          },
+        ],
+      },
+    ])
     render(
       <QueryClientProvider client={client}>
         <EditGoalPage
@@ -263,20 +257,17 @@ describe("save and schedule goal", () => {
       status: "ACTIVE",
       updatedAt: new Date(),
     })
-    client.setQueryData(
-      [...dogKeys.detail("dog"), "plan"],
-      [
-        {
-          isArchived: false,
-          goals: [
-            {
-              id: "goal",
-              sessions: [{ id: "session", title: "V parku", isArchived: false, steps: [] }],
-            },
-          ],
-        },
-      ],
-    )
+    client.setQueryData(dogKeys.plan("dog"), [
+      {
+        isArchived: false,
+        goals: [
+          {
+            id: "goal",
+            sessions: [{ id: "session", title: "V parku", isArchived: false, steps: [] }],
+          },
+        ],
+      },
+    ])
     const { rerender } = render(
       <QueryClientProvider client={client}>
         <EditGoalPage

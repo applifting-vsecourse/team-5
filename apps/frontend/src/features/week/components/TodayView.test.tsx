@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { addCalendarDays } from "@/lib/calendarDate"
+import { conversationKeys } from "@/lib/conversationKeys"
 import { dogsListSummaryKey } from "@/lib/dogsListQueryOptions"
 
 import { weekKeys, type WeekTraining } from "@/features/week/api/weekQueryOptions"
@@ -75,8 +76,8 @@ const renderToday = (trainings: WeekTraining[]) => {
   queryClient.setQueryData(weekKeys.range(upcomingFrom, upcomingTo), trainings)
   const dogs = [...new Map(trainings.map((training) => [training.dog.id, training.dog])).values()]
   queryClient.setQueryData(dogsListSummaryKey, dogs)
-  queryClient.setQueryData(["training-updates"], [])
-  queryClient.setQueryData([...weekKeys.all, "owner-metrics"], {
+  queryClient.setQueryData(conversationKeys.updates(), [])
+  queryClient.setQueryData(weekKeys.ownerMetrics(), {
     timeZone: "Europe/Prague",
     asOf: "2026-11-05",
     weeklyTarget: 6,

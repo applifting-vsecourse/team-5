@@ -1,13 +1,13 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { dogGoalsQueryOptions as sharedDogGoalsQueryOptions } from "@/lib/dogGoals"
 import { dogMetricsQueryOptions as sharedDogMetricsQueryOptions } from "@/lib/dogMetrics"
 
 import { dogKeys } from "./dogKeys"
 import {
   dogActivityPageSchema,
   dogGoalSchema,
-  dogGoalsSchema,
   dogNotesSchema,
   dogSchema,
   dogsSchema,
@@ -48,14 +48,7 @@ export function dogDetailQueryOptions(dogId: string) {
 }
 
 export function dogGoalsQueryOptions(dogId: string) {
-  return queryOptions({
-    queryKey: dogKeys.goals(dogId),
-    queryFn: async () => {
-      const json = await api.get(`dogs/${dogId}/goals`).json()
-      return dogGoalsSchema.parse(json)
-    },
-    enabled: Boolean(dogId),
-  })
+  return sharedDogGoalsQueryOptions(dogId)
 }
 
 export function goalQueryOptions(goalId: string) {
@@ -119,7 +112,7 @@ export function dogNotesQueryOptions(dogId: string) {
 // dogKeys.activities(dogId), so invalidating that refreshes every page.
 export function dogActivitiesQueryOptions(dogId: string, page = 1, pageSize = 3) {
   return queryOptions({
-    queryKey: [...dogKeys.activities(dogId), { page, pageSize }],
+    queryKey: dogKeys.activitiesPage(dogId, page, pageSize),
     queryFn: async () => {
       const json = await api
         .get(`dogs/${dogId}/activities`, { searchParams: { page, pageSize } })

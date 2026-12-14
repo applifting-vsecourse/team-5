@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -21,6 +21,15 @@ export type VerifyInvitationResponse = z.infer<typeof verifyInvitationSchema>
 export async function verifyInvitation(code: string): Promise<VerifyInvitationResponse> {
   const response = await api.get(`invitations/${encodeURIComponent(code)}`).json()
   return verifyInvitationSchema.parse(response)
+}
+
+export function invitationQueryOptions(code: string) {
+  return queryOptions({
+    queryKey: clientKeys.invitation(code),
+    queryFn: () => verifyInvitation(code),
+    enabled: Boolean(code),
+    retry: false,
+  })
 }
 
 export type AcceptInvitationParams = {

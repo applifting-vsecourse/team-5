@@ -75,7 +75,7 @@ export type TrainerDashboard = z.infer<typeof overviewSchema>
 export type AwaitingRecord = TrainerDashboard["clients"][number]["awaiting"][number]
 export function trainerOverviewQueryOptions() {
   return queryOptions({
-    queryKey: [...clientKeys.all, "overview"],
+    queryKey: clientKeys.overview(),
     queryFn: async () => overviewSchema.parse(await api.get("overview/trainer").json()),
     refetchInterval: 60000,
   })

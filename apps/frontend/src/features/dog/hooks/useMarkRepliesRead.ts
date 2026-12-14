@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
+import { conversationKeys } from "@/lib/conversationKeys"
+
 import { markRepliesRead } from "@/features/dog/api/trainingMessages"
 
 export function useMarkRepliesRead() {
@@ -7,8 +9,8 @@ export function useMarkRepliesRead() {
   return useMutation({
     mutationFn: markRepliesRead,
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["unread-training-replies"] })
-      void client.invalidateQueries({ queryKey: ["training-updates"] })
+      void client.invalidateQueries({ queryKey: conversationKeys.unreadReplies() })
+      void client.invalidateQueries({ queryKey: conversationKeys.updates() })
     },
   })
 }

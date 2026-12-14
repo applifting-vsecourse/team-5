@@ -38,7 +38,7 @@ export type DogMetrics = z.infer<typeof dogMetricsSchema>
 
 export function ownerMetricsQueryOptions() {
   return queryOptions({
-    queryKey: [...weekKeys.all, "owner-metrics"],
+    queryKey: weekKeys.ownerMetrics(),
     queryFn: async () => dogMetricsSchema.parse(await api.get("overview/owner-metrics").json()),
   })
 }

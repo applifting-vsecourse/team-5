@@ -2,7 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
-import { dogKeys } from "@/lib/dogKeys"
+import { dogKeys, type DogHistoryFilters } from "@/lib/dogKeys"
 
 export const accessibleDogSchema = z.object({
   id: z.string(),
@@ -13,7 +13,7 @@ export const accessibleDogSchema = z.object({
 export type AccessibleDog = z.infer<typeof accessibleDogSchema>
 export function accessibleDogsQueryOptions() {
   return queryOptions({
-    queryKey: [...dogKeys.all, "accessible"],
+    queryKey: dogKeys.accessible(),
     queryFn: async () => z.array(accessibleDogSchema).parse(await api.get("overview/dogs").json()),
   })
 }
@@ -50,13 +50,9 @@ const historyPageSchema = z.object({
     knownDurationSessions: z.number().optional(),
   }),
 })
-export function historyQueryOptions(filters: {
-  dogId?: string
-  month?: string
-  commentsOnly: boolean
-}) {
+export function historyQueryOptions(filters: DogHistoryFilters) {
   return infiniteQueryOptions({
-    queryKey: [...dogKeys.all, "history", filters],
+    queryKey: dogKeys.history(filters),
     initialPageParam: 1,
     queryFn: async ({ pageParam }) =>
       historyPageSchema.parse(
@@ -80,7 +76,7 @@ export function historyQueryOptions(filters: {
 /** First history page for one dog — used by client detail without filtering a global feed. */
 export function dogHistoryFirstPageQueryOptions(dogId: string) {
   return queryOptions({
-    queryKey: [...dogKeys.all, "history-first", dogId],
+    queryKey: dogKeys.historyFirst(dogId),
     enabled: Boolean(dogId),
     queryFn: async () =>
       historyPageSchema.parse(

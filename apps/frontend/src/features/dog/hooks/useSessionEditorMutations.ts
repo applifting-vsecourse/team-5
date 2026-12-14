@@ -14,6 +14,8 @@ import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlo
 import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 
 export function useSessionEditorMutations({
+  dogId,
+  goalId,
   session,
   step,
   parentForNew,
@@ -26,7 +28,12 @@ export function useSessionEditorMutations({
   onPlanSaved,
   commands,
 }: {
-  session: { id: string }
+  dogId: string
+  goalId: string
+  session: {
+    id: string
+    scheduledTrainings?: { status: "PLANNED" | "COMPLETED" | "SKIPPED" }[]
+  }
   step: PlanBlock | "new" | null
   parentForNew: string | null
   title: string
@@ -39,11 +46,22 @@ export function useSessionEditorMutations({
   commands?: SessionCommands
 }) {
   const client = useQueryClient()
-  const refresh = async () => {
+  const hasPlannedTrainings = Boolean(
+    session.scheduledTrainings?.some((training) => training.status === "PLANNED"),
+  )
+  const refresh = async (shouldIncludeGoalBlocks = true) => {
     if (commands) return
     await Promise.all([
-      client.invalidateQueries({ queryKey: dogKeys.all }),
-      client.invalidateQueries({ queryKey: weekKeys.all }),
+      client.invalidateQueries({ queryKey: dogKeys.plan(dogId) }),
+      ...(shouldIncludeGoalBlocks
+        ? [client.invalidateQueries({ queryKey: dogKeys.goalBlocks(goalId) })]
+        : []),
+      ...(hasPlannedTrainings
+        ? [
+            client.invalidateQueries({ queryKey: weekKeys.weeks() }),
+            client.invalidateQueries({ queryKey: weekKeys.ranges() }),
+          ]
+        : []),
     ])
   }
   const save = useMutation({
@@ -115,7 +133,7 @@ export function useSessionEditorMutations({
       await updateSession(session.id, { title: title.trim() })
     },
     onSuccess: async () => {
-      await refresh()
+      await refresh(false)
       setRenaming(false)
       onPlanSaved?.()
     },

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
+import { dogKeys } from "@/lib/dogKeys"
 
 import { TrainerDogPanel } from "./TrainerDogPanel"
 
@@ -55,17 +56,19 @@ function respond(routes: Record<string, () => Promise<unknown>>) {
 }
 
 function mount() {
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <TrainerDogPanel
-        dog={{ id: "d-1", name: "Rex", color: 1 }}
-        clientName="Jan Novák"
-        onClose={vi.fn()}
-      />
-    </QueryClientProvider>,
-  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <TrainerDogPanel
+          dog={{ id: "d-1", name: "Rex", color: 1 }}
+          clientName="Jan Novák"
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 describe("TrainerDogPanel", () => {
@@ -119,7 +122,18 @@ describe("TrainerDogPanel", () => {
       history: () => Promise.reject(new Error("down")),
       "dogs/d-1/goals": () =>
         Promise.resolve([
-          { id: "g-1", title: "Přivolání", status: "ACTIVE", discipline: "Poslušnost" },
+          {
+            id: "g-1",
+            dogId: "d-1",
+            createdBy: { id: "u-1", name: "Trenér" },
+            title: "Přivolání",
+            status: "ACTIVE",
+            discipline: "Poslušnost",
+            principle: null,
+            order: 0,
+            createdAt: "2026-10-01T10:00:00Z",
+            updatedAt: "2026-10-01T10:00:00Z",
+          },
         ]),
       "dogs/d-1/plan": () =>
         Promise.resolve([
@@ -156,13 +170,17 @@ describe("TrainerDogPanel", () => {
         ]),
     })
 
-    mount()
+    const { client } = mount()
     expect(
       await screen.findByRole("progressbar", {
         name: "Přivolání: 3 z 4 tréninků odcvičeno",
       }),
     ).toBeInTheDocument()
     expect(screen.getByText("75 %")).toBeInTheDocument()
+    expect(client.getQueryData(dogKeys.goals("d-1"))).toBeDefined()
+    expect(client.getQueryData(dogKeys.plan("d-1"))).toBeDefined()
+    expect(client.getQueryData(["client-dog-goals", "d-1"])).toBeUndefined()
+    expect(client.getQueryData(["client-dog-plan-progress", "d-1"])).toBeUndefined()
   })
 
   it("offers Naplánovat znovu on the last record when active and linked to a goal training", async () => {
