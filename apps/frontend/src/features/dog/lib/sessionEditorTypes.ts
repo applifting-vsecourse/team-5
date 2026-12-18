@@ -7,8 +7,16 @@ export type StepRowProps = {
   index: number
   isReadOnly: boolean
   isBusy: boolean
+  canDrag: boolean
+  canMoveUp: boolean
+  canMoveDown: boolean
   onEdit: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  onAddSubStep?: () => void
+  onDelete: () => void
 }
+
 export type SessionEditorProps = {
   session: TrainingSession
   sessions: TrainingSession[]
@@ -16,6 +24,7 @@ export type SessionEditorProps = {
   goal: DogGoal
   isReadOnly: boolean
   canSchedule?: boolean
+  viewerRole?: "owner" | "trainer"
   onBack: () => void
   isScheduleRequested?: boolean
   onScheduleRequestHandled?: () => void

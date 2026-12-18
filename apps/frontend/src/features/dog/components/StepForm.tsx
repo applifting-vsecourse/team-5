@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -12,13 +12,15 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 
 import {
   exerciseFormSchema,
   type ExerciseFormValues,
   type PlanBlock,
 } from "@/features/dog/api/dogSchemas"
+
+import { StepDurationField } from "./StepDurationField"
+import { StepOptionalFields } from "./StepOptionalFields"
 
 export function StepForm({
   initial,
@@ -33,6 +35,9 @@ export function StepForm({
   onDirtyChange?: (isDirty: boolean) => void
   isReadOnly: boolean
 }) {
+  const [isInstructionOpen, setInstructionOpen] = useState(Boolean(initial?.instruction?.trim()))
+  const [isCriterionOpen, setCriterionOpen] = useState(Boolean(initial?.criterion?.trim()))
+  const pendingFocusRef = useRef<"instruction" | "criterion" | null>(null)
   const form = useForm<ExerciseFormValues>({
     resolver: zodResolver(exerciseFormSchema),
     defaultValues: {
@@ -49,6 +54,16 @@ export function StepForm({
       onDirtyChange?.(false)
     }
   }, [isDirty, onDirtyChange])
+  const shouldShowInstruction = isInstructionOpen || Boolean(form.formState.errors.instruction)
+  const shouldShowCriterion = isCriterionOpen || Boolean(form.formState.errors.criterion)
+  const { setFocus } = form
+  useEffect(() => {
+    const fieldName = pendingFocusRef.current
+    if (!fieldName) return
+    pendingFocusRef.current = null
+    setFocus(fieldName)
+  }, [shouldShowInstruction, shouldShowCriterion, setFocus])
+
   return (
     <Form {...form}>
       <form
@@ -69,6 +84,7 @@ export function StepForm({
                 <FormControl>
                   <Input
                     {...field}
+                    placeholder="např. Přivolání na píšťalku"
                     className="min-h-field rounded-field"
                   />
                 </FormControl>
@@ -76,59 +92,24 @@ export function StepForm({
               </FormItem>
             )}
           />
-          <FormField
+          <StepDurationField
             control={form.control}
-            name="instruction"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Instrukce</FormLabel>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    className="min-h-24 rounded-field"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            setValue={form.setValue}
+            isReadOnly={isReadOnly}
           />
-          <FormField
+          <StepOptionalFields
             control={form.control}
-            name="criterion"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Hotovo, když…</FormLabel>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    className="min-h-20 rounded-field"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="durationMinutes"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Délka (minuty)</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    onChange={(e) =>
-                      field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))
-                    }
-                    type="number"
-                    min={0}
-                    max={480}
-                    className="min-h-field rounded-field"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            isReadOnly={isReadOnly}
+            shouldShowInstruction={shouldShowInstruction}
+            shouldShowCriterion={shouldShowCriterion}
+            onShowInstruction={() => {
+              pendingFocusRef.current = "instruction"
+              setInstructionOpen(true)
+            }}
+            onShowCriterion={() => {
+              pendingFocusRef.current = "criterion"
+              setCriterionOpen(true)
+            }}
           />
         </fieldset>
         {!isReadOnly && (

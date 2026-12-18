@@ -14,22 +14,30 @@ import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditor
 import type { SessionEditorProps } from "@/features/dog/lib/sessionEditorTypes"
 import { walkOrder } from "@/features/dog/lib/stepOrder"
 
-export function useSessionEditor({
-  session,
-  sessions,
-  dog,
-  goal,
-  isReadOnly,
-  canSchedule = !isReadOnly,
-  onBack,
-  isScheduleRequested,
-  onScheduleRequestHandled,
-  hasSavedPlanChanges = false,
-  onPlanSaved,
-  onReturnToRecord,
-  onDirtyChange,
-  commands,
-}: SessionEditorProps) {
+function buildSessionMeta(
+  dogName: string,
+  goalDiscipline: string | null,
+  goalTitle: string,
+  sessionTitle: string,
+  sessionIndex: number,
+  sessionsLength: number,
+) {
+  return [
+    `Trénink ${sessionIndex} z ${sessionsLength}`,
+    dogName,
+    goalDiscipline,
+    goalTitle !== sessionTitle ? goalTitle : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+export function useSessionEditor(props: SessionEditorProps) {
+  const { session, sessions, dog, goal, isReadOnly, onPlanSaved, onDirtyChange, commands } = props
+  const canSchedule = props.canSchedule ?? !isReadOnly
+  const viewerRole = props.viewerRole ?? "trainer"
+  const hasSavedPlanChanges = props.hasSavedPlanChanges ?? false
+
   const [step, setStep] = useState<PlanBlock | "new" | null>(null)
   const [isStepDirty, setStepDirty] = useState(false)
   const [parentForNew, setParentForNew] = useState<string | null>(null)
@@ -40,7 +48,11 @@ export function useSessionEditor({
   const [isRenaming, setRenaming] = useState(false)
   const [title, setTitle] = useState(session.title)
   const [selected, setSelected] = useState<string[]>([])
-  const { save, reorder, remove, rename, pause, refresh } = useSessionEditorMutations({
+  const [desktopPanel, setDesktopPanel] = useState<"library" | "preview">(() =>
+    !isReadOnly && session.steps.length === 0 ? "library" : "preview",
+  )
+
+  const mutations = useSessionEditorMutations({
     dogId: dog.id,
     session,
     step,
@@ -54,12 +66,12 @@ export function useSessionEditor({
     onPlanSaved,
     commands,
   })
-  const { isLibraryBusy, libraryError, insertTemplates } = useInsertStepTemplates({
+  const templates = useInsertStepTemplates({
     sessionId: session.id,
     selected,
     setSelected,
     setLibrary,
-    refresh,
+    refresh: mutations.refresh,
     onPlanSaved,
     commands,
   })
@@ -70,16 +82,23 @@ export function useSessionEditor({
   const blocks = session.steps
   const roots = blocks.filter((block) => !block.parentId)
   const isBusy =
-    save.isPending || remove.isPending || reorder.isPending || pause.isPending || isLibraryBusy
+    mutations.save.isPending ||
+    mutations.remove.isPending ||
+    mutations.reorder.isPending ||
+    mutations.pause.isPending ||
+    templates.isLibraryBusy
   const isRenameDirty = isRenaming && title !== session.title
   const hasUnsavedChanges =
-    (step !== null && isStepDirty && !save.isPending) || (isRenameDirty && !rename.isPending)
+    (step !== null && isStepDirty && !mutations.save.isPending) ||
+    (isRenameDirty && !mutations.rename.isPending)
+
   useEffect(() => {
     onDirtyChange?.(hasUnsavedChanges)
     return () => {
       onDirtyChange?.(false)
     }
   }, [hasUnsavedChanges, onDirtyChange])
+
   const siblingsOf = (block: PlanBlock) =>
     blocks.filter((item) => (item.parentId ?? null) === (block.parentId ?? null))
   const moveSibling = (block: PlanBlock, delta: number) => {
@@ -88,14 +107,14 @@ export function useSessionEditor({
     const from = siblings.findIndex((item) => item.id === block.id)
     const to = from + delta
     if (from < 0 || to < 0 || to >= siblings.length) return
-    reorder.mutate(arrayMove(siblings, from, to).map((item) => item.id))
+    mutations.reorder.mutate(arrayMove(siblings, from, to).map((item) => item.id))
   }
   const drag = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
     const from = roots.findIndex((s) => s.id === active.id)
     const to = roots.findIndex((s) => s.id === over.id)
     if (from < 0 || to < 0) return
-    reorder.mutate(arrayMove(roots, from, to).map((s) => s.id))
+    mutations.reorder.mutate(arrayMove(roots, from, to).map((s) => s.id))
   }
   const openNew = (parentId: string | null = null) => {
     setParentForNew(parentId)
@@ -111,18 +130,12 @@ export function useSessionEditor({
   const sessionIndex = Math.max(1, sessions.findIndex((s) => s.id === session.id) + 1)
 
   return {
-    session,
-    sessions,
-    dog,
-    goal,
-    isReadOnly,
+    ...props,
     canSchedule,
-    onBack,
-    isScheduleRequested,
-    onScheduleRequestHandled,
+    viewerRole,
     hasSavedPlanChanges,
-    onPlanSaved,
-    onReturnToRecord,
+    ...mutations,
+    ...templates,
     step,
     setStep,
     isStepDirty,
@@ -143,13 +156,8 @@ export function useSessionEditor({
     setTitle,
     selected,
     setSelected,
-    save,
-    remove,
-    rename,
-    pause,
-    isLibraryBusy,
-    libraryError,
-    insertTemplates,
+    setDesktopPanel,
+    activeDesktopPanel: isReadOnly ? "preview" : desktopPanel,
     sensors,
     blocks,
     roots,
@@ -163,5 +171,14 @@ export function useSessionEditor({
     totalMinutes,
     walkSteps,
     sessionIndex,
+    principle: goal.principle?.trim(),
+    sessionMeta: buildSessionMeta(
+      dog.name,
+      goal.discipline,
+      goal.title,
+      session.title,
+      sessionIndex,
+      sessions.length,
+    ),
   }
 }
