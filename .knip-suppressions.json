@@ -132,7 +132,6 @@
     },
     "apps/frontend/src/components/ui/form.tsx": {
       "exports": {
-        "FormDescription": {},
         "useFormField": {}
       }
     },
@@ -180,11 +179,6 @@
     "apps/frontend/src/features/client/api/clientSchemas.ts": {
       "exports": {
         "clientDogSchema": {}
-      }
-    },
-    "apps/frontend/src/features/client/api/invitationApi.ts": {
-      "exports": {
-        "verifyInvitationSchema": {}
       }
     },
     "apps/frontend/src/features/client/components/ClientDogCard.tsx": {

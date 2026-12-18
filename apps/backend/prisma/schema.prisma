@@ -102,6 +102,7 @@ model User {
   emailNotificationsEnabled       Boolean                          @default(true)
   onboardingCompleted             Boolean                          @default(false)
   onboardingChecklistHidden       Boolean                          @default(false)
+  trainerProfile                  TrainerProfile?
 
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
@@ -420,6 +421,20 @@ model DogShare {
   @@index([trainerId])
   @@index([dogId])
   @@map("dog_share")
+}
+
+// Optional introduction a trainer shows to handlers (#92): at invitation and on
+// shared dogs. Kept out of the BetterAuth user row so it never travels in the
+// session payload. A missing row means an empty profile.
+model TrainerProfile {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  disciplines String[] @default([])
+  bio         String?  @db.VarChar(300)
+  contact     String?  @db.VarChar(200)
+  updatedAt   DateTime @updatedAt
+
+  @@map("trainer_profile")
 }
 
 model Invitation {

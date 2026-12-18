@@ -193,6 +193,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
+        profile: { disciplines: [], bio: null, contact: null },
       },
       isExistingUser: false,
     });
@@ -200,6 +201,11 @@ describe('ClientsService', () => {
     const result = await service.verifyInvitation('K7M2PQ');
     expect(result.valid).toBe(true);
     expect(result.trainerName).toBe('Veronika');
+    expect(result.trainerProfile).toEqual({
+      disciplines: [],
+      bio: null,
+      contact: null,
+    });
     expect(result.email).toBe('klient@example.com');
     expect(result.isExistingUser).toBe(false);
   });
@@ -215,6 +221,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
+        profile: { disciplines: [], bio: null, contact: null },
       },
       isExistingUser: false,
     });
@@ -242,6 +249,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
+        profile: { disciplines: [], bio: null, contact: null },
       },
       isExistingUser: true,
     });
@@ -299,6 +307,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
+        profile: { disciplines: [], bio: null, contact: null },
       },
       isExistingUser: true,
     });

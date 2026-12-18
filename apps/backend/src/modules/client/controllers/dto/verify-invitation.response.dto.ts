@@ -1,3 +1,4 @@
+import { TrainerProfileResponseDto } from '@/modules/client/controllers/dto/trainer-profile.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class VerifyInvitationResponseDto {
@@ -9,6 +10,12 @@ export class VerifyInvitationResponseDto {
 
   @ApiProperty()
   trainerName!: string;
+
+  @ApiProperty({
+    type: TrainerProfileResponseDto,
+    description: "Trainer's optional introduction (#92); empty fields when unset",
+  })
+  trainerProfile!: TrainerProfileResponseDto;
 
   @ApiProperty({ type: String, format: 'date-time' })
   expiresAt!: Date;

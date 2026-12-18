@@ -1,3 +1,7 @@
+import {
+  emptyTrainerProfile,
+  TrainerProfile,
+} from '@/modules/client/domain/trainer-profile';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import {
@@ -198,7 +202,7 @@ export class ClientRepository {
 
   async findInvitationByCode(code: string): Promise<
     | (Invitation & {
-        trainer: { id: string; name: string };
+        trainer: { id: string; name: string; profile: TrainerProfile };
         isExistingUser: boolean;
       })
     | null
@@ -207,7 +211,13 @@ export class ClientRepository {
       where: { code },
       include: {
         trainer: {
-          select: { id: true, name: true },
+          select: {
+            id: true,
+            name: true,
+            trainerProfile: {
+              select: { disciplines: true, bio: true, contact: true },
+            },
+          },
         },
       },
     });
@@ -233,7 +243,11 @@ export class ClientRepository {
       expiresAt: inv.expiresAt,
       usedAt: inv.usedAt,
       createdAt: inv.createdAt,
-      trainer: inv.trainer,
+      trainer: {
+        id: inv.trainer.id,
+        name: inv.trainer.name,
+        profile: inv.trainer.trainerProfile ?? emptyTrainerProfile(),
+      },
       isExistingUser,
     };
   }

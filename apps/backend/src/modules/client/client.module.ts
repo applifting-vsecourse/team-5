@@ -7,11 +7,14 @@ import { Module } from '@nestjs/common';
 import { ClientsController } from './controllers/clients.controller';
 import { InvitationsController } from './controllers/invitations.controller';
 import { TrainerNotesController } from './controllers/trainer-notes.controller';
+import { TrainerProfileController } from './controllers/trainer-profile.controller';
 import { InvitationRateLimitGuard } from './guards/invitation-rate-limit.guard';
 import { ClientRepository } from './repositories/client.repository';
 import { TrainerNoteRepository } from './repositories/trainer-note.repository';
+import { TrainerProfileRepository } from './repositories/trainer-profile.repository';
 import { ClientsService } from './services/clients.service';
 import { TrainerNotesService } from './services/trainer-notes.service';
+import { TrainerProfileService } from './services/trainer-profile.service';
 
 @Module({
   imports: [
@@ -24,6 +27,7 @@ import { TrainerNotesService } from './services/trainer-notes.service';
     ClientsController,
     InvitationsController,
     TrainerNotesController,
+    TrainerProfileController,
   ],
   providers: [
     ClientsService,
@@ -31,6 +35,8 @@ import { TrainerNotesService } from './services/trainer-notes.service';
     InvitationRateLimitGuard,
     TrainerNotesService,
     TrainerNoteRepository,
+    TrainerProfileService,
+    TrainerProfileRepository,
   ],
   exports: [ClientsService, ClientRepository],
 })
