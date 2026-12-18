@@ -63,6 +63,7 @@ const rejectsWith = (httpStatus, promise) =>
 let owner;
 let trainerA;
 let trainerB;
+let trainerC;
 let dogA;
 let dogB;
 let archivedDog;
@@ -71,6 +72,8 @@ before(async () => {
   owner = await createUser('user');
   trainerA = await createUser('trainer');
   trainerB = await createUser('trainer');
+  // Not connected to the owner at all.
+  trainerC = await createUser('trainer');
 
   dogA = await prisma.dog.create({
     data: {
@@ -234,6 +237,27 @@ describe('GoalTemplateRepository & GoalTemplatesService in PostgreSQL (#363)', (
     await rejectsWith(404, goalTemplates.apply(trainerB, dogB.id, saved.id));
     await rejectsWith(403, goalTemplates.listOwn(owner));
 
+    // Trainer B's own template cannot be applied onto dogA, which is not shared with Trainer B
+    const goalOfB = await goals.createGoal(trainerB, dogB.id, {
+      title: 'Aport',
+      discipline: 'Poslušnost',
+    });
+    const templateOfB = await goalTemplates.saveFromGoal(
+      trainerB,
+      goalOfB.id,
+      'Aport základ',
+    );
+    await rejectsWith(
+      404,
+      goalTemplates.apply(trainerB, dogA.id, templateOfB.id),
+    );
+    assert.equal(
+      await prisma.trainingGoal.count({
+        where: { dogId: dogA.id, title: 'Aport základ' },
+      }),
+      0,
+    );
+
     // Applying template onto dogB copies only active trainings with steps and subSteps
     const copied = await goalTemplates.apply(trainerA, dogB.id, saved.id);
     assert.equal(copied.dogId, dogB.id);
@@ -245,8 +269,12 @@ describe('GoalTemplateRepository & GoalTemplatesService in PostgreSQL (#363)', (
     });
     assert.equal(copiedTrainings.length, 1);
     assert.equal(copiedTrainings[0].title, 'Lekce 1');
-    const topSteps = copiedTrainings[0].steps.filter((s) => s.parentId === null);
-    const subSteps = copiedTrainings[0].steps.filter((s) => s.parentId !== null);
+    const topSteps = copiedTrainings[0].steps.filter(
+      (s) => s.parentId === null,
+    );
+    const subSteps = copiedTrainings[0].steps.filter(
+      (s) => s.parentId !== null,
+    );
     assert.equal(topSteps.length, 1);
     assert.equal(topSteps[0].title, 'Základní přivolání');
     assert.equal(subSteps.length, 1);
@@ -344,6 +372,29 @@ describe('TrainerNoteRepository, TrainerNotesService & DogRepository.endSharing 
     );
     await rejectsWith(404, trainerNotes.deleteNote(trainerB, dogANoteA.id));
 
+    // dogB is shared with both trainers, so only the author check keeps Trainer A's note private
+    await rejectsWith(404, trainerNotes.getNote(trainerB, dogBNoteA.id));
+    await rejectsWith(
+      404,
+      trainerNotes.updateNote(trainerB, dogBNoteA.id, { title: 'Přepis' }),
+    );
+    await rejectsWith(404, trainerNotes.deleteNote(trainerB, dogBNoteA.id));
+    const untouchedDogBNoteA = await prisma.trainerNote.findUnique({
+      where: { id: dogBNoteA.id },
+    });
+    assert.equal(untouchedDogBNoteA.title, 'Poznámka Alík');
+
+    // A trainer without any connection to the client cannot list, create or read notes
+    await rejectsWith(404, trainerNotes.getNotesByClient(trainerC, owner.id));
+    await rejectsWith(
+      404,
+      trainerNotes.createNote(trainerC, owner.id, {
+        title: 'Bez spojení',
+        text: 'Nesmí projít',
+      }),
+    );
+    await rejectsWith(404, trainerNotes.getNote(trainerC, generalNoteA.id));
+
     // Trainer B cannot attach a note to unshared dogA; handler cannot access trainer notes at all
     await rejectsWith(
       404,
@@ -356,12 +407,23 @@ describe('TrainerNoteRepository, TrainerNotesService & DogRepository.endSharing 
     await rejectsWith(404, trainerNotes.getNotesByClient(owner, owner.id));
 
     // Unsharing dogA deletes dogA's trainer note, while generalNoteA and connection stay (dogB & archivedDog remain shared)
-    assert.equal(await dogRepository.endSharing(dogA.id, owner.id, trainerA.id), true);
-    assert.equal(await prisma.trainerNote.findUnique({ where: { id: dogANoteA.id } }), null);
-    assert.ok(await prisma.trainerNote.findUnique({ where: { id: generalNoteA.id } }));
+    assert.equal(
+      await dogRepository.endSharing(dogA.id, owner.id, trainerA.id),
+      true,
+    );
+    assert.equal(
+      await prisma.trainerNote.findUnique({ where: { id: dogANoteA.id } }),
+      null,
+    );
+    assert.ok(
+      await prisma.trainerNote.findUnique({ where: { id: generalNoteA.id } }),
+    );
 
     // Unsharing remaining dogs (dogB + archivedDog) removes ClientConnection and deletes generalNoteA too
-    assert.equal(await dogRepository.endSharing(dogB.id, owner.id, trainerA.id), true);
+    assert.equal(
+      await dogRepository.endSharing(dogB.id, owner.id, trainerA.id),
+      true,
+    );
     assert.equal(
       await dogRepository.endSharing(archivedDog.id, owner.id, trainerA.id),
       true,

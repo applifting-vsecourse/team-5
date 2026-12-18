@@ -1,7 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { createMigratedPglite } from '@/shared/testing/migrated-pglite';
 import { PGlite } from '@electric-sql/pglite';
 import { mockDeep } from 'jest-mock-extended';
 import { TrainerOverviewRepository } from './trainer-overview.repository';
@@ -74,15 +73,7 @@ describe('TrainerOverviewRepository', () => {
 describe('trainer overview database regression', () => {
   let db: PGlite;
   beforeAll(async () => {
-    db = new PGlite();
-    const migrations = join(process.cwd(), 'prisma/migrations');
-    for (const name of (await readdir(migrations))
-      .filter((name) => /^\d/.test(name))
-      .sort()) {
-      await db.exec(
-        await readFile(join(migrations, name, 'migration.sql'), 'utf8'),
-      );
-    }
+    db = await createMigratedPglite();
     await db.exec(`
       INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
       VALUES ('owner', 'Owner', 'owner@test.cz', true, now(), now()),

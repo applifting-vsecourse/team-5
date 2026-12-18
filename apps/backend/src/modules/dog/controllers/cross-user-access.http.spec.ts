@@ -64,7 +64,9 @@ const OTHER_TRAINER_DOG_ID = 'dog-shared-2';
 const GOAL_ID = 'goal-shared-1';
 const DOG_NOTE_ID = 'dnote-owner-1';
 const TEMPLATE_ID = 'tpl-trainer-1';
+const OTHER_TEMPLATE_ID = 'tpl-trainer-2';
 const TRAINER_NOTE_ID = 'tnote-trainer-1';
+const GENERAL_TRAINER_NOTE_ID = 'tnote-trainer-1-general';
 
 const DOG: Dog = {
   id: SHARED_DOG_ID,
@@ -161,6 +163,18 @@ const TRAINER_NOTE: TrainerNote = {
   updatedAt: NOW,
 };
 
+const GENERAL_TRAINER_NOTE: TrainerNote = {
+  ...TRAINER_NOTE,
+  id: GENERAL_TRAINER_NOTE_ID,
+  dogId: null,
+  dog: null,
+  title: 'Obecná poznámka',
+};
+
+// Runs the real Nest HTTP pipeline (routing, guard, DTO validation, controllers
+// and services) on a listening server. Repositories are mocked, so this covers
+// the access rules in guards and services; the same rules against real SQL are
+// in test/*.postgres.test.mjs.
 describe('Cross-user HTTP access control (#363)', () => {
   jest.setTimeout(15_000);
 
@@ -225,11 +239,18 @@ describe('Cross-user HTTP access control (#363)', () => {
     templateRepo.listForTrainer.mockImplementation(async (trainerId) =>
       trainerId === USERS.sharedTrainer.id ? [TEMPLATE_RECORD] : [],
     );
-    templateRepo.findOwned.mockImplementation(async (trainerId, templateId) =>
-      trainerId === USERS.sharedTrainer.id && templateId === TEMPLATE_ID
-        ? TEMPLATE_RECORD
-        : null,
-    );
+    templateRepo.findOwned.mockImplementation(async (trainerId, templateId) => {
+      if (trainerId === USERS.sharedTrainer.id && templateId === TEMPLATE_ID) {
+        return TEMPLATE_RECORD;
+      }
+      if (
+        trainerId === USERS.otherTrainer.id &&
+        templateId === OTHER_TEMPLATE_ID
+      ) {
+        return { ...TEMPLATE_RECORD, id: OTHER_TEMPLATE_ID };
+      }
+      return null;
+    });
     templateRepo.deleteOwned.mockImplementation(
       async (trainerId, templateId) =>
         trainerId === USERS.sharedTrainer.id && templateId === TEMPLATE_ID,
@@ -265,9 +286,11 @@ describe('Cross-user HTTP access control (#363)', () => {
           ? [TRAINER_NOTE]
           : [],
     );
-    trainerNoteRepo.getNoteById.mockImplementation(async (id) =>
-      id === TRAINER_NOTE_ID ? TRAINER_NOTE : null,
-    );
+    trainerNoteRepo.getNoteById.mockImplementation(async (id) => {
+      if (id === TRAINER_NOTE_ID) return TRAINER_NOTE;
+      if (id === GENERAL_TRAINER_NOTE_ID) return GENERAL_TRAINER_NOTE;
+      return null;
+    });
     trainerNoteRepo.createNote.mockResolvedValue(TRAINER_NOTE);
     trainerNoteRepo.updateNote.mockResolvedValue(TRAINER_NOTE);
     trainerNoteRepo.deleteNote.mockResolvedValue(TRAINER_NOTE);
@@ -677,6 +700,16 @@ describe('Cross-user HTTP access control (#363)', () => {
         })
       ).status,
     ).toBe(404);
+    // Even an own template cannot be applied onto a dog not shared with the trainer
+    expect(
+      (
+        await apiFetch(`dogs/${SHARED_DOG_ID}/goals/from-template`, {
+          as: 'otherTrainer',
+          method: 'POST',
+          json: { templateId: OTHER_TEMPLATE_ID },
+        })
+      ).status,
+    ).toBe(404);
 
     expect(templateRepo.replaceOwned).not.toHaveBeenCalled();
     expect(templateRepo.save).not.toHaveBeenCalled();
@@ -768,6 +801,20 @@ describe('Cross-user HTTP access control (#363)', () => {
         })
       ).status,
     ).toBe(404);
+
+    // A general note (no dog) of Trainer 1 is protected only by the author check:
+    // otherTrainer is connected to the same client
+    for (const method of ['GET', 'PATCH', 'DELETE']) {
+      expect(
+        (
+          await apiFetch(`trainer-notes/${GENERAL_TRAINER_NOTE_ID}`, {
+            as: 'otherTrainer',
+            method,
+            json: method === 'PATCH' ? { title: 'Cizí úprava' } : undefined,
+          })
+        ).status,
+      ).toBe(404);
+    }
 
     // Connected sharedTrainer cannot filter, create, or re-attach a note to an unshared dog of that client
     expect(

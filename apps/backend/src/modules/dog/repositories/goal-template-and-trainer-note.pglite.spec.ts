@@ -1,21 +1,11 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createMigratedPglite } from '@/shared/testing/migrated-pglite';
 import { PGlite } from '@electric-sql/pglite';
-
-const MIGRATIONS_DIR = join(__dirname, '../../../../prisma/migrations');
 
 describe('GoalTemplate & TrainerNote PostgreSQL schema and FK constraints (#363)', () => {
   let db: PGlite;
 
   beforeAll(async () => {
-    db = new PGlite();
-    for (const name of (await readdir(MIGRATIONS_DIR))
-      .filter((entry) => /^\d/.test(entry))
-      .sort()) {
-      await db.exec(
-        await readFile(join(MIGRATIONS_DIR, name, 'migration.sql'), 'utf8'),
-      );
-    }
+    db = await createMigratedPglite();
 
     await db.exec(`
       INSERT INTO "user" (id, name, email, "emailVerified", role, "createdAt", "updatedAt")
@@ -98,7 +88,9 @@ describe('GoalTemplate & TrainerNote PostgreSQL schema and FK constraints (#363)
       ).rejects.toMatchObject({ code: '23503' });
       await db.exec('ROLLBACK TO SAVEPOINT before_restrict_check');
 
-      // A copied goal on a client's dog survives template deletion and trainer deletion
+      // A copied goal is not linked to its template (no FK), so neither deleting
+      // the template nor its trainer may take the client's goal with it. This
+      // guards against a future FK with ON DELETE CASCADE.
       await db.query(
         `INSERT INTO "training_goal" (id, "dogId", "createdById", title, discipline)
          VALUES ('copied-goal-1', 'dog-1', 'trainer-2', 'Hledání skořice', 'Nosework')`,
