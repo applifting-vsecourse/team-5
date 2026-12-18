@@ -7,6 +7,7 @@ import { AuthBrand } from "@/components/AuthLayout"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { DesignIcon } from "@/components/DesignIcon"
 import { authKeys } from "@/lib/auth-keys"
+import { isTrainer } from "@/lib/roles"
 
 type Props = {
   title: string
@@ -35,7 +36,7 @@ export function ErrorLayout({
         (match) => match.routeId === "/_ProtectedPages" && match.status === "success",
       ),
   })
-  const isTrainer = user?.role === "trainer" || user?.role === "admin"
+  const isTrainerUser = isTrainer(user)
   const content = (
     <div className="public-flow mx-auto w-full max-w-md px-5 py-6">
       <section className="flex flex-col items-center gap-3.5 rounded-hero border border-border bg-card p-6 text-center">
@@ -67,7 +68,7 @@ export function ErrorLayout({
       {user ? (
         <AppSidebar
           user={{ name: user.name }}
-          isTrainer={isTrainer}
+          isTrainer={isTrainerUser}
         />
       ) : null}
       <main className="min-w-0 flex-1 pb-24">
@@ -78,7 +79,7 @@ export function ErrorLayout({
         )}
         {content}
       </main>
-      {user && <BottomNav isTrainer={isTrainer} />}
+      {user && <BottomNav isTrainer={isTrainerUser} />}
     </div>
   )
 }

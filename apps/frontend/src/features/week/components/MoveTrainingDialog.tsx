@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { WeekDayListPicker } from "@/components/WeekDayListPicker"
+import { useScheduleGoalTraining } from "@/hooks/useScheduleGoalTraining"
 import {
   addCalendarDays,
   daysOfWeek,
@@ -26,7 +27,6 @@ import {
 } from "@/lib/calendarDate"
 import { dogColorClass } from "@/lib/dogColors"
 import { goalScheduledTrainingsQueryOptions } from "@/lib/scheduleGoalTraining"
-import { useScheduleGoalTraining } from "@/lib/useScheduleGoalTraining"
 import { cn } from "@/lib/utils"
 
 import { weekTrainingsQueryOptions, type WeekTraining } from "@/features/week/api/weekQueryOptions"

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
+import { isTrainer } from "@/lib/roles"
 
 import { archivedDogsQueryOptions, dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { DogList } from "@/features/dog/components/DogList"
@@ -14,7 +15,7 @@ function dogCountLabel(count: number): string {
 
 export const Route = createFileRoute("/_ProtectedPages/dogs/")({
   beforeLoad: ({ context }) => {
-    if (context.user.role === "trainer" || context.user.role === "admin") {
+    if (isTrainer(context.user)) {
       throw redirect({ to: "/clients", replace: true })
     }
   },

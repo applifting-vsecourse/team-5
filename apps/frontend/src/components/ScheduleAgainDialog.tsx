@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { WeekDayListPicker } from "@/components/WeekDayListPicker"
+import { useScheduleGoalTraining } from "@/hooks/useScheduleGoalTraining"
 import {
   daysOfWeek,
   formatDayAccusative,
@@ -22,7 +23,6 @@ import {
 } from "@/lib/calendarDate"
 import { dogColorClass } from "@/lib/dogColors"
 import { goalScheduledTrainingsQueryOptions } from "@/lib/scheduleGoalTraining"
-import { useScheduleGoalTraining } from "@/lib/useScheduleGoalTraining"
 import { cn } from "@/lib/utils"
 
 export type ScheduleAgainTarget = {

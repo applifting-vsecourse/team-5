@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Camera, Check, Plus, Trash2, X } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 
+import { PesAvatar } from "@/components/PesAvatar"
 import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { DialogFooter } from "@/components/ui/dialog"
@@ -22,8 +23,6 @@ import { validateDogPhoto } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
 
 import { dogFormSchema, type DogFormValues } from "@/features/dog/api/dogSchemas"
-
-import { PesAvatar } from "./PesAvatar"
 
 export const DOG_COLORS = [
   { value: 1, label: "Barva 1", className: "bg-dog-1" },

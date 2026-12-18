@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
+import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { NewGoalPage } from "@/features/dog/components/GoalEditorPage"
@@ -19,7 +20,7 @@ function NewGoalRoute() {
       <NewGoalPage
         dogId={dogId}
         currentUserId={user?.id}
-        isTrainer={user?.role === "trainer"}
+        isTrainer={canUseGoalTemplates(user)}
       />
     </>
   )

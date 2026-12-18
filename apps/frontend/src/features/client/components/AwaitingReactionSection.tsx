@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useMarkRecordHandled } from "@/hooks/useMarkRecordHandled"
 import { dogColorClass } from "@/lib/dogColors"
 import { formatHistoryDay, formatHistoryTime } from "@/lib/historyDate"
-import { useMarkRecordHandled } from "@/lib/useMarkRecordHandled"
 import { cn } from "@/lib/utils"
 
 import { trainerOverviewQueryOptions } from "@/features/client/api/trainerOverview"

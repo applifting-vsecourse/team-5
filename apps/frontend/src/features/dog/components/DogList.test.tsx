@@ -4,11 +4,12 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { PesAvatar } from "@/components/PesAvatar"
+
 import type { Dog } from "@/features/dog/api/dogSchemas"
 
 import { DogCard, nextTrainingLabel } from "./DogCard"
 import { DogList } from "./DogList"
-import { PesAvatar } from "./PesAvatar"
 
 vi.mock("@tanstack/react-router", async () => {
   const actual = await vi.importActual<typeof Router>("@tanstack/react-router")
