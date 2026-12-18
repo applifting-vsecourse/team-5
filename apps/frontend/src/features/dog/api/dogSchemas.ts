@@ -22,62 +22,36 @@ export const dogSchema = z.object({
 
 export const dogsSchema = z.array(dogSchema)
 
-const profileFields = {
-  birthDate: z.iso
-    .date("Zadej platné datum.")
-    .refine((value) => value <= todayCalendarDate(), "Datum narození nesmí být v budoucnosti.")
-    .optional()
-    .or(z.literal("")),
-  weightKg: z
-    .number()
-    .min(0.1, "Váha musí být alespoň 0,1 kg.")
-    .max(200, "Maximální váha je 200 kg.")
-    .multipleOf(0.01, "Váha může mít nejvýš dvě desetinná místa.")
-    .nullable()
-    .optional(),
-}
-export const createDogInputSchema = z.object({
-  ...profileFields,
-  name: z
-    .string()
-    .trim()
-    .min(1, "Jméno psa je povinné")
-    .max(40, "Maximální délka jména je 40 znaků"),
-  breed: z
-    .string()
-    .trim()
-    .max(100, "Maximální délka plemene je 100 znaků")
-    .optional()
-    .or(z.literal("")),
-  color: dogColorSchema,
-  disciplines: z.array(z.string().trim().max(40)).default([]),
-  photo: z.instanceof(File).optional().nullable(),
-})
-
-export const updateDogInputSchema = z.object({
-  ...profileFields,
-  name: z
-    .string()
-    .trim()
-    .min(1, "Jméno psa je povinné")
-    .max(40, "Maximální délka jména je 40 znaků")
-    .optional(),
-  breed: z
-    .string()
-    .trim()
-    .max(100, "Maximální délka plemene je 100 znaků")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
-  color: dogColorSchema.optional(),
-  disciplines: z.array(z.string().trim().max(40)).optional(),
-  photo: z.instanceof(File).optional().nullable(),
-  removePhoto: z.boolean().optional(),
-})
+const weightKgSchema = z
+  .number()
+  .min(0.1, "Váha musí být alespoň 0,1 kg.")
+  .max(200, "Maximální váha je 200 kg.")
+  .multipleOf(0.01, "Váha může mít nejvýš dvě desetinná místa.")
+  .nullable()
+  .optional()
 
 export type Dog = z.infer<typeof dogSchema>
-export type CreateDogInput = z.infer<typeof createDogInputSchema>
-export type UpdateDogInput = z.infer<typeof updateDogInputSchema>
+
+export type CreateDogInput = {
+  name: string
+  breed?: string
+  birthDate?: string
+  weightKg?: number | null
+  color: number
+  disciplines?: string[]
+  photo?: File | null
+}
+
+export type UpdateDogInput = {
+  name?: string
+  breed?: string | null
+  birthDate?: string
+  weightKg?: number | null
+  color?: number
+  disciplines?: string[]
+  photo?: File | null
+  removePhoto?: boolean
+}
 
 export const dogFormSchema = z.object({
   name: z
@@ -98,7 +72,7 @@ export const dogFormSchema = z.object({
       ctx.addIssue({ code: "custom", message: "Zadej platnou váhu." })
       return
     }
-    const parsed = profileFields.weightKg.safeParse(num)
+    const parsed = weightKgSchema.safeParse(num)
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         ctx.addIssue({ code: "custom", message: issue.message })
