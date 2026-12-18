@@ -9,7 +9,7 @@ import {
   createGoalFromTemplate,
   goalTemplateKeys,
   saveGoalTemplate,
-} from "@/features/dog/api/goalTemplates"
+} from "@/features/goal-templates/api/goalTemplates"
 
 function conflictClash(error: unknown): { id: string; title: string } | null {
   if (!(error instanceof HTTPError) || error.response.status !== 409) return null

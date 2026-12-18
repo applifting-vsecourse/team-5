@@ -2,14 +2,13 @@ import { useRef } from "react"
 import { cs } from "react-day-picker/locale"
 
 import { EditorIcon } from "@/components/EditorIcon"
+import { EditorSheet } from "@/components/EditorSheet"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { todayCalendarDate } from "@/lib/calendarDate"
 
 import { useScheduleSession } from "@/features/dog/hooks/useScheduleSession"
 import { localDay } from "@/features/dog/lib/localDay"
-
-import { EditorSheet } from "./EditorSheet"
 
 export { localDay } from "@/features/dog/lib/localDay"
 const trainingCount = (count: number) =>

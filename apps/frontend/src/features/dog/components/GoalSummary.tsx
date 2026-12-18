@@ -1,13 +1,19 @@
+import type { ReactNode } from "react"
+
 import { EditorIcon } from "@/components/EditorIcon"
 import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 
 import type { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 
-import { SaveGoalTemplateButton } from "./SaveGoalTemplateDialog"
-
-export function GoalSummary({ editor }: { editor: ReturnType<typeof useGoalEditor> }) {
-  const { setEditing, goal, isReadOnly, isTrainer } = editor
+export function GoalSummary({
+  editor,
+  saveTemplateAction,
+}: {
+  editor: ReturnType<typeof useGoalEditor>
+  saveTemplateAction?: ReactNode
+}) {
+  const { setEditing, goal, isReadOnly } = editor
   if (!goal) return null
   return (
     <>
@@ -20,13 +26,7 @@ export function GoalSummary({ editor }: { editor: ReturnType<typeof useGoalEdito
               : "Aktivní cíl"}
         </StatusChip>
         <div className="flex flex-wrap gap-2">
-          {isTrainer && (
-            <SaveGoalTemplateButton
-              goalId={goal.id}
-              goalTitle={goal.title}
-              discipline={goal.discipline}
-            />
-          )}
+          {saveTemplateAction}
           {!isReadOnly && (
             <Button
               variant="outline"

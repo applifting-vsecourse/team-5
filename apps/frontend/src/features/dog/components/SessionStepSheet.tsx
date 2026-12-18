@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronUp } from "lucide-react"
 
+import { EditorSheet } from "@/components/EditorSheet"
 import { Button } from "@/components/ui/button"
 
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import type { useSessionEditor } from "@/features/dog/hooks/useSessionEditor"
 
 import { StepForm } from "./StepForm"

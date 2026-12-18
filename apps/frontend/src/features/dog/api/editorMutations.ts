@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
+import { sessionSchema } from "@/lib/goalSchemas"
 
 import {
   dogGoalSchema,
@@ -9,7 +10,6 @@ import {
   trainingSchema,
   type ExerciseFormValues,
 } from "./dogSchemas"
-import { sessionSchema } from "./trainingEditor"
 
 const sessionResponseSchema = sessionSchema.omit({ steps: true })
 

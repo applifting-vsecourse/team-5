@@ -3,27 +3,9 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
+import { sessionSchema, type TrainingSession } from "@/lib/goalSchemas"
 
-import { planBlockSchema } from "./dogSchemas"
-
-export const sessionSchema = z.object({
-  id: z.string(),
-  goalId: z.string(),
-  title: z.string(),
-  position: z.number(),
-  isArchived: z.boolean(),
-  steps: z.array(planBlockSchema),
-  workoutLogs: z.array(z.object({ id: z.string(), completedAt: z.coerce.date() })).optional(),
-  scheduledTrainings: z
-    .array(
-      z.object({
-        id: z.string(),
-        date: z.coerce.date(),
-        status: z.enum(["PLANNED", "COMPLETED", "SKIPPED"]),
-      }),
-    )
-    .optional(),
-})
+export { type TrainingSession }
 const planGoalSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -44,7 +26,6 @@ const planSchema = z.array(
 )
 export type DogPlan = z.infer<typeof planSchema>
 export type PlanGoal = z.infer<typeof planGoalSchema>
-export type TrainingSession = z.infer<typeof sessionSchema>
 
 export function dogPlanQueryOptions(dogId: string) {
   return queryOptions({

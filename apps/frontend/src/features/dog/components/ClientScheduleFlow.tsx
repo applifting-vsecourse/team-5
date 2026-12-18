@@ -2,11 +2,11 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
+import { EditorSheet } from "@/components/EditorSheet"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 
 import { dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import { SessionScheduleSheet } from "@/features/dog/components/SessionScheduleSheet"
 
 // Mount a fresh flow for each request so a previous client's choices cannot leak.
