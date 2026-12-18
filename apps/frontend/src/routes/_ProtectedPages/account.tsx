@@ -10,7 +10,7 @@ import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { toastApiError } from "@/lib/api-errors"
-import { canUseGoalTemplates, isTrainer, roleLabel } from "@/lib/roles"
+import { canUseGoalTemplates, hasTrainerRole, isTrainer, roleLabel } from "@/lib/roles"
 import { OnboardingGuide } from "@/routes/-onboarding/OnboardingGuide"
 
 import { authAccountsQueryOptions } from "@/features/auth/api/authAccountsQueryOptions"
@@ -230,7 +230,7 @@ export function AccountPage() {
                   {signOut.isPending ? "Odhlašuji…" : "Odhlásit se"}
                 </Button>
                 <DeleteAccountDialog
-                  isTrainer={isTrainerUser}
+                  isTrainer={hasTrainerRole(user)}
                   hasPassword={!isOAuthOnly}
                   email={user.email}
                 />
