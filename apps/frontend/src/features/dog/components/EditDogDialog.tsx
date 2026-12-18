@@ -8,9 +8,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { dogPlanQueryOptions } from "@/lib/dogPlan"
+import type { Dog } from "@/lib/goalSchemas"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
-import { dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
 import { useSetDogDiscipline } from "@/features/dog/hooks/useSetDogDiscipline"
 import { useUpdateDog } from "@/features/dog/hooks/useUpdateDog"
 

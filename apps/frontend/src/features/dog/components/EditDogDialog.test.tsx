@@ -4,15 +4,15 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import { setDogDiscipline } from "@/lib/setDogDiscipline"
 
 import type { Dog } from "@/features/dog/api/dogSchemas"
-import { setDogDiscipline } from "@/features/dog/api/setDogDiscipline"
 import { updateDog } from "@/features/dog/api/updateDog"
 
 import { EditDogDialog } from "./EditDogDialog"
 
 vi.mock("@/features/dog/api/updateDog", () => ({ updateDog: vi.fn() }))
-vi.mock("@/features/dog/api/setDogDiscipline", () => ({ setDogDiscipline: vi.fn() }))
+vi.mock("@/lib/setDogDiscipline", () => ({ setDogDiscipline: vi.fn() }))
 
 const aDog: Dog = {
   id: "dog-1",

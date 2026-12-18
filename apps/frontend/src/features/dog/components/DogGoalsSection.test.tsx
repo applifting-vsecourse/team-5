@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import type { PlanGoal } from "@/features/dog/api/trainingEditor"
+import type { PlanGoal } from "@/lib/goalSchemas"
 
 import { DogGoalsSection, GoalProgressCard } from "./DogGoalsSection"
 

@@ -5,8 +5,8 @@ import { Seo } from "@/components/Seo"
 import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { EditGoalPage } from "@/features/dog/components/GoalEditorPage"
 import { SaveGoalTemplateButton } from "@/features/goal-templates/components/SaveGoalTemplateDialog"
+import { EditGoalPage } from "@/features/goal/components/GoalEditorPage"
 
 type GoalSearch = {
   // Set by "Uložit a naplánovat": open the day picker once the page loads (#71).

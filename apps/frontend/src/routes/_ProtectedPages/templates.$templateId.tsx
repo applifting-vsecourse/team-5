@@ -1,16 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
-import type { DogGoal } from "@/lib/goalSchemas"
+import type { Dog, DogGoal } from "@/lib/goalSchemas"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
-import { GoalForm } from "@/features/dog/components/GoalForm"
-import { GoalSessionList } from "@/features/dog/components/GoalSessionList"
-import { SessionEditor } from "@/features/dog/components/SessionEditor"
 import {
   GoalTemplatePage,
   type GoalTemplateRenderers,
 } from "@/features/goal-templates/components/GoalTemplatePage"
+import { GoalForm } from "@/features/goal/components/GoalForm"
+import { GoalSessionList } from "@/features/goal/components/GoalSessionList"
+import { SessionEditor } from "@/features/goal/components/SessionEditor"
 
 export const Route = createFileRoute("/_ProtectedPages/templates/$templateId")({
   component: TemplateRoute,
