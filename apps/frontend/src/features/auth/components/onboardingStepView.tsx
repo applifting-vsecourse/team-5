@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button"
 
 import { isStepDone, type OnboardingProgress } from "@/features/auth/api/onboardingQueryOptions"
 import { OnboardingChain } from "@/features/auth/components/OnboardingChain"
-import type { OnboardingDog, OnboardingFlowActions } from "@/features/auth/components/OnboardingFlow"
+import type {
+  OnboardingDog,
+  OnboardingFlowActions,
+} from "@/features/auth/components/OnboardingFlow"
 import { saveTrainerAnswer, type TrainerAnswer } from "@/features/auth/lib/onboarding-answers"
 
 import { OnboardingChoiceGroup } from "./OnboardingChoiceGroup"
