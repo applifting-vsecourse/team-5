@@ -17,7 +17,11 @@ import {
 } from '@/modules/dog/domain/scheduled-training';
 import { walkOrder } from '@/modules/dog/domain/step-order';
 import { Injectable } from '@nestjs/common';
-import { planOrder, resolveTraining } from './hierarchy.repository';
+import {
+  lockEditableGoal,
+  planOrder,
+  resolveTraining,
+} from './hierarchy.repository';
 import { recordMessageReply } from './training-reply.repository';
 
 @Injectable()
@@ -208,14 +212,15 @@ export class ScheduledTrainingRepository {
   // (e.g. on another device) is never moved. A goal is practised on many
   // days but at most once a day: 'day-taken' when it already has a planned
   // training on the new day. The goal row is locked like when planning (#71),
-  // so a move and a new plan for the same day cannot both get through.
+  // so a move and a new plan for the same day cannot both get through, and a
+  // goal that is no longer editable (#351) refuses the move with 409.
   async movePlannedTraining(
     id: string,
     goalId: string,
     date: Date,
   ): Promise<ScheduledTraining | 'day-taken' | null> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "training_goal" WHERE "id" = ${goalId} FOR UPDATE`;
+      await lockEditableGoal(tx, goalId);
 
       const current = await tx.scheduledTraining.findUniqueOrThrow({
         where: { id },
@@ -283,14 +288,15 @@ export class ScheduledTrainingRepository {
 
   // Takes a skip back (#75): the training is planned again and its "skipped"
   // record disappears. Like planning (#71), it locks the goal row, so a goal
-  // never ends up with two planned trainings on the same day ('day-taken').
+  // never ends up with two planned trainings on the same day ('day-taken'),
+  // and only an editable goal (#351) can have a training planned again.
   async restoreSkippedTraining(
     id: string,
     goalId: string,
     date: Date,
   ): Promise<ScheduledTraining | 'not-skipped' | 'day-taken'> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "training_goal" WHERE "id" = ${goalId} FOR UPDATE`;
+      await lockEditableGoal(tx, goalId);
 
       const current = await tx.scheduledTraining.findUniqueOrThrow({
         where: { id },

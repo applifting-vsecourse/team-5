@@ -84,14 +84,14 @@ vi.mock("./EditorSheet", () => ({
   }) => (isOpen ? <section data-dirty={String(Boolean(isDirty))}>{children}</section> : null),
 }))
 
-function mount(returnToActivityId?: string) {
+function mount(returnToActivityId?: string, status = "ACTIVE") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
   client.setQueryData(dogKeys.goal("goal"), {
     id: "goal",
     dogId: "dog",
     title: "Přivolání",
-    status: "ACTIVE",
+    status,
     updatedAt: new Date(),
   })
   client.setQueryData(
@@ -231,6 +231,13 @@ describe("save and schedule goal", () => {
       expect(patch).toHaveBeenCalledWith("goal-trainings/s2", { json: { isArchived: true } }),
     )
     patch.mockRestore()
+  })
+  it("shows a paused goal read-only, like the backend that refuses its edits (#351)", async () => {
+    mount(undefined, "PAUSED")
+    expect(await screen.findByText("Pozastavený cíl")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Upravit cíl" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Archivovat cíl" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Vrátit mezi aktivní" })).toBeInTheDocument()
   })
   it("hides the goal principle box when no principle is filled", () => {
     mount()

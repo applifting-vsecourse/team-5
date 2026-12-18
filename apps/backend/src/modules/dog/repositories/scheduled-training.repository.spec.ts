@@ -4,6 +4,7 @@ import {
   Prisma,
   ScheduledTraining,
 } from '@/generated/prisma/client';
+import { ConflictException } from '@nestjs/common';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { ScheduledTrainingRepository } from './scheduled-training.repository';
 
@@ -204,5 +205,48 @@ describe('getOwnerTrainingsBetween canScheduleAgain (#351)', () => {
     expect(items[1].canScheduleAgain).toBe(false);
     expect(items[2].canScheduleAgain).toBe(false);
     expect(items[3].canScheduleAgain).toBe(false);
+  });
+});
+
+describe('planning a training again follows the editable-goal rule (#351)', () => {
+  function goalWithStatus(status: GoalStatus) {
+    return {
+      id: 'g1',
+      status,
+      dog: { isArchived: false },
+      disciplineEntity: { isArchived: false },
+    } as never;
+  }
+
+  it.each([GoalStatus.PAUSED, GoalStatus.COMPLETED, GoalStatus.ARCHIVED])(
+    'refuses to move or restore a training of a %s goal',
+    async (status) => {
+      const { repository, tx } = setup();
+      tx.trainingGoal.findUnique.mockResolvedValue(goalWithStatus(status));
+
+      await expect(
+        repository.movePlannedTraining('t1', 'g1', new Date('2026-11-08')),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        repository.restoreSkippedTraining('t1', 'g1', new Date('2026-11-08')),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.scheduledTraining.updateMany).not.toHaveBeenCalled();
+      expect(tx.scheduledTraining.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('moves a training of an ACTIVE goal', async () => {
+    const { repository, tx } = setup();
+    tx.trainingGoal.findUnique.mockResolvedValue(
+      goalWithStatus(GoalStatus.ACTIVE),
+    );
+    tx.scheduledTraining.findFirst.mockResolvedValue(null);
+
+    await repository.movePlannedTraining('t1', 'g1', new Date('2026-11-08'));
+
+    expect(tx.scheduledTraining.updateMany).toHaveBeenCalledWith({
+      where: { id: 't1', status: 'PLANNED' },
+      data: { date: new Date('2026-11-08') },
+    });
   });
 });
