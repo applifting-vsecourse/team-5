@@ -142,7 +142,7 @@ describe('trainer overview database regression', () => {
     });
   });
 
-  it('replays the migration chain and creates all eight missing foreign-key indexes', async () => {
+  it('replays the migration chain and creates all missing foreign-key indexes', async () => {
     const { rows } = await db.query<{ indexname: string }>(
       "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
     );
@@ -156,6 +156,7 @@ describe('trainer overview database regression', () => {
         'dog_discipline_disciplineId_idx',
         'training_email_notification_recipientId_idx',
         'training_email_notification_event_actorId_idx',
+        'goal_template_disciplineId_idx',
       ]),
     );
   });

@@ -196,9 +196,7 @@ export class DatabaseBackupService implements OnModuleInit, OnModuleDestroy {
     const bucket = this.config.backupS3Bucket?.trim();
     const accessKeyId = this.config.backupS3AccessKeyId?.trim();
     const secretAccessKey = this.config.backupS3SecretAccessKey?.trim();
-    const databaseUrl = (
-      this.config.databaseUrl ?? process.env.DATABASE_URL
-    )?.trim();
+    const databaseUrl = this.config.databaseUrl?.trim();
 
     if (
       !endpoint ||
