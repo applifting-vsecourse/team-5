@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import { dogsListSummaryKey, type DogListItem } from "@/lib/dogsListQueryOptions"
 import type * as ScheduleModule from "@/lib/scheduleGoalTraining"
 import { scheduleGoalTraining } from "@/lib/scheduleGoalTraining"
 
@@ -94,11 +95,13 @@ const renderWeek = (
       status: "PLANNED" | "COMPLETED" | "SKIPPED"
     }[]
   > = {},
+  dogs: DogListItem[] = [],
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
   queryClient.setQueryData(weekKeys.week(weekStart), trainings)
+  queryClient.setQueryData(dogsListSummaryKey, dogs)
   queryClient.setQueryData([...weekKeys.week(weekStart), "metrics"], {
     weeklyTarget: 6,
     weeklyPlannedSessions: 6,
@@ -564,6 +567,71 @@ describe("WeekView", () => {
       )
       const dialog = screen.getByRole("dialog", { name: "Co s tréninkem?" })
       expect(within(dialog).queryByRole("radio", { name: /Naplánovat znovu/ })).toBeNull()
+    })
+  })
+
+  describe("neglected disciplines (#95)", () => {
+    const rex: DogListItem = {
+      id: "d1",
+      name: "Rex",
+      color: 1,
+      disciplines: ["Poslušnost", "Agility", "Stopa"],
+    }
+    const notices = () => screen.queryByRole("region", { name: "Disciplíny bez tréninku" })
+    beforeEach(() => window.localStorage.clear())
+
+    it("lists the dog's disciplines without a planned or completed training this week", () => {
+      renderWeek(
+        [
+          aTraining({ goal: { id: "g1", title: "Chůze u nohy", discipline: "poslušnost" } }),
+          aTraining({
+            id: "t2",
+            status: "SKIPPED",
+            goal: { id: "g2", title: "Slalom", discipline: "Agility" },
+          }),
+        ],
+        "2026-10-19",
+        {},
+        [rex],
+      )
+      const region = notices()
+      if (!region) throw new Error("expected the notice")
+      expect(region).toHaveTextContent("Rex · Tento týden bez tréninku: Agility, Stopa")
+    })
+
+    it("hides the notice for the shown week and remembers it after reload", async () => {
+      const user = userEvent.setup()
+      const { queryClient } = renderWeek([], "2026-10-19", {}, [rex])
+      await user.click(
+        screen.getByRole("button", { name: "Skrýt upozornění pro Rex na tento týden" }),
+      )
+      expect(notices()).not.toBeInTheDocument()
+      expect(window.localStorage.getItem("trainloop.week.2026-10-19.neglected.d1")).toBe("hidden")
+      queryClient.clear()
+
+      renderWeek([], "2026-10-19", {}, [rex])
+      expect(notices()).not.toBeInTheDocument()
+    })
+
+    it("shows the notice again in another week", () => {
+      window.localStorage.setItem("trainloop.week.2026-10-12.neglected.d1", "hidden")
+      renderWeek([], "2026-10-19", {}, [rex])
+      expect(notices()).toBeInTheDocument()
+    })
+
+    it("stays silent when every discipline has a training", () => {
+      renderWeek(
+        [
+          aTraining({
+            status: "PLANNED",
+            goal: { id: "g1", title: "Chůze", discipline: "Poslušnost" },
+          }),
+        ],
+        "2026-10-19",
+        {},
+        [{ ...rex, disciplines: ["Poslušnost"] }],
+      )
+      expect(notices()).not.toBeInTheDocument()
     })
   })
 })

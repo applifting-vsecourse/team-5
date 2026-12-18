@@ -32,6 +32,7 @@ import {
   type WeekTraining,
 } from "@/features/week/api/weekQueryOptions"
 import { MoveTrainingDialog } from "@/features/week/components/MoveTrainingDialog"
+import { NeglectedDisciplinesNotice } from "@/features/week/components/NeglectedDisciplinesNotice"
 import { WeekPickerDialog } from "@/features/week/components/WeekPickerDialog"
 import { useUndoSkip } from "@/features/week/hooks/useSkipTraining"
 
@@ -343,6 +344,13 @@ export function WeekView({
           </section>
         )}
       </QueryState>
+      {query.data && (
+        <NeglectedDisciplinesNotice
+          key={weekStart}
+          weekStart={weekStart}
+          trainings={query.data}
+        />
+      )}
       <QueryState
         isLoading={query.isLoading}
         error={query.error}
