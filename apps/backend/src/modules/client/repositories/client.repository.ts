@@ -5,6 +5,7 @@ import {
   DuplicateInvitationCodeError,
   Invitation,
 } from '@/modules/client/domain/client';
+import { TrainerIntro } from '@/modules/client/domain/trainer-profile';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Injectable()
@@ -198,7 +199,7 @@ export class ClientRepository {
 
   async findInvitationByCode(code: string): Promise<
     | (Invitation & {
-        trainer: { id: string; name: string };
+        trainer: { id: string; name: string; intro: TrainerIntro };
         isExistingUser: boolean;
       })
     | null
@@ -207,7 +208,13 @@ export class ClientRepository {
       where: { code },
       include: {
         trainer: {
-          select: { id: true, name: true },
+          select: {
+            id: true,
+            name: true,
+            trainerProfile: {
+              select: { disciplines: true, bio: true },
+            },
+          },
         },
       },
     });
@@ -233,7 +240,11 @@ export class ClientRepository {
       expiresAt: inv.expiresAt,
       usedAt: inv.usedAt,
       createdAt: inv.createdAt,
-      trainer: inv.trainer,
+      trainer: {
+        id: inv.trainer.id,
+        name: inv.trainer.name,
+        intro: inv.trainer.trainerProfile ?? { disciplines: [], bio: null },
+      },
       isExistingUser,
     };
   }

@@ -30,7 +30,7 @@
     "test:ci": "node --experimental-vm-modules node_modules/jest/bin/jest.js --ci",
     "test:migration": "node test/training-hierarchy.migration.mjs",
     "test:auth": "node --test test/registration.test.mjs test/login.test.mjs test/google-oauth.test.mjs test/account-deletion.test.mjs test/reset-password.test.mjs test/account-settings.test.mjs",
-    "test:auth:postgres": "node --test test/trainer-registration.postgres.test.mjs test/account-deletion.postgres.test.mjs test/dog-access.postgres.test.mjs",
+    "test:auth:postgres": "node --test test/trainer-registration.postgres.test.mjs test/account-deletion.postgres.test.mjs test/dog-access.postgres.test.mjs test/trainer-profile.postgres.test.mjs",
     "docker:up": "docker compose up",
     "docker:up:wait": "docker compose up -d --wait",
     "docker:up-rebuild": "docker compose down; docker compose up --renew-anon-volumes --build --force-recreate be",

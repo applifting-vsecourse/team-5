@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
+import { emptyTrainerProfile, trainerProfileSchema } from "@/lib/trainerProfile"
 
 import { clientKeys } from "@/features/client/api/clientKeys"
 
@@ -11,6 +12,8 @@ export const verifyInvitationSchema = z.object({
   valid: z.boolean(),
   code: z.string(),
   trainerName: z.string(),
+  // The public invitation carries the introduction without the contact.
+  trainerProfile: trainerProfileSchema.default(emptyTrainerProfile),
   expiresAt: z.string().optional(),
   email: z.string().nullable().optional(),
   isExistingUser: z.boolean().default(false),
