@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
 
@@ -18,20 +18,32 @@ import { findNeglectedDisciplines } from "@/features/week/lib/neglectedDisciplin
 export function NeglectedDisciplinesNotice({
   weekStart,
   trainings,
+  onAllDismissed,
 }: {
   weekStart: CalendarDate
   trainings: WeekTraining[]
+  /** Focus goes here when the last notice is hidden, so it does not fall to the page. */
+  onAllDismissed: () => void
 }) {
   const dogsQuery = useQuery(dogsListQueryOptions())
   const [hiddenDogIds, setHiddenDogIds] = useState<string[]>([])
+  const dismissButtons = useRef(new Map<string, HTMLButtonElement>())
   const notices = findNeglectedDisciplines(dogsQuery.data ?? [], trainings).filter(
     ({ dog }) => !hiddenDogIds.includes(dog.id) && !isNeglectNoticeDismissed(weekStart, dog.id),
   )
+
   if (!notices.length) return null
 
   const handleDismiss = (dogId: string) => {
+    const index = notices.findIndex(({ dog }) => dog.id === dogId)
+    const neighbour = notices[index + 1] ?? notices[index - 1]
     dismissNeglectNotice(weekStart, dogId)
     setHiddenDogIds((ids) => [...ids, dogId])
+    // The pressed button disappears with its notice: keep the keyboard focus on
+    // the next notice (or the previous one) instead of losing it to the page.
+    const neighbourButton = neighbour && dismissButtons.current.get(neighbour.dog.id)
+    if (neighbourButton) neighbourButton.focus()
+    else onAllDismissed()
   }
 
   return (
@@ -55,6 +67,10 @@ export function NeglectedDisciplinesNotice({
                 size="icon"
                 className="shrink-0"
                 aria-label={`Skrýt upozornění pro ${dog.name} na tento týden`}
+                ref={(button) => {
+                  if (button) dismissButtons.current.set(dog.id, button)
+                  else dismissButtons.current.delete(dog.id)
+                }}
                 onClick={() => handleDismiss(dog.id)}
               >
                 <X />

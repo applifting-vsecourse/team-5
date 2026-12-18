@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type * as Router from "@tanstack/react-router"
-import { render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -96,6 +96,7 @@ const renderWeek = (
     }[]
   > = {},
   dogs: DogListItem[] = [],
+  today = "2026-10-21",
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -117,7 +118,7 @@ const renderWeek = (
     <QueryClientProvider client={queryClient}>
       <WeekView
         weekStart={weekStart}
-        today="2026-10-21"
+        today={today}
         onWeekChange={onWeekChange}
       />
     </QueryClientProvider>,
@@ -613,10 +614,47 @@ describe("WeekView", () => {
       expect(notices()).not.toBeInTheDocument()
     })
 
-    it("shows the notice again in another week", () => {
-      window.localStorage.setItem("trainloop.week.2026-10-12.neglected.d1", "hidden")
-      renderWeek([], "2026-10-19", {}, [rex])
+    it("shows the notice again in the next week", () => {
+      window.localStorage.setItem("trainloop.week.2026-10-19.neglected.d1", "hidden")
+      renderWeek([], "2026-10-26", {}, [rex], "2026-10-27")
       expect(notices()).toBeInTheDocument()
+    })
+
+    it("warns only in the current week, not when browsing past or future weeks", () => {
+      renderWeek([], "2026-10-12", {}, [rex])
+      expect(notices()).not.toBeInTheDocument()
+      cleanup()
+      renderWeek([], "2026-10-26", {}, [rex])
+      expect(notices()).not.toBeInTheDocument()
+    })
+
+    it("keeps the keyboard focus on the next notice, then on the week heading", async () => {
+      const user = userEvent.setup()
+      const bo: DogListItem = { ...rex, id: "d2", name: "Bo" }
+      renderWeek([], "2026-10-19", {}, [rex, bo])
+      await user.click(
+        screen.getByRole("button", { name: "Skrýt upozornění pro Rex na tento týden" }),
+      )
+      const boButton = screen.getByRole("button", {
+        name: "Skrýt upozornění pro Bo na tento týden",
+      })
+      expect(boButton).toHaveFocus()
+      await user.click(boButton)
+      expect(notices()).not.toBeInTheDocument()
+      expect(screen.getByRole("heading", { level: 1, name: "Tento týden" })).toHaveFocus()
+    })
+
+    it("still hides the notice when the browser refuses to store it", async () => {
+      const user = userEvent.setup()
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("QuotaExceededError")
+      })
+      renderWeek([], "2026-10-19", {}, [rex])
+      await user.click(
+        screen.getByRole("button", { name: "Skrýt upozornění pro Rex na tento týden" }),
+      )
+      expect(notices()).not.toBeInTheDocument()
+      setItem.mockRestore()
     })
 
     it("stays silent when every discipline has a training", () => {

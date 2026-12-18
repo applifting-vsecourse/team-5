@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Calendar, Ellipsis } from "lucide-react"
@@ -203,6 +203,8 @@ export function WeekView({
     days.includes(today) ? today : weekStart,
   )
   const [isPickerOpen, setPickerOpen] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const isCurrentWeek = days.includes(today)
   const query = useQuery(weekTrainingsQueryOptions(weekStart))
   const metrics = useQuery(weekMetricsQueryOptions(weekStart))
   const unreadQuery = useQuery(unreadRepliesOptions())
@@ -219,7 +221,13 @@ export function WeekView({
     <div className="flex flex-col gap-6">
       <header className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <h1 className="text-page font-extrabold tracking-tight">Tento týden</h1>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-page font-extrabold tracking-tight outline-none"
+          >
+            Tento týden
+          </h1>
           <Button
             variant="outline"
             size="sm"
@@ -344,11 +352,13 @@ export function WeekView({
           </section>
         )}
       </QueryState>
-      {query.data && (
+      {/* "Tento týden bez tréninku" only makes sense for the week we are in. */}
+      {isCurrentWeek && query.data && (
         <NeglectedDisciplinesNotice
           key={weekStart}
           weekStart={weekStart}
           trainings={query.data}
+          onAllDismissed={() => headingRef.current?.focus()}
         />
       )}
       <QueryState

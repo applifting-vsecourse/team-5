@@ -18,6 +18,7 @@ export function dismissNeglectNotice(weekStart: CalendarDate, dogId: string) {
   try {
     window.localStorage.setItem(key(weekStart, dogId), "hidden")
   } catch {
-    // Private mode or full storage: the notice stays hidden until reload.
+    // Private mode or full storage: the notice stays hidden only while the
+    // week stays open.
   }
 }

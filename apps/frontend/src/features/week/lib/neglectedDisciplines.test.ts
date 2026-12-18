@@ -54,6 +54,24 @@ describe("findNeglectedDisciplines", () => {
     expect(result).toEqual([])
   })
 
+  it("ignores trainings of a goal without a discipline", () => {
+    const result = findNeglectedDisciplines(
+      [dog({ disciplines: ["Agility"] })],
+      [training("d1", null, "COMPLETED"), training("d1", "  ", "COMPLETED")],
+    )
+    expect(result[0]?.disciplines).toEqual(["Agility"])
+  })
+
+  it("reports every dog on its own", () => {
+    const result = findNeglectedDisciplines(
+      [dog({ disciplines: ["Agility"] }), dog({ id: "d2", name: "Bo", disciplines: ["Agility"] })],
+      [training("d1", "Agility", "COMPLETED")],
+    )
+    expect(result.map(({ dog, disciplines }) => [dog.id, disciplines])).toEqual([
+      ["d2", ["Agility"]],
+    ])
+  })
+
   it("lists a duplicated discipline name once", () => {
     const result = findNeglectedDisciplines([dog({ disciplines: ["Stopa", "stopa"] })], [])
     expect(result[0]?.disciplines).toEqual(["Stopa"])
