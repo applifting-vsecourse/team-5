@@ -1,5 +1,9 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { Prisma, ScheduledTraining } from '@/generated/prisma/client';
+import {
+  GoalStatus,
+  Prisma,
+  ScheduledTraining,
+} from '@/generated/prisma/client';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { ScheduledTrainingRepository } from './scheduled-training.repository';
 
@@ -68,5 +72,137 @@ describe('closing a planned training', () => {
     expect(tx.trainingGoal.update).not.toHaveBeenCalled();
     expect(tx.planBlock.update).not.toHaveBeenCalled();
     expect(tx.planBlock.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('getOwnerTrainingsBetween canScheduleAgain (#351)', () => {
+  it('computes canScheduleAgain consistently for ACTIVE vs PAUSED goals', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.scheduledTraining.findMany.mockResolvedValue([
+      {
+        id: 'st-active',
+        goalId: 'g1',
+        trainingId: 'tr1',
+        dogId: 'd1',
+        createdById: 'u1',
+        date: new Date('2026-11-06'),
+        status: 'PLANNED',
+        reminderSentForDate: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        workoutLog: null,
+        dog: { id: 'd1', name: 'Rex', color: 1, isArchived: false },
+        goal: {
+          id: 'g1',
+          title: 'Active goal',
+          discipline: 'Poslušnost',
+          status: GoalStatus.ACTIVE,
+          disciplineEntity: { isArchived: false },
+          sessions: [{ id: 'tr1' }],
+        },
+        training: {
+          id: 'tr1',
+          title: 'Session 1',
+          isArchived: false,
+          steps: [],
+        },
+      },
+      {
+        id: 'st-paused',
+        goalId: 'g2',
+        trainingId: 'tr2',
+        dogId: 'd1',
+        createdById: 'u1',
+        date: new Date('2026-11-07'),
+        status: 'PLANNED',
+        reminderSentForDate: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        workoutLog: null,
+        dog: { id: 'd1', name: 'Rex', color: 1, isArchived: false },
+        goal: {
+          id: 'g2',
+          title: 'Paused goal',
+          discipline: 'Poslušnost',
+          status: GoalStatus.PAUSED,
+          disciplineEntity: { isArchived: false },
+          sessions: [{ id: 'tr2' }],
+        },
+        training: {
+          id: 'tr2',
+          title: 'Session 2',
+          isArchived: false,
+          steps: [],
+        },
+      },
+      {
+        id: 'st-archived-discipline',
+        goalId: 'g3',
+        trainingId: 'tr3',
+        dogId: 'd1',
+        createdById: 'u1',
+        date: new Date('2026-11-08'),
+        status: 'PLANNED',
+        reminderSentForDate: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        workoutLog: null,
+        dog: { id: 'd1', name: 'Rex', color: 1, isArchived: false },
+        goal: {
+          id: 'g3',
+          title: 'Archived discipline goal',
+          discipline: 'Nosework',
+          status: GoalStatus.ACTIVE,
+          disciplineEntity: { isArchived: true },
+          sessions: [{ id: 'tr3' }],
+        },
+        training: {
+          id: 'tr3',
+          title: 'Session 3',
+          isArchived: false,
+          steps: [],
+        },
+      },
+      {
+        id: 'st-archived-training',
+        goalId: 'g4',
+        trainingId: 'tr4',
+        dogId: 'd1',
+        createdById: 'u1',
+        date: new Date('2026-11-09'),
+        status: 'PLANNED',
+        reminderSentForDate: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        workoutLog: null,
+        dog: { id: 'd1', name: 'Rex', color: 1, isArchived: false },
+        goal: {
+          id: 'g4',
+          title: 'Active goal with archived training',
+          discipline: 'Poslušnost',
+          status: GoalStatus.ACTIVE,
+          disciplineEntity: { isArchived: false },
+          sessions: [],
+        },
+        training: {
+          id: 'tr4',
+          title: 'Session 4',
+          isArchived: true,
+          steps: [],
+        },
+      },
+    ] as never);
+
+    const repository = new ScheduledTrainingRepository(prisma);
+    const items = await repository.getOwnerTrainingsBetween(
+      'u1',
+      new Date('2026-11-01'),
+      new Date('2026-11-10'),
+    );
+
+    expect(items[0].canScheduleAgain).toBe(true);
+    expect(items[1].canScheduleAgain).toBe(false);
+    expect(items[2].canScheduleAgain).toBe(false);
+    expect(items[3].canScheduleAgain).toBe(false);
   });
 });

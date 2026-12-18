@@ -9,6 +9,7 @@ import {
   WorkoutLog,
   WorkoutStatus,
 } from '@/generated/prisma/client';
+import { canScheduleTrainingAgain } from '@/modules/dog/domain/hierarchy';
 import {
   ScheduledTraining,
   ScheduledTrainingDetail,
@@ -77,11 +78,13 @@ export class ScheduledTrainingRepository {
     });
     return rows.map((row) => ({
       ...row,
-      canScheduleAgain:
-        !row.dog.isArchived &&
-        row.goal.status === GoalStatus.ACTIVE &&
-        !row.goal.disciplineEntity.isArchived &&
-        !row.training.isArchived,
+      canScheduleAgain: canScheduleTrainingAgain({
+        goalId: row.goalId,
+        trainingId: row.trainingId,
+        dog: row.dog,
+        goal: row.goal,
+        training: row.training,
+      }),
       dog: {
         id: row.dog.id,
         name: row.dog.name,

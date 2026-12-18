@@ -9,6 +9,7 @@ import {
   DisciplineMembership,
   DogPlan,
   EditableGoal,
+  isGoalEditable,
   TrainingDetail,
 } from '@/modules/dog/domain/hierarchy';
 import { displayOrder } from '@/modules/dog/domain/step-order';
@@ -50,14 +51,9 @@ export async function lockEditableGoal(
     include: { dog: true, disciplineEntity: true },
   });
   if (!goal) throw new NotFoundException('Goal not found');
-  if (
-    goal.status === 'ARCHIVED' ||
-    goal.status === 'COMPLETED' ||
-    goal.dog.isArchived ||
-    goal.disciplineEntity.isArchived
-  ) {
+  if (!isGoalEditable(goal)) {
     throw new ConflictException(
-      'The goal or its parent is archived or completed',
+      'The goal or its parent is not active and cannot be edited',
     );
   }
   return goal;
