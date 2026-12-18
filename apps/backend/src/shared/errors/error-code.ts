@@ -32,14 +32,22 @@ const STATUS_TO_ERROR_CODE: Partial<Record<number, ErrorCode>> = {
   [HttpStatus.SERVICE_UNAVAILABLE]: ErrorCode.SERVICE_UNAVAILABLE,
 };
 
+// A domain code thrown by our own code (e.g. TRAINING_ALREADY_PLANNED). Anything
+// else in `code` (free text, a library's lowercase code) is not part of the
+// contract and falls back to the status mapping.
+const CUSTOM_CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
+
 export function resolveErrorCode(
   statusCode: number,
   body?: Record<string, unknown>,
 ): string {
-  if (typeof body?.code === 'string' && body.code.trim().length > 0) {
-    return body.code.trim();
+  const customCode = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (CUSTOM_CODE.test(customCode)) {
+    return customCode;
   }
-  // Nest ValidationPipe produces a 400 BadRequestException with an array of constraint messages.
+  // Nest ValidationPipe produces a 400 BadRequestException with an array of
+  // constraint messages. The pipes are configured per controller, so the code
+  // is recognised here rather than set in each pipe's exceptionFactory.
   if (statusCode === HttpStatus.BAD_REQUEST && Array.isArray(body?.message)) {
     return ErrorCode.VALIDATION_ERROR;
   }

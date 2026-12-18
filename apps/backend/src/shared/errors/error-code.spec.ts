@@ -58,6 +58,14 @@ describe('resolveErrorCode (#365)', () => {
     ).toBe(ErrorCode.CONFLICT);
   });
 
+  it('ignores a custom code that is not an UPPER_SNAKE_CASE identifier', () => {
+    for (const code of ['already planned', 'econnrefused', 'A'.repeat(80)]) {
+      expect(resolveErrorCode(HttpStatus.CONFLICT, { code })).toBe(
+        ErrorCode.CONFLICT,
+      );
+    }
+  });
+
   it('falls back to HTTP_ERROR for unmapped status codes', () => {
     expect(resolveErrorCode(418)).toBe(ErrorCode.HTTP_ERROR);
   });

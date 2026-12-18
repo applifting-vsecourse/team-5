@@ -68,7 +68,10 @@ export class MonitoringExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    if (isHttpException) {
+    // A deliberate 502/503 carries a message written for the user (e.g. a
+    // failed invitation e-mail); a 500 never does, so it is masked like an
+    // unhandled error.
+    if (isHttpException && statusCode !== HttpStatus.INTERNAL_SERVER_ERROR) {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'string') {
         response.status(statusCode).json({

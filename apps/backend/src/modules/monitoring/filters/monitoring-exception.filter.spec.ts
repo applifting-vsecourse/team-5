@@ -2,6 +2,7 @@ import { MonitoringService } from '@/modules/monitoring/services/monitoring.serv
 import { ErrorCode } from '@/shared/errors/error-code';
 import {
   ArgumentsHost,
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -173,10 +174,30 @@ describe('MonitoringExceptionFilter', () => {
       }),
     );
     expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      code: ErrorCode.INTERNAL_ERROR,
+      message: 'Internal server error',
+    });
+  });
+
+  it('keeps the user-facing message of a deliberate 502', async () => {
+    const monitoringService = mock<MonitoringService>();
+    const filter = new MonitoringExceptionFilter(monitoringService);
+    const { host, status, json } = createHost();
+
+    await filter.catch(
+      new BadGatewayException('Odeslání e-mailu se nezdařilo.'),
+      host,
+    );
+
+    expect(monitoringService.recordBackendError).toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(502);
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({
-        statusCode: 500,
-        code: ErrorCode.INTERNAL_ERROR,
+        statusCode: 502,
+        code: ErrorCode.BAD_GATEWAY,
+        message: 'Odeslání e-mailu se nezdařilo.',
       }),
     );
   });
