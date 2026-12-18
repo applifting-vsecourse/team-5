@@ -33,14 +33,16 @@ describe('TrainerProfileService', () => {
       bio: null,
       contact: '777 123 456',
     });
-    expect(repository.save).toHaveBeenCalledWith('t1', expect.anything());
+    expect(repository.save).toHaveBeenCalledWith('t1', {
+      disciplines: ['Agility'],
+      bio: null,
+      contact: '777 123 456',
+    });
   });
 
   it('shows the profile to a connected handler and to the trainer', async () => {
     const { service } = setup();
-    await expect(service.getProfileFor(client, 't1')).resolves.toEqual(
-      profile,
-    );
+    await expect(service.getProfileFor(client, 't1')).resolves.toEqual(profile);
     await expect(service.getProfileFor(trainer, 't1')).resolves.toEqual(
       profile,
     );

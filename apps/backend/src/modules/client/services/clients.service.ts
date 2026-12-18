@@ -1,4 +1,3 @@
-import { TrainerProfile } from '@/modules/client/domain/trainer-profile';
 import { randomInt } from 'node:crypto';
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
@@ -8,6 +7,7 @@ import {
   DuplicateInvitationCodeError,
   Invitation,
 } from '@/modules/client/domain/client';
+import { TrainerIntro } from '@/modules/client/domain/trainer-profile';
 import { ClientRepository } from '@/modules/client/repositories/client.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import { Config } from '@/shared/config/config.service';
@@ -168,7 +168,7 @@ export class ClientsService {
     valid: boolean;
     code: string;
     trainerName: string;
-    trainerProfile: TrainerProfile;
+    trainerProfile: TrainerIntro;
     expiresAt: Date;
     email?: string | null;
     isExistingUser: boolean;
@@ -182,7 +182,7 @@ export class ClientsService {
       valid: true,
       code: inv.code,
       trainerName: inv.trainer.name,
-      trainerProfile: inv.trainer.profile,
+      trainerProfile: inv.trainer.intro,
       expiresAt: inv.expiresAt,
       email: inv.email,
       isExistingUser: inv.isExistingUser,

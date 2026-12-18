@@ -37,11 +37,17 @@ export function TrainerProfileForm() {
     defaultValues: toTrainerProfileFormValues(emptyTrainerProfile),
   })
   const bio = useWatch({ control: form.control, name: "bio" })
+  // The server trims the introduction, so the counter does too.
+  const bioLength = bio.trim().length
+  const { isDirty } = form.formState
 
+  // A background refetch must not throw away what the trainer is typing.
   useEffect(() => {
-    if (query.data) form.reset(toTrainerProfileFormValues(query.data))
-  }, [query.data, form])
+    if (query.data && !isDirty) form.reset(toTrainerProfileFormValues(query.data))
+  }, [query.data, form, isDirty])
 
+  // On failure the hook has already toasted; a 400 on a field is also shown
+  // next to that field (same as the other forms).
   const handleSubmit = async (values: TrainerProfileFormValues) => {
     try {
       form.reset(toTrainerProfileFormValues(await update.mutateAsync(values)))
@@ -111,10 +117,10 @@ export function TrainerProfileForm() {
                   </FormControl>
                   <FormDescription
                     className={
-                      bio.length > TRAINER_PROFILE_LIMITS.bio ? "text-destructive" : undefined
+                      bioLength > TRAINER_PROFILE_LIMITS.bio ? "text-destructive" : undefined
                     }
                   >
-                    {bio.length} / {TRAINER_PROFILE_LIMITS.bio} znaků
+                    {bioLength} / {TRAINER_PROFILE_LIMITS.bio} znaků
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -133,7 +139,7 @@ export function TrainerProfileForm() {
                     />
                   </FormControl>
                   <FormDescription>
-                    Uvidí ho i každý, komu se dostane odkaz na tvou pozvánku.
+                    V pozvánce se nezobrazuje, uvidí ho jen psovodi, se kterými spolupracuješ.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

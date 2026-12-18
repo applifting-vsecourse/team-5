@@ -12,6 +12,7 @@ export const verifyInvitationSchema = z.object({
   valid: z.boolean(),
   code: z.string(),
   trainerName: z.string(),
+  // The public invitation carries the introduction without the contact.
   trainerProfile: trainerProfileSchema.default(emptyTrainerProfile),
   expiresAt: z.string().optional(),
   email: z.string().nullable().optional(),

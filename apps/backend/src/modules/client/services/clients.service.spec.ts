@@ -193,7 +193,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
-        profile: { disciplines: [], bio: null, contact: null },
+        intro: { disciplines: ['Agility'], bio: 'Ahoj' },
       },
       isExistingUser: false,
     });
@@ -202,9 +202,8 @@ describe('ClientsService', () => {
     expect(result.valid).toBe(true);
     expect(result.trainerName).toBe('Veronika');
     expect(result.trainerProfile).toEqual({
-      disciplines: [],
-      bio: null,
-      contact: null,
+      disciplines: ['Agility'],
+      bio: 'Ahoj',
     });
     expect(result.email).toBe('klient@example.com');
     expect(result.isExistingUser).toBe(false);
@@ -221,7 +220,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
-        profile: { disciplines: [], bio: null, contact: null },
+        intro: { disciplines: [], bio: null },
       },
       isExistingUser: false,
     });
@@ -249,7 +248,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
-        profile: { disciplines: [], bio: null, contact: null },
+        intro: { disciplines: [], bio: null },
       },
       isExistingUser: true,
     });
@@ -307,7 +306,7 @@ describe('ClientsService', () => {
       trainer: {
         id: 'trainer-1',
         name: 'Veronika',
-        profile: { disciplines: [], bio: null, contact: null },
+        intro: { disciplines: [], bio: null },
       },
       isExistingUser: true,
     });

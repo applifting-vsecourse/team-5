@@ -1,7 +1,3 @@
-import {
-  emptyTrainerProfile,
-  TrainerProfile,
-} from '@/modules/client/domain/trainer-profile';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import {
@@ -9,6 +5,7 @@ import {
   DuplicateInvitationCodeError,
   Invitation,
 } from '@/modules/client/domain/client';
+import { TrainerIntro } from '@/modules/client/domain/trainer-profile';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Injectable()
@@ -202,7 +199,7 @@ export class ClientRepository {
 
   async findInvitationByCode(code: string): Promise<
     | (Invitation & {
-        trainer: { id: string; name: string; profile: TrainerProfile };
+        trainer: { id: string; name: string; intro: TrainerIntro };
         isExistingUser: boolean;
       })
     | null
@@ -215,7 +212,7 @@ export class ClientRepository {
             id: true,
             name: true,
             trainerProfile: {
-              select: { disciplines: true, bio: true, contact: true },
+              select: { disciplines: true, bio: true },
             },
           },
         },
@@ -246,7 +243,7 @@ export class ClientRepository {
       trainer: {
         id: inv.trainer.id,
         name: inv.trainer.name,
-        profile: inv.trainer.trainerProfile ?? emptyTrainerProfile(),
+        intro: inv.trainer.trainerProfile ?? { disciplines: [], bio: null },
       },
       isExistingUser,
     };

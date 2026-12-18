@@ -1,5 +1,6 @@
 import {
   TRAINER_PROFILE_LIMITS,
+  TrainerIntro,
   TrainerProfile,
 } from '@/modules/client/domain/trainer-profile';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -10,7 +11,6 @@ import {
   IsOptional,
   IsString,
   MaxLength,
-  ValidateIf,
 } from 'class-validator';
 
 const trimmed = ({ value }: { value: unknown }) =>
@@ -44,7 +44,6 @@ export class UpdateTrainerProfileDto {
   })
   @IsOptional()
   @Transform(trimmed)
-  @ValidateIf((_, value) => value !== null)
   @IsString()
   @MaxLength(TRAINER_PROFILE_LIMITS.bio)
   bio?: string | null;
@@ -53,23 +52,29 @@ export class UpdateTrainerProfileDto {
     type: String,
     nullable: true,
     maxLength: TRAINER_PROFILE_LIMITS.contact,
-    description: 'Free-form contact such as phone, e-mail or web; blank clears it',
+    description:
+      'Free-form contact such as phone, e-mail or web; blank clears it',
   })
   @IsOptional()
   @Transform(trimmed)
-  @ValidateIf((_, value) => value !== null)
   @IsString()
   @MaxLength(TRAINER_PROFILE_LIMITS.contact)
   contact?: string | null;
 }
 
-export class TrainerProfileResponseDto {
+export class TrainerIntroResponseDto {
   @ApiProperty({ type: [String] })
   disciplines!: string[];
 
   @ApiProperty({ type: String, nullable: true })
   bio!: string | null;
 
+  static fromDomain(intro: TrainerIntro): TrainerIntroResponseDto {
+    return { disciplines: intro.disciplines, bio: intro.bio };
+  }
+}
+
+export class TrainerProfileResponseDto extends TrainerIntroResponseDto {
   @ApiProperty({ type: String, nullable: true })
   contact!: string | null;
 

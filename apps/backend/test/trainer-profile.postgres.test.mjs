@@ -19,13 +19,12 @@ if (!connectionString)
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
-const profiles = new TrainerProfileService(new TrainerProfileRepository(prisma));
-// Verification needs only the repository; e-mail and config stay unused.
-const clients = new ClientsService(
-  new ClientRepository(prisma),
-  undefined,
-  undefined,
+const profiles = new TrainerProfileService(
+  new TrainerProfileRepository(prisma),
 );
+// Verification needs only the repository; e-mail and config stay unused.
+const clientRepository = new ClientRepository(prisma);
+const clients = new ClientsService(clientRepository, undefined, undefined);
 
 const userIds = [];
 async function createUser(role) {
@@ -48,13 +47,21 @@ async function createUser(role) {
 const status = (error) => error?.getStatus?.();
 const empty = { disciplines: [], bio: null, contact: null };
 
+const savedProfile = {
+  disciplines: ['Poslušnost', 'Nosework'],
+  bio: 'a'.repeat(300),
+  contact: 'trener@example.com',
+};
+
 let trainer;
+let otherTrainer;
 let connectedClient;
 let dogOwner;
 let stranger;
 
 before(async () => {
   trainer = await createUser('trainer');
+  otherTrainer = await createUser('trainer');
   connectedClient = await createUser('user');
   dogOwner = await createUser('user');
   stranger = await createUser('user');
@@ -88,11 +95,7 @@ test('saving twice updates one row with normalized values', async () => {
     bio: 'a'.repeat(300),
     contact: ' trener@example.com ',
   });
-  assert.deepEqual(saved, {
-    disciplines: ['Poslušnost', 'Nosework'],
-    bio: 'a'.repeat(300),
-    contact: 'trener@example.com',
-  });
+  assert.deepEqual(saved, savedProfile);
   assert.equal(
     await prisma.trainerProfile.count({ where: { userId: trainer.id } }),
     1,
@@ -109,19 +112,42 @@ test('the database refuses an introduction over 300 characters', async () => {
 });
 
 test('connected and dog-sharing handlers see the profile, others get 404', async () => {
-  const expected = await profiles.getOwnProfile(trainer);
   assert.deepEqual(
     await profiles.getProfileFor(connectedClient, trainer.id),
-    expected,
+    savedProfile,
   );
-  assert.deepEqual(await profiles.getProfileFor(dogOwner, trainer.id), expected);
+  assert.deepEqual(
+    await profiles.getProfileFor(dogOwner, trainer.id),
+    savedProfile,
+  );
+  for (const viewer of [stranger, otherTrainer]) {
+    await assert.rejects(
+      profiles.getProfileFor(viewer, trainer.id),
+      (error) => status(error) === 404,
+    );
+  }
+});
+
+test('ending the cooperation hides the profile again', async () => {
+  const leaving = await createUser('user');
+  await prisma.clientConnection.create({
+    data: { trainerId: trainer.id, clientId: leaving.id },
+  });
+  assert.deepEqual(
+    await profiles.getProfileFor(leaving, trainer.id),
+    savedProfile,
+  );
+  assert.equal(
+    await clientRepository.endCollaboration(leaving.id, trainer.id),
+    true,
+  );
   await assert.rejects(
-    profiles.getProfileFor(stranger, trainer.id),
+    profiles.getProfileFor(leaving, trainer.id),
     (error) => status(error) === 404,
   );
 });
 
-test('invitation verification carries the trainer profile', async () => {
+test('invitation verification carries the introduction without the contact', async () => {
   const code = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
   await prisma.invitation.create({
     data: {
@@ -131,10 +157,10 @@ test('invitation verification carries the trainer profile', async () => {
     },
   });
   const verified = await clients.verifyInvitation(code);
-  assert.deepEqual(
-    verified.trainerProfile,
-    await profiles.getOwnProfile(trainer),
-  );
+  assert.deepEqual(verified.trainerProfile, {
+    disciplines: savedProfile.disciplines,
+    bio: savedProfile.bio,
+  });
 });
 
 test('deleting the trainer account removes the profile', async () => {

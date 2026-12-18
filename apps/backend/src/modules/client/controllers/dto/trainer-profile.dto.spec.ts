@@ -35,9 +35,9 @@ describe('UpdateTrainerProfileDto', () => {
     await expect(
       errorsOf({ disciplines: Array.from({ length: 11 }, (_, i) => `D${i}`) }),
     ).resolves.toEqual(['disciplines']);
-    await expect(errorsOf({ disciplines: ['a'.repeat(61)] })).resolves.toEqual(
-      ['disciplines'],
-    );
+    await expect(errorsOf({ disciplines: ['a'.repeat(61)] })).resolves.toEqual([
+      'disciplines',
+    ]);
     await expect(errorsOf({ disciplines: [1] })).resolves.toEqual([
       'disciplines',
     ]);
