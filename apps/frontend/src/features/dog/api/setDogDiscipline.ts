@@ -2,14 +2,14 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
-export const setDisciplineInputSchema = z.object({
+const setDisciplineInputSchema = z.object({
   name: z.string().trim().min(1).max(60),
   isArchived: z.boolean().optional(),
 })
 
 export type SetDisciplineInput = z.infer<typeof setDisciplineInputSchema>
 
-export const disciplineMembershipSchema = z.object({
+const disciplineMembershipSchema = z.object({
   id: z.string(),
   dogId: z.string(),
   disciplineId: z.string(),

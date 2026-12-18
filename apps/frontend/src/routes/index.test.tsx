@@ -38,11 +38,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   }
 })
 
-// Mock Header
-vi.mock("@/components/Header/Header", () => ({
-  Header: () => <header data-testid="header">TrainLoop</header>,
-}))
-
 // Mock Seo
 vi.mock("@/components/Seo", () => ({
   Seo: () => null,

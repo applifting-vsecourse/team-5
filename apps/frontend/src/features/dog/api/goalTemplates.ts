@@ -6,7 +6,7 @@ import { dogKeys } from "@/lib/dogKeys"
 
 import { dogGoalSchema, type DogGoal } from "./dogSchemas"
 
-export const goalTemplateSchema = z.object({
+const goalTemplateSchema = z.object({
   id: z.string(),
   title: z.string(),
   discipline: z.string(),
@@ -27,7 +27,7 @@ const templateStepSchema = z.object({
   criterion: z.string().nullable(),
 })
 
-export const goalTemplateContentSchema = z.object({
+const goalTemplateContentSchema = z.object({
   version: z.literal(1),
   principle: z.string().nullable(),
   criterion: z.string().nullable(),
@@ -41,7 +41,7 @@ export const goalTemplateContentSchema = z.object({
   ),
 })
 
-export const goalTemplateDetailSchema = goalTemplateSchema.extend({
+const goalTemplateDetailSchema = goalTemplateSchema.extend({
   content: goalTemplateContentSchema,
 })
 
@@ -69,12 +69,12 @@ export function sameDiscipline(left: string, right: string): boolean {
   return sameLabel(left, right)
 }
 
-export async function listOwnGoalTemplates(): Promise<GoalTemplateSummary[]> {
+async function listOwnGoalTemplates(): Promise<GoalTemplateSummary[]> {
   const json = await api.get("goal-templates").json()
   return goalTemplateListSchema.parse(json)
 }
 
-export async function getGoalTemplate(templateId: string): Promise<GoalTemplateDetail> {
+async function getGoalTemplate(templateId: string): Promise<GoalTemplateDetail> {
   const json = await api.get(`goal-templates/${templateId}`).json()
   return goalTemplateDetailSchema.parse(json)
 }
@@ -97,7 +97,7 @@ export async function deleteGoalTemplate(templateId: string): Promise<void> {
   await api.delete(`goal-templates/${templateId}`)
 }
 
-export async function listDogGoalTemplates(dogId: string): Promise<GoalTemplateSummary[]> {
+async function listDogGoalTemplates(dogId: string): Promise<GoalTemplateSummary[]> {
   const json = await api.get(`dogs/${dogId}/goal-templates`).json()
   return goalTemplateListSchema.parse(json)
 }

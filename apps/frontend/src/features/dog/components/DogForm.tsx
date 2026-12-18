@@ -35,7 +35,6 @@ export const DOG_COLORS = [
 ] as const
 
 export const DEFAULT_DISCIPLINES = ["Canicross", "Nosework", "Poslušnost"] as const
-export const AVAILABLE_DISCIPLINES = DEFAULT_DISCIPLINES
 
 const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
 
