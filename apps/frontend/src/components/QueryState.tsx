@@ -95,7 +95,7 @@ type ListSkeletonProps = {
 }
 
 /** Neutral skeleton rows shaped like StripCard list items. */
-export function ListSkeleton({ rows = 3, className }: ListSkeletonProps) {
+function ListSkeleton({ rows = 3, className }: ListSkeletonProps) {
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {Array.from({ length: rows }).map((_, i) => (

@@ -4,7 +4,7 @@ import { z } from "zod"
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
 
-export const accessibleDogSchema = z.object({
+const accessibleDogSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.number(),

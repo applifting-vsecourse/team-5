@@ -1,29 +1,27 @@
 import { z } from "zod"
 
-export const focusLevelSchema = z.enum(["YES", "PARTIALLY", "NO"])
+const focusLevelSchema = z.enum(["YES", "PARTIALLY", "NO"])
 export type FocusLevel = z.infer<typeof focusLevelSchema>
 
-export const mistakeLevelSchema = z.enum(["YES", "PARTIALLY", "NO"])
+const mistakeLevelSchema = z.enum(["YES", "PARTIALLY", "NO"])
 export type MistakeLevel = z.infer<typeof mistakeLevelSchema>
 
-export const sleepQualitySchema = z.enum(["GOOD", "POOR"])
+const sleepQualitySchema = z.enum(["GOOD", "POOR"])
 export type SleepQuality = z.infer<typeof sleepQualitySchema>
 
-export const trainingEnvironmentSchema = z.enum(["HOME", "OUTDOORS", "TRAINING_GROUND"])
+const trainingEnvironmentSchema = z.enum(["HOME", "OUTDOORS", "TRAINING_GROUND"])
 export type TrainingEnvironment = z.infer<typeof trainingEnvironmentSchema>
 
-export const completeTrainingInputSchema = z.object({
-  mistakeDetails: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
-  successRate: z.number().int().min(0).max(100).optional(),
-  focus: focusLevelSchema.optional(),
-  repeatedMistakes: mistakeLevelSchema.optional(),
-  sleepQuality: sleepQualitySchema.optional(),
-  environment: trainingEnvironmentSchema.optional(),
-  note: z.string().max(2000).optional(),
-  videoUrl: z.string().trim().url().max(500).optional(),
-})
-
-export type CompleteTrainingInput = z.infer<typeof completeTrainingInputSchema>
+export type CompleteTrainingInput = {
+  mistakeDetails?: string[]
+  successRate?: number
+  focus?: FocusLevel
+  repeatedMistakes?: MistakeLevel
+  sleepQuality?: SleepQuality
+  environment?: TrainingEnvironment
+  note?: string
+  videoUrl?: string
+}
 
 export const completedActivitySchema = z.object({
   mistakeDetails: z.array(z.string()).optional(),
@@ -45,7 +43,7 @@ export const completedActivitySchema = z.object({
 
 export type CompletedActivity = z.infer<typeof completedActivitySchema>
 
-export const trainingDetailExerciseSchema = z.object({
+const trainingDetailExerciseSchema = z.object({
   id: z.string(),
   position: z.number(),
   title: z.string(),

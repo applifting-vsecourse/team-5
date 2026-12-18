@@ -1,4 +1,4 @@
-export const OAUTH_CANCELLED_MESSAGE = "Přihlášení přes Google bylo zrušeno."
+const OAUTH_CANCELLED_MESSAGE = "Přihlášení přes Google bylo zrušeno."
 export const OAUTH_FAILED_MESSAGE = "Přihlášení přes Google se nezdařilo. Zkuste to prosím znovu."
 
 export function oauthErrorMessage(code?: string): string {

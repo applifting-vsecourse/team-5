@@ -7,7 +7,7 @@ import { dogKeys } from "@/lib/dogKeys"
 
 import { clientKeys } from "@/features/client/api/clientKeys"
 
-export const verifyInvitationSchema = z.object({
+const verifyInvitationSchema = z.object({
   valid: z.boolean(),
   code: z.string(),
   trainerName: z.string(),

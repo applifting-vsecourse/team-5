@@ -41,42 +41,6 @@
         "buildSecurityHeadersOptions": {}
       }
     },
-    "apps/frontend/src/components/Header/Header.tsx": {
-      "files": {
-        "apps/frontend/src/components/Header/Header.tsx": {}
-      }
-    },
-    "apps/frontend/src/components/Header/HeaderNav.tsx": {
-      "files": {
-        "apps/frontend/src/components/Header/HeaderNav.tsx": {}
-      }
-    },
-    "apps/frontend/src/components/Header/HeaderNavLink.tsx": {
-      "files": {
-        "apps/frontend/src/components/Header/HeaderNavLink.tsx": {}
-      }
-    },
-    "apps/frontend/src/components/PesAvatar.tsx": {
-      "exports": {
-        "DOG_COLOR_CLASSES": {},
-        "DOG_RING_CLASSES": {}
-      }
-    },
-    "apps/frontend/src/components/QueryState.tsx": {
-      "exports": {
-        "ListSkeleton": {}
-      }
-    },
-    "apps/frontend/src/components/StatusChip.tsx": {
-      "exports": {
-        "statusChipVariants": {}
-      }
-    },
-    "apps/frontend/src/components/UnreadReplies.tsx": {
-      "exports": {
-        "UnreadBadge": {}
-      }
-    },
     "apps/frontend/src/components/ui/alert-dialog.tsx": {
       "exports": {
         "AlertDialogOverlay": {},
@@ -98,11 +62,6 @@
     "apps/frontend/src/components/ui/calendar.tsx": {
       "exports": {
         "CalendarDayButton": {}
-      }
-    },
-    "apps/frontend/src/components/ui/card.tsx": {
-      "files": {
-        "apps/frontend/src/components/ui/card.tsx": {}
       }
     },
     "apps/frontend/src/components/ui/dialog.tsx": {
@@ -145,180 +104,9 @@
         "SelectSeparator": {}
       }
     },
-    "apps/frontend/src/components/ui/separator.tsx": {
-      "files": {
-        "apps/frontend/src/components/ui/separator.tsx": {}
-      }
-    },
     "apps/frontend/src/components/ui/toggle.tsx": {
       "exports": {
         "Toggle": {}
-      }
-    },
-    "apps/frontend/src/features/auth/api/onboardingQueryOptions.ts": {
-      "exports": {
-        "onboardingKeys": {},
-        "onboardingSchema": {},
-        "onboardingStepIdSchema": {}
-      }
-    },
-    "apps/frontend/src/features/auth/lib/oauth-error.ts": {
-      "exports": {
-        "OAUTH_CANCELLED_MESSAGE": {}
-      }
-    },
-    "apps/frontend/src/features/auth/lib/onboarding-steps.ts": {
-      "exports": {
-        "ONBOARDING_CHAIN": {}
-      }
-    },
-    "apps/frontend/src/features/auth/lib/sign-in-error.ts": {
-      "exports": {
-        "INVALID_CREDENTIALS_MESSAGE": {}
-      }
-    },
-    "apps/frontend/src/features/client/api/clientSchemas.ts": {
-      "exports": {
-        "clientDogSchema": {}
-      }
-    },
-    "apps/frontend/src/features/client/api/invitationApi.ts": {
-      "exports": {
-        "verifyInvitationSchema": {}
-      }
-    },
-    "apps/frontend/src/features/client/components/ClientDogCard.tsx": {
-      "files": {
-        "apps/frontend/src/features/client/components/ClientDogCard.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/client/components/CopyInviteLinkButton.tsx": {
-      "exports": {
-        "inviteLinkFor": {}
-      }
-    },
-    "apps/frontend/src/features/client/components/UnusedInvitations.tsx": {
-      "files": {
-        "apps/frontend/src/features/client/components/UnusedInvitations.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/api/dogSchemas.ts": {
-      "exports": {
-        "dogActivitySchema": {},
-        "dogColorSchema": {},
-        "dogMetricsSchema": {},
-        "plannedTrainingSchema": {}
-      }
-    },
-    "apps/frontend/src/features/dog/api/goalTemplates.ts": {
-      "exports": {
-        "getGoalTemplate": {},
-        "goalTemplateContentSchema": {},
-        "goalTemplateDetailSchema": {},
-        "goalTemplateSchema": {},
-        "listDogGoalTemplates": {},
-        "listOwnGoalTemplates": {}
-      }
-    },
-    "apps/frontend/src/features/dog/api/setDogDiscipline.ts": {
-      "exports": {
-        "disciplineMembershipSchema": {},
-        "setDisciplineInputSchema": {}
-      }
-    },
-    "apps/frontend/src/features/dog/api/trainingEditor.ts": {
-      "exports": {
-        "planGoalSchema": {},
-        "planSchema": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/CreateDogDialog.tsx": {
-      "exports": {
-        "AVAILABLE_DISCIPLINES": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/ExerciseDialog.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/ExerciseDialog.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/GoalSessionRow.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/GoalSessionRow.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/PesAvatar.tsx": {
-      "exports": {
-        "DOG_COLOR_CLASSES": {},
-        "DOG_RING_CLASSES": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/TrainingConversationDialog.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/TrainingConversationDialog.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/training/api/trainingSchemas.ts": {
-      "exports": {
-        "completeTrainingInputSchema": {},
-        "focusLevelSchema": {},
-        "mistakeLevelSchema": {},
-        "sleepQualitySchema": {},
-        "trainingDetailExerciseSchema": {},
-        "trainingEnvironmentSchema": {}
-      }
-    },
-    "apps/frontend/src/features/week/components/SkipTrainingDialog.tsx": {
-      "files": {
-        "apps/frontend/src/features/week/components/SkipTrainingDialog.tsx": {}
-      }
-    },
-    "apps/frontend/src/lib/api-errors.ts": {
-      "exports": {
-        "apiErrorText": {}
-      }
-    },
-    "apps/frontend/src/lib/date.ts": {
-      "files": {
-        "apps/frontend/src/lib/date.ts": {}
-      }
-    },
-    "apps/frontend/src/lib/dogColors.ts": {
-      "exports": {
-        "dogRingClass": {}
-      }
-    },
-    "apps/frontend/src/lib/dogMetrics.ts": {
-      "exports": {
-        "dogMetricsSchema": {}
-      }
-    },
-    "apps/frontend/src/lib/dogPhoto.ts": {
-      "exports": {
-        "ALLOWED_PHOTO_EXTENSIONS": {},
-        "ALLOWED_PHOTO_MIME_TYPES": {},
-        "MAX_PHOTO_BYTES": {}
-      }
-    },
-    "apps/frontend/src/lib/history.ts": {
-      "exports": {
-        "accessibleDogSchema": {}
-      }
-    },
-    "apps/frontend/src/lib/trainerNotes.ts": {
-      "exports": {
-        "createTrainerNote": {},
-        "deleteTrainerNote": {},
-        "trainerNoteDogSchema": {},
-        "trainerNoteKeys": {},
-        "trainerNoteSchema": {},
-        "trainerNotesSchema": {},
-        "updateTrainerNote": {}
-      }
-    },
-    "apps/frontend/src/lib/weekTrainings.ts": {
-      "exports": {
-        "weekTrainingSchema": {}
       }
     }
   }

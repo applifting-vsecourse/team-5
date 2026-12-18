@@ -20,4 +20,3 @@ export const DOG_RING_CLASSES: Record<number, string> = {
 }
 
 export const dogColorClass = (color: number): string => DOG_COLOR_CLASSES[color] ?? "bg-dog-1"
-export const dogRingClass = (color: number): string => DOG_RING_CLASSES[color] ?? "ring-dog-1"

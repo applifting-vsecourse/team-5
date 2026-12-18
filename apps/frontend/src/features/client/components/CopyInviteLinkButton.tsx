@@ -10,7 +10,7 @@ type CopyInviteLinkButtonProps = {
   isCompact?: boolean
 }
 
-export const inviteLinkFor = (code: string) =>
+const inviteLinkFor = (code: string) =>
   `${window.location.origin}${ROUTES.invite}?code=${encodeURIComponent(code)}`
 
 // Copies the link with the code, for the trainer to send in a chat (#58).

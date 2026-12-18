@@ -4,8 +4,6 @@ import { DOG_COLOR_CLASSES, DOG_RING_CLASSES } from "@/lib/dogColors"
 import { resolvePhotoUrl } from "@/lib/dogPhoto"
 import { cn } from "@/lib/utils"
 
-export { DOG_COLOR_CLASSES, DOG_RING_CLASSES }
-
 const SIZE_CLASSES = {
   sm: "size-8 text-xs",
   md: "size-10 text-sm",

@@ -15,7 +15,6 @@ import type { Dog } from "@/features/dog/api/dogSchemas"
 import { useCreateDog } from "@/features/dog/hooks/useCreateDog"
 
 import {
-  AVAILABLE_DISCIPLINES,
   DEFAULT_DISCIPLINES,
   DOG_COLORS,
   DogForm,
@@ -23,7 +22,7 @@ import {
   type DogFormSubmitValues,
 } from "./DogForm"
 
-export { AVAILABLE_DISCIPLINES, DEFAULT_DISCIPLINES, DOG_COLORS, getFirstUnusedColor }
+export { DEFAULT_DISCIPLINES, DOG_COLORS, getFirstUnusedColor }
 
 type CreateDogDialogProps = {
   existingDogs?: Dog[]

@@ -46,7 +46,7 @@ export function apiErrorMessages(error: unknown): string[] {
 // A DTO message written for users is Czech; class-validator defaults are not.
 const isCzech = (text: string) => /[áčďéěíňóřšťúůýž]/i.test(text)
 
-export function apiErrorText(
+function apiErrorText(
   error: unknown,
   fallback: string,
   messages: ApiErrorOptions["messages"] = {},

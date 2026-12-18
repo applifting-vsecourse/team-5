@@ -7,20 +7,20 @@ import { toastApiError } from "@/lib/api-errors"
 
 export const GENERAL_NOTE_TARGET = "__general__"
 
-export const trainerNoteKeys = {
+const trainerNoteKeys = {
   all: ["trainer-notes"] as const,
   client: (clientId: string) => [...trainerNoteKeys.all, clientId] as const,
   dog: (clientId: string, dogId: string) =>
     [...trainerNoteKeys.client(clientId), { dogId }] as const,
 }
 
-export const trainerNoteDogSchema = z.object({
+const trainerNoteDogSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.number().int().min(1).max(6),
 })
 
-export const trainerNoteSchema = z.object({
+const trainerNoteSchema = z.object({
   id: z.string(),
   clientId: z.string(),
   dogId: z.string().nullable(),
@@ -33,7 +33,7 @@ export const trainerNoteSchema = z.object({
   updatedAt: z.coerce.date(),
 })
 
-export const trainerNotesSchema = z.array(trainerNoteSchema)
+const trainerNotesSchema = z.array(trainerNoteSchema)
 
 export const trainerNoteFormSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Zadejte datum ve formátu RRRR-MM-DD"),
@@ -62,7 +62,7 @@ export function trainerNotesQueryOptions(clientId: string, dogId?: string) {
 const normalizeDogId = (dogId: string): string | null =>
   !dogId || dogId === GENERAL_NOTE_TARGET ? null : dogId
 
-export async function createTrainerNote(
+async function createTrainerNote(
   clientId: string,
   values: TrainerNoteFormValues,
 ): Promise<TrainerNote> {
@@ -79,7 +79,7 @@ export async function createTrainerNote(
   return trainerNoteSchema.parse(json)
 }
 
-export async function updateTrainerNote(
+async function updateTrainerNote(
   noteId: string,
   values: Partial<TrainerNoteFormValues> & { isPinned?: boolean },
 ): Promise<TrainerNote> {
@@ -94,7 +94,7 @@ export async function updateTrainerNote(
   return trainerNoteSchema.parse(json)
 }
 
-export async function deleteTrainerNote(noteId: string): Promise<void> {
+async function deleteTrainerNote(noteId: string): Promise<void> {
   await api.delete(`trainer-notes/${noteId}`)
 }
 

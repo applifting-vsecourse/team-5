@@ -1,8 +1,8 @@
-export const ALLOWED_PHOTO_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic", ".heif"]
+const ALLOWED_PHOTO_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic", ".heif"]
 
-export const ALLOWED_PHOTO_MIME_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif"]
+const ALLOWED_PHOTO_MIME_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif"]
 
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024 // 10 MB
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024 // 10 MB
 
 export function validateDogPhoto(file: File): string | null {
   const ext = "." + (file.name.split(".").pop()?.toLowerCase() ?? "")
