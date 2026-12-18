@@ -230,8 +230,9 @@ describe('Cross-user HTTP access control (#363)', () => {
         ? TEMPLATE_RECORD
         : null,
     );
-    templateRepo.deleteOwned.mockImplementation(async (trainerId, templateId) =>
-      trainerId === USERS.sharedTrainer.id && templateId === TEMPLATE_ID,
+    templateRepo.deleteOwned.mockImplementation(
+      async (trainerId, templateId) =>
+        trainerId === USERS.sharedTrainer.id && templateId === TEMPLATE_ID,
     );
     templateRepo.activeDisciplineNames.mockResolvedValue(['Poslušnost']);
     templateRepo.listForDog.mockImplementation(async (trainerId) =>
@@ -551,13 +552,12 @@ describe('Cross-user HTTP access control (#363)', () => {
     };
 
     // Non-trainer gets 403 across every GoalTemplates endpoint
+    expect((await apiFetch('goal-templates', { as: 'owner' })).status).toBe(
+      403,
+    );
     expect(
-      (await apiFetch('goal-templates', { as: 'owner' })).status,
-    ).toBe(403);
-    expect(
-      (
-        await apiFetch(`dogs/${SHARED_DOG_ID}/goal-templates`, { as: 'owner' })
-      ).status,
+      (await apiFetch(`dogs/${SHARED_DOG_ID}/goal-templates`, { as: 'owner' }))
+        .status,
     ).toBe(403);
     expect(
       (await apiFetch(`goal-templates/${TEMPLATE_ID}`, { as: 'owner' })).status,

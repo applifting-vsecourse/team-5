@@ -125,7 +125,9 @@ describe('GoalTemplate & TrainerNote PostgreSQL schema and FK constraints (#363)
       const copiedGoal = await db.query<{
         id: string;
         createdById: string | null;
-      }>(`SELECT id, "createdById" FROM "training_goal" WHERE id = 'copied-goal-1'`);
+      }>(
+        `SELECT id, "createdById" FROM "training_goal" WHERE id = 'copied-goal-1'`,
+      );
       expect(copiedGoal.rows).toEqual([
         { id: 'copied-goal-1', createdById: null },
       ]);
@@ -149,9 +151,7 @@ describe('GoalTemplate & TrainerNote PostgreSQL schema and FK constraints (#363)
         id: string;
         trainerId: string;
         dogId: string | null;
-      }>(
-        `SELECT id, "trainerId", "dogId" FROM "trainer_note" ORDER BY id ASC`,
-      );
+      }>(`SELECT id, "trainerId", "dogId" FROM "trainer_note" ORDER BY id ASC`);
       expect(afterDogDelete.rows).toEqual([
         {
           id: 'note-archived-dog',

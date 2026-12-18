@@ -191,6 +191,42 @@ describe('GoalTemplateRepository & GoalTemplatesService in PostgreSQL (#363)', (
       goalTemplates.saveFromGoal(trainerA, sourceGoal.id, 'přivolání ZÁKLAD'),
     );
 
+    // saveFromGoal with replaceTemplateId replaces existing owned template without clashing with itself
+    const replaced = await goalTemplates.saveFromGoal(
+      trainerA,
+      sourceGoal.id,
+      'Přivolání základ',
+      saved.id,
+    );
+    assert.equal(replaced.id, saved.id);
+
+    // listForDog returns templates matching the dog's active disciplines
+    const forDogB = await goalTemplates.listForDog(trainerA, dogB.id);
+    assert.deepEqual(
+      forDogB.map((item) => item.id),
+      [saved.id],
+    );
+
+    // GoalTemplatesService.update exercises replaceOwned + findOrCreateDiscipline
+    const updatedTemplate = await goalTemplates.update(trainerA, saved.id, {
+      title: 'Přivolání pokročilé',
+      discipline: 'Nosework',
+      principle: 'Klidný start',
+      criterion: 'Vždy na první povel',
+      trainings: saved.content.trainings,
+    });
+    assert.equal(updatedTemplate.title, 'Přivolání pokročilé');
+    assert.equal(updatedTemplate.discipline, 'Nosework');
+
+    // Restore original discipline/title for the apply assertion below
+    await goalTemplates.update(trainerA, saved.id, {
+      title: 'Přivolání základ',
+      discipline: 'Poslušnost',
+      principle: saved.content.principle,
+      criterion: saved.content.criterion,
+      trainings: saved.content.trainings,
+    });
+
     // Trainer B cannot see, update, delete, or apply Trainer A's template even onto dogB which Trainer B shares
     assert.deepEqual(await goalTemplates.listOwn(trainerB), []);
     await rejectsWith(404, goalTemplates.getOwn(trainerB, saved.id));
@@ -275,6 +311,25 @@ describe('TrainerNoteRepository, TrainerNotesService & DogRepository.endSharing 
       visibleToA.map((n) => n.id),
       [dogANoteA.id, dogBNoteA.id, generalNoteA.id],
     );
+
+    // Trainer A happy-path CRUD: getNote, updateNote (pin + dogId switch), deleteNote
+    const fetchedA = await trainerNotes.getNote(trainerA, generalNoteA.id);
+    assert.equal(fetchedA.id, generalNoteA.id);
+    const updatedA = await trainerNotes.updateNote(trainerA, generalNoteA.id, {
+      title: 'Upravená obecná poznámka A',
+      isPinned: true,
+    });
+    assert.equal(updatedA.title, 'Upravená obecná poznámka A');
+    assert.equal(updatedA.isPinned, true);
+    const tempNoteA = await trainerNotes.createNote(trainerA, owner.id, {
+      dogId: dogA.id,
+      title: 'Dočasná poznámka',
+      text: 'Ke smazání',
+      date: '2026-12-05',
+    });
+    const deletedA = await trainerNotes.deleteNote(trainerA, tempNoteA.id);
+    assert.equal(deletedA.id, tempNoteA.id);
+    await rejectsWith(404, trainerNotes.getNote(trainerA, tempNoteA.id));
 
     // Trainer B (connected to same client) sees only Trainer B's note and cannot read/update/delete Trainer A's note
     const visibleToB = await trainerNotes.getNotesByClient(trainerB, owner.id);
