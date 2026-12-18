@@ -1,4 +1,4 @@
-import type { SessionCommands, TrainingSession , type Dog, type DogGoal, type PlanBlock } from "@/lib/goalSchemas"
+import type { Dog, DogGoal, PlanBlock, SessionCommands, TrainingSession } from "@/lib/goalSchemas"
 
 export type StepRowProps = {
   step: PlanBlock
