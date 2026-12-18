@@ -4,7 +4,7 @@ import { toastApiError } from "@/lib/api-errors"
 import { clientKeys } from "@/lib/clientKeys"
 import { dogKeys } from "@/lib/dogKeys"
 
-import { sendTrainingMessage } from "@/features/dog/api/trainingMessages"
+import { sendTrainingMessage } from "@/features/history/api/trainingMessages"
 
 export function useSendTrainingMessage(
   activityId: string,

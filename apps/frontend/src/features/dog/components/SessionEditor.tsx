@@ -1,9 +1,9 @@
+import { ReturnToRecordBanner } from "@/components/ReturnToRecordBanner"
 import { cn } from "@/lib/utils"
 
 import { useSessionEditor } from "@/features/dog/hooks/useSessionEditor"
 import type { SessionEditorProps } from "@/features/dog/lib/sessionEditorTypes"
 
-import { ReturnToRecordBanner } from "./ReturnToRecordBanner"
 import { SessionDesktopAside } from "./SessionDesktopAside"
 import { SessionEditorDialogs } from "./SessionEditorDialogs"
 import { SessionEditorHeader } from "./SessionEditorHeader"
