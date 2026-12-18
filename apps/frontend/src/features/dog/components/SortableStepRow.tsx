@@ -8,7 +8,7 @@ import { StepRowView } from "./StepRowView"
 export function SortableStepRow(props: StepRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.step.id,
-    disabled: props.isReadOnly || props.isBusy,
+    disabled: props.isReadOnly || props.isBusy || !props.canDrag,
   })
   return (
     <StepRowView

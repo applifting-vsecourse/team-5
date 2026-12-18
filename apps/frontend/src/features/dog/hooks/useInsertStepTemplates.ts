@@ -1,4 +1,5 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react"
+import { toast } from "sonner"
 
 import { createSessionStep } from "@/features/dog/api/editorMutations"
 import { stepTemplates } from "@/features/dog/api/trainingEditor"
@@ -22,8 +23,40 @@ export function useInsertStepTemplates({
   commands?: SessionCommands
 }) {
   const [isLibraryBusy, setLibraryBusy] = useState(false)
+  const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null)
   const libraryLock = useRef(false)
   const [libraryError, setLibraryError] = useState<string | null>(null)
+
+  const insertSingleTemplate = async (templateId: string) => {
+    if (libraryLock.current) return
+    const template = stepTemplates.find((t) => t.id === templateId)
+    if (!template) return
+    libraryLock.current = true
+    setLibrary(false)
+    setLibraryBusy(true)
+    setPendingTemplateId(templateId)
+    setLibraryError(null)
+    try {
+      const values = {
+        title: template.title,
+        instruction: template.instruction,
+        criterion: template.criterion,
+        durationMinutes: template.durationMinutes,
+      }
+      if (commands) await commands.addStep(sessionId, values)
+      else await createSessionStep(sessionId, values)
+      await refresh()
+      onPlanSaved?.()
+      toast.success(`Krok „${template.title}“ byl přidán`)
+    } catch {
+      setLibraryError("Krok z knihovny se nepodařilo vložit. Zkus to znovu.")
+    } finally {
+      setPendingTemplateId(null)
+      setLibraryBusy(false)
+      libraryLock.current = false
+    }
+  }
+
   const insertTemplates = async () => {
     if (libraryLock.current || !selected.length) return
     libraryLock.current = true
@@ -58,5 +91,11 @@ export function useInsertStepTemplates({
     }
   }
 
-  return { isLibraryBusy, libraryError, insertTemplates }
+  return {
+    isLibraryBusy,
+    pendingTemplateId,
+    libraryError,
+    insertSingleTemplate,
+    insertTemplates,
+  }
 }

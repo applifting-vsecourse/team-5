@@ -1,56 +1,64 @@
+import { useId, useState } from "react"
+import { ChevronDown, ChevronUp } from "lucide-react"
+
 import { EditorIcon } from "@/components/EditorIcon"
-import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 import type { useSessionEditor } from "@/features/dog/hooks/useSessionEditor"
 
 import { SessionSteps } from "./SessionSteps"
 
 export function SessionEditorPanel({ editor }: { editor: ReturnType<typeof useSessionEditor> }) {
-  const {
-    session,
-    dog,
-    goal,
-    isReadOnly,
-    canSchedule,
-    setPreview,
-    setSchedule,
-    setRenaming,
-    setTitle,
-    blocks,
-    isBusy,
-  } = editor
+  const principleId = useId()
+  const [isPrincipleOpen, setPrincipleOpen] = useState(false)
+  const { isReadOnly, canSchedule, setPreview, setSchedule, blocks, isBusy, principle } = editor
 
   return (
-    <>
-      <div className="min-w-0 space-y-6">
-        <div className="space-y-1">
-          <p className="text-label font-bold text-muted-foreground">Název tréninku</p>
-          <h2 className="text-section font-extrabold tracking-tight break-words">
-            {session.title}
-          </h2>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <StatusChip tone="success">{dog.name}</StatusChip>
-            {goal.discipline && <StatusChip tone="muted">{goal.discipline}</StatusChip>}
-          </div>
-        </div>
-        <section className="space-y-2 rounded-card bg-accent p-4">
-          <h2 className="text-label font-bold text-muted-foreground">Princip tréninku</h2>
-          <p className="leading-relaxed whitespace-pre-wrap">
-            {goal.principle?.trim() ? goal.principle : "Princip zatím není doplněný."}
+    <div className="min-w-0 flex-1 space-y-5">
+      {principle && (
+        <section className="rounded-card bg-accent px-4 py-3">
+          <button
+            type="button"
+            aria-expanded={isPrincipleOpen}
+            aria-controls={principleId}
+            onClick={() => setPrincipleOpen((isOpen) => !isOpen)}
+            className="-my-1.5 flex min-h-touch w-full items-center justify-between gap-3 rounded-field text-left"
+          >
+            <span className="text-label font-bold text-muted-foreground">Princip cíle</span>
+            {isPrincipleOpen ? (
+              <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            )}
+          </button>
+          <p
+            id={principleId}
+            className={cn(
+              "mt-0.5 text-sm leading-relaxed text-foreground",
+              isPrincipleOpen ? "whitespace-pre-wrap" : "line-clamp-1",
+            )}
+          >
+            {principle}
           </p>
         </section>
-        {isReadOnly && <StatusChip tone="muted">Pouze ke čtení</StatusChip>}
-        <SessionSteps editor={editor} />
-        <div className="grid grid-cols-2 gap-3 lg:hidden">
-          <Button
-            size="lg"
-            variant="outline"
-            onClick={() => setPreview(true)}
-          >
-            <EditorIcon name="Eye1" />
-            Náhled
-          </Button>
+      )}
+      <SessionSteps editor={editor} />
+      <div
+        className={cn(
+          "grid gap-3 lg:hidden",
+          canSchedule || isReadOnly ? "grid-cols-2" : "grid-cols-1",
+        )}
+      >
+        <Button
+          size="lg"
+          variant="outline"
+          onClick={() => setPreview(true)}
+        >
+          <EditorIcon name="Eye1" />
+          Náhled
+        </Button>
+        {(canSchedule || isReadOnly) && (
           <Button
             size="lg"
             disabled={!canSchedule || !blocks.length || isBusy}
@@ -59,20 +67,8 @@ export function SessionEditorPanel({ editor }: { editor: ReturnType<typeof useSe
             <EditorIcon name="Cal" />
             Naplánovat
           </Button>
-        </div>
-        {!isReadOnly && (
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={() => {
-              setTitle(session.title)
-              setRenaming(true)
-            }}
-          >
-            Upravit název tréninku
-          </Button>
         )}
       </div>
-    </>
+    </div>
   )
 }
