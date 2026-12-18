@@ -30,10 +30,7 @@ export function buildFinishStepContent({
 }) {
   const preview = checklistSteps(isTrainer).filter(
     (item) =>
-      item.id !== "trainer" ||
-      isConnected ||
-      trainerAnswer === "code" ||
-      trainerAnswer === "later",
+      item.id !== "trainer" || isConnected || trainerAnswer === "code" || trainerAnswer === "later",
   )
   const isItemDone = (itemId: (typeof preview)[number]["id"]) =>
     isStepDone(progressData, itemId) ||
