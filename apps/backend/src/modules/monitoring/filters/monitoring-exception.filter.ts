@@ -4,6 +4,7 @@ import {
   InjectBetterAuth,
 } from '@/shared/auth/providers/better-auth.provider';
 import { getSessionFromRequest } from '@/shared/auth/utils/get-session-from-request';
+import { ErrorCode, resolveErrorCode } from '@/shared/errors/error-code';
 import {
   ArgumentsHost,
   Catch,
@@ -22,6 +23,10 @@ type AuthenticatedRequest = Request & {
     };
   };
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 @Catch()
 @Injectable()
@@ -68,10 +73,24 @@ export class MonitoringExceptionFilter implements ExceptionFilter {
       if (typeof exceptionResponse === 'string') {
         response.status(statusCode).json({
           statusCode,
+          code: resolveErrorCode(statusCode),
           message: exceptionResponse,
         });
+      } else if (isRecord(exceptionResponse)) {
+        response.status(statusCode).json({
+          ...exceptionResponse,
+          statusCode,
+          code: resolveErrorCode(statusCode, exceptionResponse),
+        });
       } else {
-        response.status(statusCode).json(exceptionResponse);
+        response.status(statusCode).json({
+          statusCode,
+          code: resolveErrorCode(statusCode),
+          message:
+            statusCode >= HttpStatus.INTERNAL_SERVER_ERROR
+              ? 'Internal server error'
+              : exception.message,
+        });
       }
       return;
     }
@@ -79,6 +98,7 @@ export class MonitoringExceptionFilter implements ExceptionFilter {
     // Never leak internal error messages or stack traces to clients.
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      code: ErrorCode.INTERNAL_ERROR,
       message: 'Internal server error',
     });
   }
