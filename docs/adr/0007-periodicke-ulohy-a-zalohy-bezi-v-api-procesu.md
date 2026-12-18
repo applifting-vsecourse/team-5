@@ -6,7 +6,7 @@ Navrženo, 2026-12-18. Z nálezu a „Questions for Tuesday“ v [Code review #2
 
 ## Kontext
 
-Backend dnes spouští čtyři periodické úlohy uvnitř jediného NestJS procesu přes `setInterval` (každá s vlastní ochranou proti překrytí a `.unref()` při vypnutí):
+Backend dnes spouští čtyři periodické úlohy uvnitř jediného NestJS procesu přes `setInterval` (každá s příznakem proti překrytí běhů; časovač má `.unref()`, takže sám nedrží proces naživu, a `onModuleDestroy` ho při vypnutí zruší):
 
 1. **E-mailový digest** (`TrainingNotificationService`, každá 1 min — viz ADR 0004).
 2. **Ranní připomínky tréninků** (`TrainingReminderService`, každá 1 min; řádky si atomicky nárokuje podmíněným `UPDATE` a zastaví po 3 pokusech za den).

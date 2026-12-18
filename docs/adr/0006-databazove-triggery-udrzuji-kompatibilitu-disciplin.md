@@ -17,7 +17,7 @@ Kompatibilitu a integritu mezi projekcí a relačními tabulkami udržuje sada 5
 1. **`normalize_dog_disciplines`** (`BEFORE INSERT/UPDATE OF disciplines ON dog`): ořízne mezery, odstraní prázdné hodnoty a deduplikuje pole `Dog.disciplines`.
 2. **`dog_disciplines`** (`AFTER INSERT/UPDATE OF disciplines ON dog`): vytvoří chybějící záznamy v `discipline`, aktivuje přiřazení v `dog_discipline` pro aktuální názvy a archivuje odstraněné.
 3. **`goal_discipline`** (`BEFORE INSERT/UPDATE OF discipline, disciplineId, dogId ON training_goal`): zajistí, že každý cíl má platné `disciplineId` i textový název `discipline` (prázdný spadne na „Obecné“), obnoví případné archivované `dog_discipline` a atomicky doplní název do `dog.disciplines`.
-4. **`block_training`** (`BEFORE INSERT/UPDATE OF goalId, trainingId ON plan_block`) a **`session_training`** (`BEFORE INSERT/UPDATE OF goalId, trainingId, dogId ON scheduled_training`): u starých zápisů bez `trainingId` jednoznačně doplní jediný trénink cíle (při více trénincích vyhodí chybu), a ověří, že `trainingId` skutečně patří k danému `goalId` (a `dogId`).
+4. **`block_training`** (`BEFORE INSERT/UPDATE OF goalId, trainingId ON plan_block`) a **`session_training`** (`BEFORE INSERT/UPDATE OF goalId, trainingId, dogId ON scheduled_training`), oba volají funkci `attach_concrete_training`: zamknou řádek `training_goal` (viz ADR 0005); u zápisu bez `trainingId` doplní jediný trénink cíle, při více trénincích vyhodí chybu a když cíl žádný trénink nemá, založí ho s názvem cíle; nakonec ověří, že `trainingId` patří k danému `goalId` (u `scheduled_training` i k `dogId`).
 
 ## Zvažované možnosti
 

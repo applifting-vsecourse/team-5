@@ -14,10 +14,13 @@ Cíl (`TrainingGoal`) zastřešuje seřazené tréninky (`GoalTraining`), kroky 
 
 ## Rozhodnutí
 
-Všechny strukturální zápisy do hierarchie cíle a plánování termínů se serializují **řádkovým zámkem na `training_goal`** (`SELECT "id" FROM "training_goal" WHERE "id" = $1 FOR UPDATE`) uvnitř databázové transakce:
+Strukturální zápisy do hierarchie cíle a plánování termínů se serializují **řádkovým zámkem na `training_goal`** (`SELECT "id" FROM "training_goal" WHERE "id" = $1 FOR UPDATE`) uvnitř databázové transakce:
 
-- Centrální pomocník `lockEditableGoal` (`apps/backend/src/modules/dog/repositories/hierarchy.repository.ts`) zamkne řádek `training_goal`, ověří, že cíl i jeho nadřazený pes a disciplína jsou upravitelné (nejsou archivované ani dokončené; sjednocení i pro `PAUSED` přes `isGoalEditable` řeší #351), a teprve potom dovolí zápis.
-- Stejný řádkový zámek používají také `ScheduledTrainingRepository` (`createPlannedTraining`, `movePlannedTraining`, `restoreSkippedTraining`, `completeTraining`) a DB trigger `attach_concrete_training` (`20261105120000_training_hierarchy`).
+- Centrální pomocník `lockEditableGoal` (`apps/backend/src/modules/dog/repositories/hierarchy.repository.ts`) zamkne řádek `training_goal` a pustí zápis jen k upravitelnému cíli podle `isGoalEditable` (`domain/hierarchy.ts`, #351): cíl je `ACTIVE` a jeho pes ani disciplína nejsou archivované. Jinak vrátí 409.
+- Přes `lockEditableGoal` jdou i zápisy termínů v `ScheduledTrainingRepository`: `createPlannedTraining` (přes `resolveTraining`), `movePlannedTraining` a `restoreSkippedTraining`.
+- `completeTraining` zamyká řádek `training_goal` přes JOIN na naplánovaný trénink (`FOR UPDATE OF g`), ale upravitelnost cíle nekontroluje: psovod smí dokončit trénink, který už má naplánovaný.
+- `skipPlannedTraining` cíl nezamyká. Mění jen stav jednoho termínu podmíněným `UPDATE … WHERE status = 'PLANNED'`, takže ze dvou souběžných požadavků projde jen jeden a pořadí ani strukturu cíle nemění.
+- Triggerová funkce `attach_concrete_training` (triggery `block_training` na `plan_block` a `session_training` na `scheduled_training`, migrace `20261105120000_training_hierarchy`) zamyká tentýž řádek `training_goal` i pro zápisy mimo repozitáře (seed, testy).
 - Unikátní částečný index `scheduled_training_planned_training_date_key` na `("trainingId", "date") WHERE "status" = 'PLANNED'` slouží jako druhá pojistka na úrovni schématu.
 
 ## Zvažované možnosti

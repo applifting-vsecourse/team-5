@@ -19,7 +19,9 @@ Ponecháváme **obě implementace** — čistou doménovou funkci `awaitingReact
 
 - **Kdy výkon ospravedlňuje druhou kopii pravidla:** pouze tehdy, když by vyhodnocení v aplikaci vyžadovalo neomezené načítání historických řádků napříč všemi psy a klienty (O(celá historie) přenesená po síti do paměti procesu), zatímco SQL agregace vrátí jen několik desítek čekajících ID.
 - **Jak bráníme rozjetí obou kopií:**
-  - `trainer-overview.repository.spec.ts` přehrává celou řadu migrací v reálném PostgreSQL enginu (**PGlite**) a testuje stejné hraniční scénáře jako `awaiting-reaction.spec.ts` (starý nezodpovězený záznam, znovuotevřený po _Vyřízeno_, zodpovězený trenérem, prázdná poznámka / whitespace, záznam před začátkem sdílení, budoucí datum, cizí pes, jiný autor).
+  - `trainer-overview.repository.spec.ts` přehrává celou řadu migrací v reálném PostgreSQL enginu (**PGlite**) a ověřuje SQL dotaz na scénářích starý nezodpovězený záznam, znovuotevřený po _Vyřízeno_, zodpovězený trenérem, vyřízený, prázdná poznámka / whitespace, záznam před začátkem sdílení, budoucí datum, nesdílený pes a záznam jiného autora.
+  - `awaiting-reaction.spec.ts` ověřuje doménovou funkci. Se SQL testem se překrývá ve scénářích nezodpovězená poznámka nebo zpráva, odpověď trenéra, _Vyřízeno_ a nová zpráva po něm a aktivita před začátkem sdílení. Navíc má odpověď **jiného** trenéra (čekání neukončí); SQL test ji nemá. Prázdnou poznámku, budoucí datum, nesdíleného psa a jiného autora má naopak jen SQL test.
+  - Sady tedy **nejsou** totožné; rozdíly výše jsou známá mezera, kterou uzavře sdílená testovací matice (viz Důsledky).
   - Komentář u SQL dotazu v `trainer-overview.repository.ts` explicitně odkazuje na `awaitingReactionSince` jako kanonickou specifikaci pravidla.
 
 ## Zvažované možnosti
