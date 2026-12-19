@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Seo } from "@/components/Seo"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { TrainingRecordPage } from "@/features/dog/components/TrainingRecordPage"
+import { TrainingRecordPage } from "@/features/history/components/TrainingRecordPage"
 
 export const Route = createFileRoute("/_ProtectedPages/dogs/$dogId/activities/$activityId")({
   component: TrainingRecordRoute,

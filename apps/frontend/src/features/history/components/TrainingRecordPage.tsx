@@ -18,8 +18,8 @@ import {
 import { dogColorClass } from "@/lib/dogColors"
 import { cn } from "@/lib/utils"
 
-import { ReadReplyReceipt } from "@/features/dog/components/ReadReplyReceipt"
-import { useSendTrainingMessage } from "@/features/dog/hooks/useSendTrainingMessage"
+import { ReadReplyReceipt } from "@/features/history/components/ReadReplyReceipt"
+import { useSendTrainingMessage } from "@/features/history/hooks/useSendTrainingMessage"
 
 const QUICK_REPLIES = ["👍 Díky!", "Zkusíme zítra", "Mám otázku"] as const
 

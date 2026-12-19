@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
-import { markRepliesRead } from "@/features/dog/api/trainingMessages"
+import { markRepliesRead } from "@/features/history/api/trainingMessages"
 
 export function useMarkRepliesRead() {
   const client = useQueryClient()

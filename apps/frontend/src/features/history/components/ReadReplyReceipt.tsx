@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 
 import { Button } from "@/components/ui/button"
 
-import { useMarkRepliesRead } from "@/features/dog/hooks/useMarkRepliesRead"
+import { useMarkRepliesRead } from "@/features/history/hooks/useMarkRepliesRead"
 
 // The IDs come from the loaded content snapshot, never a later global query.
 export function ReadReplyReceipt({ ids }: { ids: string[] }) {

@@ -1,7 +1,7 @@
 import { QueryState } from "@/components/QueryState"
+import { ReturnToRecordBanner } from "@/components/ReturnToRecordBanner"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 
-import { ReturnToRecordBanner } from "@/features/dog/components/ReturnToRecordBanner"
 import { SessionEditor } from "@/features/dog/components/SessionEditor"
 import { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 import type { EditGoalPageProps } from "@/features/dog/lib/goalEditorTypes"

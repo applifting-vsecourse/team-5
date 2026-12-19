@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
 
-import { HistoryView } from "@/features/dog/components/HistoryView"
+import { HistoryView } from "@/features/history/components/HistoryView"
 
 export const Route = createFileRoute("/_ProtectedPages/history")({
   validateSearch: (search: Record<string, unknown>): { dogId?: string } => ({

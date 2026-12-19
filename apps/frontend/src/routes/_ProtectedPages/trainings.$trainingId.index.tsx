@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { ReadReplyReceipt } from "@/features/dog/components/ReadReplyReceipt"
+import { ReadReplyReceipt } from "@/features/history/components/ReadReplyReceipt"
 import {
   isTrainingMissing,
   trainingDetailQueryOptions,

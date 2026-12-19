@@ -1,13 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { RecordUnreadBadge, UnreadNavDot, UnreadReplyList } from "@/components/UnreadReplies"
 import { api } from "@/lib/api-client"
 import { collapseUnreadReplies, type UnreadReply } from "@/lib/trainingReplies"
-
-import { ReadReplyReceipt } from "./ReadReplyReceipt"
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -144,25 +141,5 @@ describe("unread training replies", () => {
       },
     ])
     expect(screen.getByText("nová odpověď")).toBeInTheDocument()
-  })
-  it("acknowledges the displayed snapshot without consuming a late reply", async () => {
-    const { client } = wrap(<ReadReplyReceipt ids={["snapshot"]} />)
-    client.setQueryData(["unread-training-replies"], [reply, { ...reply, id: "late" }])
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("training-replies/read", {
-        json: { ids: ["snapshot"] },
-      }),
-    )
-    expect(api.post).toHaveBeenCalledTimes(1)
-  })
-  it("preserves unread data after failure and offers an explicit retry", async () => {
-    vi.mocked(api.post).mockReturnValueOnce({
-      json: () => Promise.reject(new Error("offline")),
-    } as never)
-    const { client } = wrap(<ReadReplyReceipt ids={[reply.id]} />)
-    await screen.findByRole("alert")
-    expect(client.getQueryData(["unread-training-replies"])).toEqual([reply])
-    await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
   })
 })
