@@ -4,8 +4,8 @@ import { useNavigate } from "@tanstack/react-router"
 
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
 import { dogKeys } from "@/lib/dogKeys"
+import type { GoalFormValues } from "@/lib/goalSchemas"
 
-import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import { dogDetailQueryOptions, goalQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
 import { useAddDogDiscipline } from "@/features/dog/hooks/useAddDogDiscipline"
@@ -19,7 +19,6 @@ export function useGoalEditor({
   goalId,
   returnToActivityId,
   currentUserId,
-  isTrainer = false,
   isNewTrainingRequested,
   onNewTrainingRequestHandled,
   selectedSessionId,
@@ -137,7 +136,6 @@ export function useGoalEditor({
     goalQuery,
     planQuery,
     isOwner,
-    isTrainer,
     addDiscipline,
     isEditing,
     setEditing,

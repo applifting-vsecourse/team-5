@@ -12,7 +12,7 @@ import { localDay, SessionScheduleSheet } from "./SessionScheduleSheet"
 vi.mock("@/lib/api-client", () => ({
   api: { post: vi.fn(), get: vi.fn(() => ({ json: () => Promise.resolve([]) })) },
 }))
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock("@/components/ui/calendar", () => ({

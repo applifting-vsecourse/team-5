@@ -1,8 +1,8 @@
+import { EditorSheet } from "@/components/EditorSheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import type { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 
 export function GoalNewSessionSheet({ editor }: { editor: ReturnType<typeof useGoalEditor> }) {

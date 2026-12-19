@@ -5,17 +5,17 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
+import type { DogGoal, SessionCommands } from "@/lib/goalSchemas"
 
-import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
+import type { Dog } from "@/features/dog/api/dogSchemas"
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
 
-import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 
 vi.mock("@/lib/api-client", () => ({
   api: { post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }))
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
     isDirty,

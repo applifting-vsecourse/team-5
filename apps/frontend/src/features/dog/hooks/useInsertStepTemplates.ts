@@ -1,9 +1,10 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { toast } from "sonner"
 
+import type { SessionCommands } from "@/lib/goalSchemas"
+
 import { createSessionStep } from "@/features/dog/api/editorMutations"
 import { stepTemplates } from "@/features/dog/api/trainingEditor"
-import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 
 export function useInsertStepTemplates({
   sessionId,

@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
+import type { ExerciseFormValues, PlanBlock, SessionCommands } from "@/lib/goalSchemas"
 import { weekKeys } from "@/lib/weekKeys"
 
-import type { ExerciseFormValues, PlanBlock } from "@/features/dog/api/dogSchemas"
 import {
   createSessionStep,
   reorderSessionSteps,
@@ -12,7 +12,6 @@ import {
 } from "@/features/dog/api/editorMutations"
 import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
 import type { DogPlan } from "@/features/dog/api/trainingEditor"
-import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 import { reorderStepsByIds } from "@/features/dog/lib/stepOrder"
 
 const PAUSE_STEP_VALUES = {

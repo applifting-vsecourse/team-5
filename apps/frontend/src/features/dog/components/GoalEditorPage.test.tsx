@@ -72,7 +72,7 @@ vi.mock("@/features/dog/hooks/useUpdateGoal", () => ({
 vi.mock("@/features/dog/hooks/useCreateGoal", () => ({
   useCreateGoal: () => ({ mutate: createGoalMock, isPending: false }),
 }))
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
     isDirty,

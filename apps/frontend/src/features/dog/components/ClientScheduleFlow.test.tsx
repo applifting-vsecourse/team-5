@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }))
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
-vi.mock("@/features/dog/components/EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div>
       <h2>{title}</h2>

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ComponentType } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import { ConfirmDestructiveDialog } from "@/components/ConfirmDestructiveDialog"
 import { EditorIcon } from "@/components/EditorIcon"
+import { EditorSheet } from "@/components/EditorSheet"
 import { QueryState } from "@/components/QueryState"
 import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
@@ -11,25 +12,23 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
+import {
+  isTemplatableDiscipline,
+  sameDiscipline,
+  type GoalFormValues,
+  type SessionCommands,
+  type TrainingSession,
+} from "@/lib/goalSchemas"
 
-import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
 import {
   goalTemplateKeys,
   goalTemplateQueryOptions,
-  isTemplatableDiscipline,
   ownGoalTemplatesQueryOptions,
-  sameDiscipline,
   updateGoalTemplate,
   type GoalTemplateContent,
   type GoalTemplateDetail,
-} from "@/features/dog/api/goalTemplates"
-import { useGoalTemplateMutations } from "@/features/dog/hooks/useGoalTemplateMutations"
-
-import { EditorSheet } from "./EditorSheet"
-import { GoalForm } from "./GoalForm"
-import { GoalSessionList } from "./GoalSessionList"
-import type { SessionCommands } from "./sessionCommands"
-import { SessionEditor } from "./SessionEditor"
+} from "@/features/goal-templates/api/goalTemplates"
+import { useGoalTemplateMutations } from "@/features/goal-templates/hooks/useGoalTemplateMutations"
 import {
   addTemplateStep,
   contentToSessions,
@@ -37,12 +36,48 @@ import {
   renameTemplateSession,
   reorderTemplateSteps,
   saveTemplateStep,
-} from "./templatePlan"
+} from "@/features/goal-templates/lib/templatePlan"
 
-export function GoalTemplatePage({ templateId }: { templateId: string }) {
+export type GoalTemplateRenderers = {
+  SessionEditorSlot: ComponentType<{
+    template: GoalTemplateDetail
+    session: TrainingSession
+    sessions: TrainingSession[]
+    commands: SessionCommands
+    onBack: () => void
+    onDirtyChange: (isDirty: boolean) => void
+  }>
+  SessionListSlot: ComponentType<{
+    sessions: TrainingSession[]
+    isReordering: boolean
+    isArchiving: boolean
+    onOpen: (id: string) => void
+    onReorder: (ids: string[]) => void
+    onArchive: (id: string) => void
+    onAdd: () => void
+  }>
+  GoalFormSlot: ComponentType<{
+    disciplines: string[]
+    onAddDiscipline: (name: string) => void
+    onDirtyChange: (isDirty: boolean) => void
+    defaultValues: GoalFormValues
+    isPending: boolean
+    onSubmit: (values: GoalFormValues) => Promise<void>
+  }>
+}
+
+export function GoalTemplatePage({
+  templateId,
+  ...renderers
+}: { templateId: string } & GoalTemplateRenderers) {
   const template = useQuery(goalTemplateQueryOptions(templateId))
   if (template.data) {
-    return <TemplateBody template={template.data} />
+    return (
+      <TemplateBody
+        template={template.data}
+        {...renderers}
+      />
+    )
   }
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-gutter py-6">
@@ -58,7 +93,12 @@ export function GoalTemplatePage({ templateId }: { templateId: string }) {
   )
 }
 
-function TemplateBody({ template }: { template: GoalTemplateDetail }) {
+function TemplateBody({
+  template,
+  SessionEditorSlot,
+  SessionListSlot,
+  GoalFormSlot,
+}: { template: GoalTemplateDetail } & GoalTemplateRenderers) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const ownTemplates = useQuery(ownGoalTemplatesQueryOptions())
@@ -164,42 +204,15 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
       onDiscard={blocker.proceed}
     />
   )
-  const dog: Dog = {
-    id: `template-${template.id}`,
-    name: "Vzor",
-    color: 1,
-    ownerId: "template",
-    isArchived: false,
-    disciplines: [template.discipline],
-    createdAt: template.updatedAt,
-    updatedAt: template.updatedAt,
-  }
-  const goal: DogGoal = {
-    id: template.id,
-    dogId: dog.id,
-    createdBy: { id: null, name: "Vzor" },
-    title: template.title,
-    discipline: template.discipline,
-    principle: template.content.principle,
-    criterion: template.content.criterion,
-    deadline: null,
-    status: "ACTIVE",
-    order: 0,
-    createdAt: template.updatedAt,
-    updatedAt: template.updatedAt,
-  }
 
   if (selected) {
     return (
       <>
-        <SessionEditor
+        <SessionEditorSlot
           key={selected.id}
+          template={template}
           session={selected}
           sessions={sessions}
-          dog={dog}
-          goal={goal}
-          isReadOnly={selected.isArchived}
-          canSchedule={false}
           commands={commands}
           onBack={() => setSessionId(null)}
           onDirtyChange={setSessionDirty}
@@ -251,14 +264,10 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
           <p className="text-sm whitespace-pre-wrap">Hotovo, když: {template.content.criterion}</p>
         </div>
       )}
-      <GoalSessionList
+      <SessionListSlot
         sessions={sessions}
-        isReadOnly={false}
         isReordering={reorderTrainings.isPending}
         isArchiving={archiveTraining.isPending}
-        isScheduleVisible={false}
-        archiveDescription="Trénink zůstane ve vzoru jako archiv a při převzetí se nezkopíruje."
-        emptyDescription="Každý trénink má vlastní kroky."
         onOpen={setSessionId}
         onReorder={(ids) => reorderTrainings.mutate(ids)}
         onArchive={(id) => archiveTraining.mutate(id)}
@@ -293,7 +302,7 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
         title="Upravit vzor"
         description={template.discipline}
       >
-        <GoalForm
+        <GoalFormSlot
           key={template.updatedAt.toISOString()}
           disciplines={disciplines}
           onAddDiscipline={(name) =>
@@ -302,8 +311,6 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
             )
           }
           onDirtyChange={setGoalFormDirty}
-          isDeadlineVisible={false}
-          isDisciplineRequired
           defaultValues={{
             title: template.title,
             discipline: template.discipline,
@@ -319,7 +326,6 @@ function TemplateBody({ template }: { template: GoalTemplateDetail }) {
               })
             })
           }}
-          submitLabel="Uložit změny"
         />
       </EditorSheet>
       <EditorSheet

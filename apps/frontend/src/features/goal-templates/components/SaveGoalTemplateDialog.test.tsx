@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event"
 import { HTTPError, type NormalizedOptions } from "ky"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import * as goalTemplatesApi from "@/features/dog/api/goalTemplates"
+import * as goalTemplatesApi from "@/features/goal-templates/api/goalTemplates"
 
 import { SaveGoalTemplateButton } from "./SaveGoalTemplateDialog"
 
-vi.mock("@/features/dog/api/goalTemplates", async () => {
-  const actual = await vi.importActual<typeof goalTemplatesApi>("@/features/dog/api/goalTemplates")
+vi.mock("@/features/goal-templates/api/goalTemplates", async () => {
+  const actual = await vi.importActual<typeof goalTemplatesApi>(
+    "@/features/goal-templates/api/goalTemplates",
+  )
   const listMock = vi.fn<(discipline: string) => Promise<goalTemplatesApi.GoalTemplateSummary[]>>()
   return {
     ...actual,

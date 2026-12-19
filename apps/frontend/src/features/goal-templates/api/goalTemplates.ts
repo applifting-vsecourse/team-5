@@ -3,8 +3,7 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
-
-import { dogGoalSchema, type DogGoal } from "./dogSchemas"
+import { dogGoalSchema, type DogGoal, type GoalTemplateSummary } from "@/lib/goalSchemas"
 
 const goalTemplateSchema = z.object({
   id: z.string(),
@@ -15,7 +14,7 @@ const goalTemplateSchema = z.object({
   updatedAt: z.coerce.date(),
 })
 
-export type GoalTemplateSummary = z.infer<typeof goalTemplateSchema>
+export type { GoalTemplateSummary }
 
 const goalTemplateListSchema = z.array(goalTemplateSchema)
 
@@ -54,19 +53,6 @@ export const goalTemplateKeys = {
   forDog: (dogId: string) => [...dogKeys.detail(dogId), "goal-templates"] as const,
   forDiscipline: (discipline: string) =>
     ["goal-templates", discipline.trim().toLocaleLowerCase("cs")] as const,
-}
-
-export function isTemplatableDiscipline(discipline: string | null | undefined): boolean {
-  const name = discipline?.trim() ?? ""
-  return name.length > 0 && name.toLocaleLowerCase("cs") !== "obecné"
-}
-
-export function sameLabel(left: string, right: string): boolean {
-  return left.trim().toLocaleLowerCase("cs") === right.trim().toLocaleLowerCase("cs")
-}
-
-export function sameDiscipline(left: string, right: string): boolean {
-  return sameLabel(left, right)
 }
 
 async function listOwnGoalTemplates(): Promise<GoalTemplateSummary[]> {
@@ -148,10 +134,4 @@ export function disciplineGoalTemplatesQueryOptions(discipline: string) {
     queryKey: goalTemplateKeys.forDiscipline(discipline),
     queryFn: () => listDisciplineGoalTemplates(discipline),
   })
-}
-
-export function countPhrase(count: number, one: string, few: string, many: string): string {
-  if (count === 1) return `1 ${one}`
-  if (count >= 2 && count <= 4) return `${count} ${few}`
-  return `${count} ${many}`
 }

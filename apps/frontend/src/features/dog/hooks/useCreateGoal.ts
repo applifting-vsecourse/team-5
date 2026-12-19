@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
+import type { GoalFormValues } from "@/lib/goalSchemas"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
-import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import { createGoal } from "@/features/dog/api/saveGoal"
 
 export function useCreateGoal(dogId: string) {

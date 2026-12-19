@@ -13,14 +13,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { isTemplatableDiscipline, sameDiscipline, sameLabel } from "@/lib/goalSchemas"
 
-import {
-  disciplineGoalTemplatesQueryOptions,
-  isTemplatableDiscipline,
-  sameDiscipline,
-  sameLabel,
-} from "@/features/dog/api/goalTemplates"
-import { useSaveGoalTemplate } from "@/features/dog/hooks/useGoalTemplates"
+import { disciplineGoalTemplatesQueryOptions } from "@/features/goal-templates/api/goalTemplates"
+import { useSaveGoalTemplate } from "@/features/goal-templates/hooks/useGoalTemplates"
 
 const NEW_TEMPLATE = "new"
 
