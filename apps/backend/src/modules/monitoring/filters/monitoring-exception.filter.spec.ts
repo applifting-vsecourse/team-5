@@ -1,7 +1,13 @@
 import { MonitoringService } from '@/modules/monitoring/services/monitoring.service';
+import { ErrorCode } from '@/shared/errors/error-code';
 import {
   ArgumentsHost,
+  BadGatewayException,
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -46,15 +52,16 @@ describe('MonitoringExceptionFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 404,
+        code: ErrorCode.NOT_FOUND,
         message: 'Dog not found',
       }),
     );
   });
 
-  it('ignores 400 BadRequestException validation errors', async () => {
+  it('ignores 400 BadRequestException validation errors and sets VALIDATION_ERROR code', async () => {
     const monitoringService = mock<MonitoringService>();
     const filter = new MonitoringExceptionFilter(monitoringService);
-    const { host, status } = createHost();
+    const { host, status, json } = createHost();
 
     await filter.catch(
       new BadRequestException(['name must be a string']),
@@ -63,12 +70,94 @@ describe('MonitoringExceptionFilter', () => {
 
     expect(monitoringService.recordBackendError).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: ['name must be a string'],
+      }),
+    );
   });
 
-  it('records 5xx HttpExceptions with userId and preserves status', async () => {
+  it('adds machine-readable code for string responses, domain exceptions, and custom codes', async () => {
     const monitoringService = mock<MonitoringService>();
     const filter = new MonitoringExceptionFilter(monitoringService);
-    const { host, status } = createHost();
+
+    const stringCase = createHost();
+    await filter.catch(
+      new HttpException('Too fast', HttpStatus.TOO_MANY_REQUESTS),
+      stringCase.host,
+    );
+    expect(stringCase.status).toHaveBeenCalledWith(429);
+    expect(stringCase.json).toHaveBeenCalledWith({
+      statusCode: 429,
+      code: ErrorCode.TOO_MANY_REQUESTS,
+      message: 'Too fast',
+    });
+
+    const forbiddenCase = createHost();
+    await filter.catch(
+      new ForbiddenException('Access denied'),
+      forbiddenCase.host,
+    );
+    expect(forbiddenCase.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: 'Access denied',
+      }),
+    );
+
+    const customCodeCase = createHost();
+    await filter.catch(
+      new ConflictException({
+        code: 'GOAL_ARCHIVED',
+        message: 'Goal is archived',
+      }),
+      customCodeCase.host,
+    );
+    expect(customCodeCase.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 409,
+        code: 'GOAL_ARCHIVED',
+        message: 'Goal is archived',
+      }),
+    );
+    const badRequestStringCase = createHost();
+    await filter.catch(
+      new BadRequestException('Invalid date'),
+      badRequestStringCase.host,
+    );
+    expect(badRequestStringCase.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 400,
+        code: ErrorCode.BAD_REQUEST,
+        message: 'Invalid date',
+      }),
+    );
+
+    const blankCodeCase = createHost();
+    await filter.catch(
+      new ConflictException({
+        statusCode: 200,
+        code: '   ',
+        message: 'Already exists',
+      }),
+      blankCodeCase.host,
+    );
+    expect(blankCodeCase.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 409,
+        code: ErrorCode.CONFLICT,
+        message: 'Already exists',
+      }),
+    );
+  });
+
+  it('records 5xx HttpExceptions with userId and preserves status and code', async () => {
+    const monitoringService = mock<MonitoringService>();
+    const filter = new MonitoringExceptionFilter(monitoringService);
+    const { host, status, json } = createHost();
 
     await filter.catch(
       new InternalServerErrorException('Upstream failed'),
@@ -85,6 +174,32 @@ describe('MonitoringExceptionFilter', () => {
       }),
     );
     expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      code: ErrorCode.INTERNAL_ERROR,
+      message: 'Internal server error',
+    });
+  });
+
+  it('keeps the user-facing message of a deliberate 502', async () => {
+    const monitoringService = mock<MonitoringService>();
+    const filter = new MonitoringExceptionFilter(monitoringService);
+    const { host, status, json } = createHost();
+
+    await filter.catch(
+      new BadGatewayException('Odeslání e-mailu se nezdařilo.'),
+      host,
+    );
+
+    expect(monitoringService.recordBackendError).toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(502);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 502,
+        code: ErrorCode.BAD_GATEWAY,
+        message: 'Odeslání e-mailu se nezdařilo.',
+      }),
+    );
   });
 
   it('records unhandled errors and never leaks internal error messages to clients', async () => {
@@ -104,6 +219,7 @@ describe('MonitoringExceptionFilter', () => {
     expect(status).toHaveBeenCalledWith(500);
     expect(json).toHaveBeenCalledWith({
       statusCode: 500,
+      code: ErrorCode.INTERNAL_ERROR,
       message: 'Internal server error',
     });
   });
