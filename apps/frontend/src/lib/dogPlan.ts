@@ -2,13 +2,8 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import { dogKeys } from "@/lib/dogKeys"
-import {
-  dogGoalSchema,
-  dogSchema,
-  plannedTrainingsSchema,
-  planSchema,
-  trainingsSchema,
-} from "@/lib/goalSchemas"
+import { dogSchema, plannedTrainingsSchema } from "@/lib/dogSchemas"
+import { dogGoalSchema, planSchema, trainingsSchema } from "@/lib/goalSchemas"
 
 export function dogDetailQueryOptions(dogId: string) {
   return queryOptions({

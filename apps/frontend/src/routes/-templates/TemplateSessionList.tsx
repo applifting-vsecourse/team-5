@@ -1,5 +1,5 @@
-import { GoalSessionList } from "@/features/goal/components/GoalSessionList"
 import type { GoalTemplateRenderers } from "@/features/goal-templates/components/GoalTemplatePage"
+import { GoalSessionList } from "@/features/goal/components/GoalSessionList"
 
 export const TemplateSessionList: GoalTemplateRenderers["SessionListSlot"] = ({
   sessions,

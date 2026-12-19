@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { dogPlanQueryOptions } from "@/lib/dogPlan"
-import type { Dog } from "@/lib/goalSchemas"
+import type { Dog } from "@/lib/dogSchemas"
 
 import { useSetDogDiscipline } from "@/features/dog/hooks/useSetDogDiscipline"
 import { useUpdateDog } from "@/features/dog/hooks/useUpdateDog"

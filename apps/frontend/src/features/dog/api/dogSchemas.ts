@@ -1,9 +1,7 @@
 import { z } from "zod"
 
 import { todayCalendarDate } from "@/lib/calendarDate"
-import { dogColorSchema } from "@/lib/goalSchemas"
-
-export { dogSchema, dogsSchema, type Dog, type PlannedTraining } from "@/lib/goalSchemas"
+import { dogColorSchema } from "@/lib/dogSchemas"
 
 const profileFields = {
   birthDate: z.iso
@@ -160,4 +158,3 @@ export const dogNoteFormSchema = z.object({
 
 export type DogNote = z.infer<typeof dogNoteSchema>
 export type DogNoteFormValues = z.infer<typeof dogNoteFormSchema>
-export { type DogMetrics } from "@/lib/dogMetrics"

@@ -1,8 +1,9 @@
 import { toast } from "sonner"
 
 import { api } from "@/lib/api-client"
+import { dogSchema, type Dog } from "@/lib/dogSchemas"
 
-import { dogSchema, type CreateDogInput, type Dog } from "./dogSchemas"
+import { type CreateDogInput } from "./dogSchemas"
 
 export async function createDog(input: CreateDogInput): Promise<Dog> {
   const json = await api

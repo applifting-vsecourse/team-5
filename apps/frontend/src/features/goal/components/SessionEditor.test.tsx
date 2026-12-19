@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
-import type { Dog, DogGoal, SessionCommands, TrainingSession } from "@/lib/goalSchemas"
+import type { Dog } from "@/lib/dogSchemas"
+import type { DogGoal, SessionCommands, TrainingSession } from "@/lib/goalSchemas"
 
 import { SessionEditor } from "./SessionEditor"
 

@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { dogColorClass } from "@/lib/dogColors"
 import type { DogMetrics } from "@/lib/dogMetrics"
 import { dogPlanQueryOptions } from "@/lib/dogPlan"
-import type { Dog } from "@/lib/goalSchemas"
+import type { Dog } from "@/lib/dogSchemas"
 import { goalTrainingProgress } from "@/lib/goalTrainingProgress"
 import { cn } from "@/lib/utils"
 

@@ -3,8 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { Dog } from "@/lib/dogSchemas"
+
 import { createDog } from "@/features/dog/api/createDog"
-import type { Dog } from "@/features/dog/api/dogSchemas"
 
 import { CreateDogDialog, DEFAULT_DISCIPLINES, getFirstUnusedColor } from "./CreateDogDialog"
 

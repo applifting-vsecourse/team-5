@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import type { Dog } from "@/lib/dogSchemas"
 import { setDogDiscipline } from "@/lib/setDogDiscipline"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
 import { updateDog } from "@/features/dog/api/updateDog"
 
 import { EditDogDialog } from "./EditDogDialog"

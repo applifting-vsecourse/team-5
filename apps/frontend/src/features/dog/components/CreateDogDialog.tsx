@@ -10,8 +10,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import type { Dog } from "@/lib/dogSchemas"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
 import { useCreateDog } from "@/features/dog/hooks/useCreateDog"
 
 import {

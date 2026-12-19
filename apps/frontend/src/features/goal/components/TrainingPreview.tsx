@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/EmptyState"
 import { TrainingStepScreen } from "@/components/TrainingStepScreen"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import type { Dog, PlanBlock } from "@/lib/goalSchemas"
+import type { Dog } from "@/lib/dogSchemas"
+import type { PlanBlock } from "@/lib/goalSchemas"
 
 type TrainingPreviewProps = {
   dog: Pick<Dog, "name" | "color">

@@ -2,7 +2,8 @@ import { DesignIcon } from "@/components/DesignIcon"
 import { EditorIcon } from "@/components/EditorIcon"
 import { Button } from "@/components/ui/button"
 import { dogColorClass } from "@/lib/dogColors"
-import type { Dog, DogGoal, PlanBlock, TrainingSession } from "@/lib/goalSchemas"
+import type { Dog } from "@/lib/dogSchemas"
+import type { DogGoal, PlanBlock, TrainingSession } from "@/lib/goalSchemas"
 import { cn } from "@/lib/utils"
 
 type SessionOwnerPreviewProps = {

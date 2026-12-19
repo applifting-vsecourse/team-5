@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
-import type { PlannedTraining } from "@/lib/goalSchemas"
+import type { PlannedTraining } from "@/lib/dogSchemas"
 
 import { PlannedTrainingsList } from "./PlannedTrainingsList"
 
