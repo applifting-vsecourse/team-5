@@ -57,8 +57,9 @@ export function useGoalEditor({
   const membership = planQuery.data?.find((d) => d.goals.some((g) => g.id === goalId))
   const sessions = membership?.goals.find((g) => g.id === goalId)?.sessions ?? []
   const selected = sessions.find((s) => s.id === sessionId)
-  const isReadOnly =
-    goal?.status === "ARCHIVED" || goal?.status === "COMPLETED" || membership?.isArchived === true
+  // Mirrors the backend rule (#351): only an ACTIVE goal can be edited or scheduled.
+  const isGoalClosed = goal !== undefined && goal.status !== "ACTIVE"
+  const isReadOnly = isGoalClosed || membership?.isArchived === true
   const refresh = () => client.invalidateQueries({ queryKey: dogKeys.all })
   const { create, reorder, archiveSession, status } = useGoalEditorMutations({
     goalId,
@@ -79,7 +80,6 @@ export function useGoalEditor({
     isNewTrainingDirty ||
     (Boolean(selected) && isSessionDirty)
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
-  const isGoalClosed = goal?.status === "ARCHIVED" || goal?.status === "COMPLETED"
   const schedulableSession = sessions.find((session) => !session.isArchived)
   // A failed update rejects into GoalForm, which keeps the values and marks
   // the fields the server refused.

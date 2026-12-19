@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import type { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 
 export function GoalStatusActions({ editor }: { editor: ReturnType<typeof useGoalEditor> }) {
-  const { isReadOnly, status, isGoalClosed } = editor
+  const { isReadOnly, status, isGoalClosed, goal } = editor
 
   return (
     <>
@@ -28,7 +28,9 @@ export function GoalStatusActions({ editor }: { editor: ReturnType<typeof useGoa
       {isReadOnly && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Tento cíl je uzavřený. Tréninky a záznamy zůstávají dostupné ke čtení.
+            {goal?.status === "PAUSED"
+              ? "Tento cíl je pozastavený. Tréninky půjde upravovat a plánovat, až ho vrátíš mezi aktivní."
+              : "Tento cíl je uzavřený. Tréninky a záznamy zůstávají dostupné ke čtení."}
           </p>
           {isGoalClosed && (
             <Button

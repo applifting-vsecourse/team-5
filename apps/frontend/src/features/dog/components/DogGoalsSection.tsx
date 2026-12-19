@@ -89,7 +89,7 @@ export function GoalProgressCard({ goal, dogId }: { goal: PlanGoal; dogId: strin
           {completed} z {count} tréninků
         </p>
       </div>
-      {next && goal.status !== "ARCHIVED" && goal.status !== "COMPLETED" && (
+      {next && goal.status === "ACTIVE" && (
         <Link
           to="/dogs/$dogId/goals/$goalId"
           params={{ dogId, goalId: goal.id }}

@@ -1,5 +1,5 @@
 import { todayInAppZone } from '@/modules/dog/domain/calendar-date';
-import { GoalStatus } from '@/modules/dog/domain/goal';
+import { canScheduleTrainingAgain } from '@/modules/dog/domain/hierarchy';
 import {
   HistoryFilters,
   plannedMinutes,
@@ -39,15 +39,13 @@ export class HistoryService {
         dog: { id: row.dog.id, name: row.dog.name, color: row.dog.color },
         goalId: row.goalId ?? null,
         trainingId: row.trainingId ?? null,
-        canScheduleAgain: Boolean(
-          row.goalId &&
-          row.trainingId &&
-          !row.dog.isArchived &&
-          row.goal?.status === GoalStatus.ACTIVE &&
-          !row.goal.disciplineEntity?.isArchived &&
-          row.training &&
-          !row.training.isArchived,
-        ),
+        canScheduleAgain: canScheduleTrainingAgain({
+          goalId: row.goalId,
+          trainingId: row.trainingId,
+          dog: row.dog,
+          goal: row.goal,
+          training: row.training,
+        }),
         title: row.title,
         status: row.status,
         completedAt: row.completedAt,

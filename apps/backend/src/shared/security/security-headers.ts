@@ -22,8 +22,9 @@ export function buildSecurityHeadersOptions(
         upgradeInsecureRequests: isProduction ? [] : null,
       },
     },
-    // Allow the frontend origin to load uploaded dog photos (/uploads, /api/uploads).
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // Same-site covers the frontend locally (localhost:3050 -> localhost:4050) and on staging;
+    // legacy /uploads routes were removed in ADR 0003 (photos are served via /api/dogs/:id/photo).
+    crossOriginResourcePolicy: { policy: 'same-site' },
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     xFrameOptions: { action: 'deny' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
