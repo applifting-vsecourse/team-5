@@ -2,10 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
-import type { SessionCommands } from "@/lib/goalSchemas"
+import type { ExerciseFormValues, PlanBlock, SessionCommands } from "@/lib/goalSchemas"
 import { weekKeys } from "@/lib/weekKeys"
 
-import type { ExerciseFormValues, PlanBlock } from "@/features/dog/api/dogSchemas"
 import {
   createSessionStep,
   reorderSessionSteps,

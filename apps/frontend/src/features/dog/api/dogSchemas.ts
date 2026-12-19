@@ -111,18 +111,6 @@ export const dogFormSchema = z.object({
 
 export type DogFormValues = z.infer<typeof dogFormSchema>
 
-export {
-  dogGoalSchema,
-  dogGoalsSchema,
-  exerciseFormSchema,
-  planBlockSchema,
-  planBlocksSchema,
-  type DogGoal,
-  type ExerciseFormValues,
-  type GoalFormValues,
-  type PlanBlock,
-} from "@/lib/goalSchemas"
-
 // A goal's training planned for one calendar day (#71).
 export const trainingSchema = z.object({
   id: z.string(),

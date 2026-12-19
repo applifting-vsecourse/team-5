@@ -12,12 +12,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-
-import {
-  exerciseFormSchema,
-  type ExerciseFormValues,
-  type PlanBlock,
-} from "@/features/dog/api/dogSchemas"
+import { exerciseFormSchema, type ExerciseFormValues, type PlanBlock } from "@/lib/goalSchemas"
 
 import { StepDurationField } from "./StepDurationField"
 import { StepOptionalFields } from "./StepOptionalFields"

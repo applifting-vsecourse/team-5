@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { PlanBlock } from "@/features/dog/api/dogSchemas"
+import type { PlanBlock } from "@/lib/goalSchemas"
 
 import { TrainingPreview } from "./TrainingPreview"
 
