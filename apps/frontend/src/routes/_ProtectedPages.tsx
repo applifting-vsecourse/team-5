@@ -11,6 +11,7 @@ import { ROUTES } from "@/app/routes"
 import { AppSidebar } from "@/components/AppSidebar"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { Seo } from "@/components/Seo"
+import { canUseGoalTemplates, isTrainer } from "@/lib/roles"
 import { FirstSignInOnboarding } from "@/routes/-onboarding/FirstSignInOnboarding"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
@@ -54,7 +55,7 @@ function Layout() {
     }
     previousIdentity.current = identity
   }, [identity, router])
-  const isTrainer = user?.role === "trainer" || user?.role === "admin"
+  const isTrainerUser = isTrainer(user)
   if (!user) return null
   if (isTrainingFlow) {
     return (
@@ -75,16 +76,16 @@ function Layout() {
       <Seo />
       <AppSidebar
         user={{ name: user.name }}
-        isTrainer={isTrainer}
-        canOpenTemplates={user.role === "trainer"}
+        isTrainer={isTrainerUser}
+        canOpenTemplates={canUseGoalTemplates(user)}
       />
       <main className="min-w-0 flex-1 pb-[calc(var(--spacing-tab-bar)+var(--spacing-safe-bottom)+4rem)] md:pb-8">
         <Outlet />
       </main>
-      <BottomNav isTrainer={isTrainer} />
+      <BottomNav isTrainer={isTrainerUser} />
       {user.onboardingCompleted === false && (
         <FirstSignInOnboarding
-          isTrainer={isTrainer}
+          isTrainer={isTrainerUser}
           user={user}
         />
       )}

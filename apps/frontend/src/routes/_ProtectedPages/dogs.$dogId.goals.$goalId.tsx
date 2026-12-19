@@ -2,6 +2,7 @@ import { useCallback } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
+import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { EditGoalPage } from "@/features/dog/components/GoalEditorPage"
@@ -47,7 +48,7 @@ function EditGoalRoute() {
         goalId={goalId}
         returnToActivityId={search.zaznam}
         currentUserId={user?.id}
-        isTrainer={user?.role === "trainer"}
+        isTrainer={canUseGoalTemplates(user)}
         isNewTrainingRequested={search.novyTrenink === true}
         onNewTrainingRequestHandled={() =>
           void navigate({

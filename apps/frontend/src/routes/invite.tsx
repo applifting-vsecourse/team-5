@@ -10,12 +10,14 @@ import { AuthBrand } from "@/components/AuthLayout"
 import { DesignIcon } from "@/components/DesignIcon"
 import { EmptyState } from "@/components/EmptyState"
 import { InviteCodeDialog } from "@/components/InviteCodeDialog"
+import { PesAvatar } from "@/components/PesAvatar"
 import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { StatusChip } from "@/components/StatusChip"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { hasTrainerRole } from "@/lib/roles"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
@@ -23,7 +25,6 @@ import { accountHome } from "@/features/auth/lib/account-home"
 import { useAcceptInvitation, verifyInvitation } from "@/features/client/api/invitationApi"
 import { dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { CreateDogDialog } from "@/features/dog/components/CreateDogDialog"
-import { PesAvatar } from "@/features/dog/components/PesAvatar"
 
 export const Route = createFileRoute("/invite")({
   validateSearch: z.object({ code: z.string().optional() }),
@@ -40,7 +41,7 @@ function InvitePage() {
     enabled: Boolean(code),
     retry: false,
   })
-  const isClient = Boolean(session.data?.user && session.data.user.role !== "trainer")
+  const isClient = Boolean(session.data?.user && !hasTrainerRole(session.data.user))
   const dogs = useQuery({ ...dogsQueryOptions(), enabled: isClient })
   const ownedDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === session.data?.user.id)
   const [selected, setSelected] = useState<string[] | null>(null)
@@ -306,7 +307,7 @@ function InvitePage() {
                     </Link>
                   </Button>
                 </div>
-              ) : user.role === "trainer" || isMismatch ? (
+              ) : hasTrainerRole(user) || isMismatch ? (
                 <div className="space-y-4">
                   <Alert variant="destructive">
                     <AlertDescription>

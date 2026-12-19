@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { toastApiError } from "@/lib/api-errors"
+import { roleLabel } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -96,13 +97,7 @@ export function HeaderMenu({ isNavigation = false }: { isNavigation?: boolean })
             <span className="mt-1 text-xs text-muted-foreground">
               {user.username ? `@${user.username}` : user.email}
             </span>
-            <span className="mt-2 text-sm text-muted-foreground">
-              {user.role === "trainer"
-                ? "Trenér"
-                : user.role === "admin"
-                  ? "Administrátor"
-                  : "Psovod"}
-            </span>
+            <span className="mt-2 text-sm text-muted-foreground">{roleLabel(user)}</span>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
