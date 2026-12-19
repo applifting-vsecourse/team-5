@@ -17,7 +17,7 @@ import { StatusChip } from "@/components/StatusChip"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { isTrainer } from "@/lib/roles"
+import { hasTrainerRole } from "@/lib/roles"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
@@ -41,7 +41,7 @@ function InvitePage() {
     enabled: Boolean(code),
     retry: false,
   })
-  const isClient = Boolean(session.data?.user && !isTrainer(session.data.user))
+  const isClient = Boolean(session.data?.user && !hasTrainerRole(session.data.user))
   const dogs = useQuery({ ...dogsQueryOptions(), enabled: isClient })
   const ownedDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === session.data?.user.id)
   const [selected, setSelected] = useState<string[] | null>(null)
@@ -307,7 +307,7 @@ function InvitePage() {
                     </Link>
                   </Button>
                 </div>
-              ) : isTrainer(user) || isMismatch ? (
+              ) : hasTrainerRole(user) || isMismatch ? (
                 <div className="space-y-4">
                   <Alert variant="destructive">
                     <AlertDescription>

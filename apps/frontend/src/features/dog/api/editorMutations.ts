@@ -1,15 +1,15 @@
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
-import { sessionSchema } from "@/lib/goalSchemas"
-
 import {
   dogGoalSchema,
   planBlockSchema,
   planBlocksSchema,
-  trainingSchema,
+  sessionSchema,
   type ExerciseFormValues,
-} from "./dogSchemas"
+} from "@/lib/goalSchemas"
+
+import { trainingSchema } from "./dogSchemas"
 
 const sessionResponseSchema = sessionSchema.omit({ steps: true })
 

@@ -9,11 +9,20 @@ export function isTrainer(user: RoleBearer): boolean {
 }
 
 /**
+ * True only for the `trainer` role, admin excluded. Use it where the backend
+ * checks `role === "trainer"` (e.g. accepting an invitation is refused only to
+ * trainers) or where the UI speaks about the trainer's own clients.
+ */
+export function hasTrainerRole(user: RoleBearer): boolean {
+  return user?.role === "trainer"
+}
+
+/**
  * True only for strict `trainer` accounts — matches `GoalTemplatesService`
  * on the backend, which restricts templates to `role === "trainer"`.
  */
 export function canUseGoalTemplates(user: RoleBearer): boolean {
-  return user?.role === "trainer"
+  return hasTrainerRole(user)
 }
 
 /** Czech display label for the account role badge. */

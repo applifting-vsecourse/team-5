@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { canUseGoalTemplates, isTrainer, roleLabel } from "./roles"
+import { canUseGoalTemplates, hasTrainerRole, isTrainer, roleLabel } from "./roles"
 
 describe("roles helpers", () => {
   it("recognises trainer and admin in isTrainer", () => {
@@ -10,6 +10,13 @@ describe("roles helpers", () => {
     expect(isTrainer({ role: null })).toBe(false)
     expect(isTrainer(undefined)).toBe(false)
     expect(isTrainer(null)).toBe(false)
+  })
+
+  it("tells the trainer role apart from admin", () => {
+    expect(hasTrainerRole({ role: "trainer" })).toBe(true)
+    expect(hasTrainerRole({ role: "admin" })).toBe(false)
+    expect(hasTrainerRole({ role: "user" })).toBe(false)
+    expect(hasTrainerRole(undefined)).toBe(false)
   })
 
   it("restricts goal templates strictly to trainer role", () => {
