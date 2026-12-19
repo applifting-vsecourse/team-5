@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
-
-import { GoalTemplatePage } from "@/features/goal-templates/components/GoalTemplatePage"
-
 import { TemplateGoalForm } from "@/routes/-templates/TemplateGoalForm"
 import { TemplateSessionEditor } from "@/routes/-templates/TemplateSessionEditor"
 import { TemplateSessionList } from "@/routes/-templates/TemplateSessionList"
+
+import { GoalTemplatePage } from "@/features/goal-templates/components/GoalTemplatePage"
 
 export const Route = createFileRoute("/_ProtectedPages/templates/$templateId")({
   component: TemplateRoute,
