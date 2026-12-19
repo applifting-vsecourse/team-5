@@ -7,9 +7,9 @@ import { PesAvatar } from "@/components/PesAvatar"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 import { dogColorClass } from "@/lib/dogColors"
+import type { Dog } from "@/lib/dogSchemas"
 import { cn } from "@/lib/utils"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
 import { useRestoreDog } from "@/features/dog/hooks/useUpdateDog"
 
 import { CreateDogDialog } from "./CreateDogDialog"

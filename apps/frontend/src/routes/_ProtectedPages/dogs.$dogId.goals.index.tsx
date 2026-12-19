@@ -6,9 +6,9 @@ import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { dogColorClass } from "@/lib/dogColors"
+import { dogPlanQueryOptions } from "@/lib/dogPlan"
 
 import { dogDetailQueryOptions } from "@/features/dog/api/dogsQueryOptions"
-import { dogPlanQueryOptions } from "@/features/dog/api/trainingEditor"
 import { DogGoalsSection } from "@/features/dog/components/DogGoalsSection"
 
 export const Route = createFileRoute("/_ProtectedPages/dogs/$dogId/goals/")({

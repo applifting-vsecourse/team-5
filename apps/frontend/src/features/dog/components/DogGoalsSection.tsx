@@ -8,10 +8,11 @@ import { EmptyState } from "@/components/EmptyState"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 import { apiCalendarDate, todayCalendarDate } from "@/lib/calendarDate"
+import { dogPlanQueryOptions } from "@/lib/dogPlan"
+import type { PlanGoal } from "@/lib/goalSchemas"
 import { goalTrainingProgress } from "@/lib/goalTrainingProgress"
 import { cn } from "@/lib/utils"
 
-import { dogPlanQueryOptions, type PlanGoal } from "@/features/dog/api/trainingEditor"
 import { useSetDogDiscipline } from "@/features/dog/hooks/useSetDogDiscipline"
 
 export function GoalProgressCard({ goal, dogId }: { goal: PlanGoal; dogId: string }) {

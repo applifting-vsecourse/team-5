@@ -2,17 +2,14 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import { dogMetricsQueryOptions as sharedDogMetricsQueryOptions } from "@/lib/dogMetrics"
-import { dogGoalSchema, dogGoalsSchema } from "@/lib/goalSchemas"
+import { dogDetailQueryOptions, dogPlannedTrainingsQueryOptions } from "@/lib/dogPlan"
+import { dogsSchema } from "@/lib/dogSchemas"
+import { dogGoalsSchema } from "@/lib/goalSchemas"
 
 import { dogKeys } from "./dogKeys"
-import {
-  dogActivityPageSchema,
-  dogNotesSchema,
-  dogSchema,
-  dogsSchema,
-  plannedTrainingsSchema,
-  trainingsSchema,
-} from "./dogSchemas"
+import { dogActivityPageSchema, dogNotesSchema } from "./dogSchemas"
+
+export { dogDetailQueryOptions, dogPlannedTrainingsQueryOptions }
 
 export function dogsQueryOptions() {
   return queryOptions({
@@ -34,56 +31,12 @@ export function archivedDogsQueryOptions() {
   })
 }
 
-export function dogDetailQueryOptions(dogId: string) {
-  return queryOptions({
-    queryKey: dogKeys.detail(dogId),
-    queryFn: async () => {
-      const json = await api.get(`dogs/${dogId}`).json()
-      return dogSchema.parse(json)
-    },
-    enabled: Boolean(dogId),
-  })
-}
-
 export function dogGoalsQueryOptions(dogId: string) {
   return queryOptions({
     queryKey: dogKeys.goals(dogId),
     queryFn: async () => {
       const json = await api.get(`dogs/${dogId}/goals`).json()
       return dogGoalsSchema.parse(json)
-    },
-    enabled: Boolean(dogId),
-  })
-}
-
-export function goalQueryOptions(goalId: string) {
-  return queryOptions({
-    queryKey: dogKeys.goal(goalId),
-    queryFn: async () => {
-      const json = await api.get(`goals/${goalId}`).json()
-      return dogGoalSchema.parse(json)
-    },
-    enabled: Boolean(goalId),
-  })
-}
-
-export function goalTrainingsQueryOptions(goalId: string) {
-  return queryOptions({
-    queryKey: dogKeys.goalTrainings(goalId),
-    queryFn: async () => {
-      const json = await api.get(`goals/${goalId}/trainings`).json()
-      return trainingsSchema.parse(json)
-    },
-    enabled: Boolean(goalId),
-  })
-}
-
-export function dogPlannedTrainingsQueryOptions(dogId: string) {
-  return queryOptions({
-    queryKey: dogKeys.plannedTrainings(dogId),
-    queryFn: async () => {
-      const json = await api.get(`dogs/${dogId}/trainings`).json()
-      return plannedTrainingsSchema.parse(json)
     },
     enabled: Boolean(dogId),
   })

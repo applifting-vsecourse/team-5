@@ -11,8 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { clientDetailQueryOptions } from "@/features/client/api/clientsQueryOptions"
 import { ClientDetailView } from "@/features/client/components/ClientDetailView"
-import { ClientScheduleFlow } from "@/features/dog/components/ClientScheduleFlow"
 import { EndCollaborationButton } from "@/features/dog/components/EndCollaborationButton"
+import { ClientScheduleFlow } from "@/features/goal/components/ClientScheduleFlow"
 
 export const Route = createFileRoute("/_ProtectedPages/clients/$clientId")({
   component: ClientDetailPage,

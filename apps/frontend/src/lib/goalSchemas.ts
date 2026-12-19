@@ -63,6 +63,20 @@ export const exerciseFormSchema = z.object({
 export type PlanBlock = z.infer<typeof planBlockSchema>
 export type ExerciseFormValues = z.infer<typeof exerciseFormSchema>
 
+// A goal's training planned for one calendar day (#71).
+export const trainingSchema = z.object({
+  id: z.string(),
+  trainingId: z.string().optional(),
+  goalId: z.string(),
+  dogId: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z.enum(["PLANNED", "COMPLETED", "SKIPPED"]),
+  createdAt: z.coerce.date(),
+})
+
+export const trainingsSchema = z.array(trainingSchema)
+export type Training = z.infer<typeof trainingSchema>
+
 export const sessionSchema = z.object({
   id: z.string(),
   goalId: z.string(),
@@ -83,6 +97,29 @@ export const sessionSchema = z.object({
 })
 
 export type TrainingSession = z.infer<typeof sessionSchema>
+
+const planGoalSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  createdBy: z.object({ name: z.string() }).nullable().optional(),
+  criterion: z.string().nullable(),
+  principle: z.string().nullable(),
+  deadline: z.string().nullable().optional(),
+  status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"]),
+  sessions: z.array(sessionSchema),
+})
+
+export const planSchema = z.array(
+  z.object({
+    id: z.string(),
+    isArchived: z.boolean(),
+    discipline: z.object({ id: z.string(), name: z.string() }),
+    goals: z.array(planGoalSchema),
+  }),
+)
+
+export type DogPlan = z.infer<typeof planSchema>
+export type PlanGoal = z.infer<typeof planGoalSchema>
 
 // Live goals use the goal API. A template passes commands that rewrite its snapshot.
 export type SessionCommands = {

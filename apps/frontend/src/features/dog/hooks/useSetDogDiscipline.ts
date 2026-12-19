@@ -3,8 +3,7 @@ import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
-
-import { setDogDiscipline, type SetDisciplineInput } from "@/features/dog/api/setDogDiscipline"
+import { setDogDiscipline, type SetDisciplineInput } from "@/lib/setDogDiscipline"
 
 export function useSetDogDiscipline(dogId: string) {
   const queryClient = useQueryClient()

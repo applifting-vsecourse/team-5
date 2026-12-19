@@ -5,9 +5,9 @@ import { Seo } from "@/components/Seo"
 import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { NewGoalPage } from "@/features/dog/components/GoalEditorPage"
 import { dogGoalTemplatesQueryOptions } from "@/features/goal-templates/api/goalTemplates"
 import { useCreateGoalFromTemplate } from "@/features/goal-templates/hooks/useGoalTemplates"
+import { NewGoalPage } from "@/features/goal/components/GoalEditorPage"
 
 export const Route = createFileRoute("/_ProtectedPages/dogs/$dogId/goals/new")({
   component: NewGoalRoute,

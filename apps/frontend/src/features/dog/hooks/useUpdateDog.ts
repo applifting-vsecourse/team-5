@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
+import type { Dog } from "@/lib/dogSchemas"
 import { weekKeys } from "@/lib/weekKeys"
 
 import { dogKeys } from "@/features/dog/api/dogKeys"
-import type { Dog, UpdateDogInput } from "@/features/dog/api/dogSchemas"
+import type { UpdateDogInput } from "@/features/dog/api/dogSchemas"
 import { archiveDog, restoreDog, updateDog } from "@/features/dog/api/updateDog"
 
 function invalidateAfterArchiveChange(queryClient: ReturnType<typeof useQueryClient>, dog: Dog) {

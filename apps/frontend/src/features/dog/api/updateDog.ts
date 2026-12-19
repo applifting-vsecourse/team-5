@@ -1,6 +1,7 @@
 import { api } from "@/lib/api-client"
+import { dogSchema, type Dog } from "@/lib/dogSchemas"
 
-import { dogSchema, type Dog, type UpdateDogInput } from "./dogSchemas"
+import { type UpdateDogInput } from "./dogSchemas"
 
 export async function archiveDog(id: string): Promise<Dog> {
   return dogSchema.parse(await api.post(`dogs/${id}/archive`).json())

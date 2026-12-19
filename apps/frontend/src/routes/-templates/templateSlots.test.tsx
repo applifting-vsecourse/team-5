@@ -14,19 +14,19 @@ const { received } = vi.hoisted(() => {
   return { received: props }
 })
 
-vi.mock("@/features/dog/components/SessionEditor", () => ({
+vi.mock("@/features/goal/components/SessionEditor", () => ({
   SessionEditor: (props: Record<string, unknown>) => {
     received.editor = props
     return null
   },
 }))
-vi.mock("@/features/dog/components/GoalSessionList", () => ({
+vi.mock("@/features/goal/components/GoalSessionList", () => ({
   GoalSessionList: (props: Record<string, unknown>) => {
     received.list = props
     return null
   },
 }))
-vi.mock("@/features/dog/components/GoalForm", () => ({
+vi.mock("@/features/goal/components/GoalForm", () => ({
   GoalForm: (props: Record<string, unknown>) => {
     received.form = props
     return null

@@ -4,9 +4,9 @@ import { DogPlayerCard } from "@/components/DogPlayerCard"
 import { Button } from "@/components/ui/button"
 import { formatDayLong, todayCalendarDate } from "@/lib/calendarDate"
 import type { DogMetrics } from "@/lib/dogMetrics"
+import type { Dog, PlannedTraining } from "@/lib/dogSchemas"
 import { cn } from "@/lib/utils"
 
-import type { Dog, PlannedTraining } from "@/features/dog/api/dogSchemas"
 import {
   dogGoalsQueryOptions,
   dogMetricsQueryOptions,

@@ -1,8 +1,8 @@
+import type { Dog } from "@/lib/dogSchemas"
 import type { DogGoal } from "@/lib/goalSchemas"
 
-import type { Dog } from "@/features/dog/api/dogSchemas"
-import { SessionEditor } from "@/features/dog/components/SessionEditor"
 import type { GoalTemplateRenderers } from "@/features/goal-templates/components/GoalTemplatePage"
+import { SessionEditor } from "@/features/goal/components/SessionEditor"
 
 // The dog editor runs on a template with a stand-in dog and goal: the
 // template has neither, and scheduling makes no sense there.
