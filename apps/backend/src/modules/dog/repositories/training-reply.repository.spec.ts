@@ -1,6 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
-import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
+import { accessibleDogWhere } from '@/modules/dog/repositories/dog-access.where';
 import { mockDeep } from 'jest-mock-extended';
 import {
   recordMessageReply,

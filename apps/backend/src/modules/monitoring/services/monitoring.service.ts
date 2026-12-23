@@ -1,5 +1,5 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
-import { ErrorLog, ErrorSource } from '@/generated/prisma/client';
+import { ErrorLog, ErrorSource } from '@/modules/monitoring/domain/error-log';
 import { MonitoringRepository } from '@/modules/monitoring/repositories/monitoring.repository';
 import {
   computeFingerprint,

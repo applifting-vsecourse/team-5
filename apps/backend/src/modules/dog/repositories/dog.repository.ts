@@ -2,7 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import { Dog as PrismaDog } from '@/generated/prisma/client';
 import { Dog } from '@/modules/dog/domain/dog';
 import { dogPhotoUrl, StoredDogPhoto } from '@/modules/dog/domain/dog-photo';
-import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
+import { accessibleDogWhere } from '@/modules/dog/repositories/dog-access.where';
 import { Injectable } from '@nestjs/common';
 
 const dogRelations = {

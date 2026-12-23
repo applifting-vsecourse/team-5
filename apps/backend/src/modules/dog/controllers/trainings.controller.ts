@@ -8,7 +8,6 @@ import {
   WeekQueryDto,
   WeekTrainingResponseDto,
 } from '@/modules/dog/controllers/dto/training.dto';
-import { TrainingReplyRepository } from '@/modules/dog/repositories/training-reply.repository';
 import { TrainingsService } from '@/modules/dog/services/trainings.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -47,10 +46,7 @@ import {
   }),
 )
 export class TrainingsController {
-  constructor(
-    private readonly trainingsService: TrainingsService,
-    private readonly replies: TrainingReplyRepository,
-  ) {}
+  constructor(private readonly trainingsService: TrainingsService) {}
 
   @Get('trainings')
   @ApiOperation({
@@ -84,19 +80,14 @@ export class TrainingsController {
     @User() user: Identity,
     @Param('trainingId') trainingId: string,
   ): Promise<TrainingDetailResponseDto & { unreadReplyIds: string[] }> {
-    const unread = await this.replies.unread(user.id);
-    const training = await this.trainingsService.getTraining(user, trainingId);
-    const templateId = training.training.id;
+    const { training, unreadReplyIds } =
+      await this.trainingsService.getTrainingWithUnreadReplies(
+        user,
+        trainingId,
+      );
     return {
       ...TrainingDetailResponseDto.fromDomain(training, user.id),
-      unreadReplyIds: unread
-        .filter(
-          (reply) =>
-            reply.scheduledTrainingId === trainingId ||
-            (reply.kind === 'PLAN_CHANGED' &&
-              reply.scheduledTraining?.training.id === templateId),
-        )
-        .map((reply) => reply.id),
+      unreadReplyIds,
     };
   }
 

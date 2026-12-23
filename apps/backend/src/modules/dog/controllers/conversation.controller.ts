@@ -1,3 +1,8 @@
+import {
+  ConversationDetailResponseDto,
+  ConversationUpdateResponseDto,
+  TrainingMessageResponseDto,
+} from '@/modules/dog/controllers/dto/conversation.response.dto';
 import { ConversationService } from '@/modules/dog/services/conversation.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -48,13 +53,23 @@ export class ConversationController {
   constructor(private readonly service: ConversationService) {}
 
   @Get('updates')
-  updates(@User() user: Identity) {
-    return this.service.updates(user);
+  @ApiResponse({ status: 200, type: [ConversationUpdateResponseDto] })
+  async updates(
+    @User() user: Identity,
+  ): Promise<ConversationUpdateResponseDto[]> {
+    const items = await this.service.updates(user);
+    return items.map((item) => ConversationUpdateResponseDto.fromDomain(item));
   }
 
   @Get('activities/:id')
-  detail(@User() user: Identity, @Param('id') id: string) {
-    return this.service.detail(user, id);
+  @ApiResponse({ status: 200, type: ConversationDetailResponseDto })
+  async detail(
+    @User() user: Identity,
+    @Param('id') id: string,
+  ): Promise<ConversationDetailResponseDto> {
+    return ConversationDetailResponseDto.fromDomain(
+      await this.service.detail(user, id),
+    );
   }
 
   @Post('activities/:id/handled')
@@ -73,11 +88,14 @@ export class ConversationController {
   }
 
   @Post('activities/:id/messages')
-  reply(
+  @ApiResponse({ status: 201, type: TrainingMessageResponseDto })
+  async reply(
     @User() user: Identity,
     @Param('id') id: string,
     @Body() body: ReplyDto,
-  ) {
-    return this.service.reply(user, id, body.text);
+  ): Promise<TrainingMessageResponseDto> {
+    return TrainingMessageResponseDto.fromDomain(
+      await this.service.reply(user, id, body.text),
+    );
   }
 }

@@ -4,7 +4,7 @@ import {
   toCalendarDate,
   todayInAppZone,
 } from '@/modules/dog/domain/calendar-date';
-import { accessibleDogWhere } from '@/modules/dog/services/dog-access.where';
+import { accessibleDogWhere } from '@/modules/dog/repositories/dog-access.where';
 import { Injectable } from '@nestjs/common';
 
 const dogSummary = { id: true, name: true, color: true } as const;

@@ -11,7 +11,6 @@ import {
   dogNotesSchema,
   dogSchema,
   dogsSchema,
-  planBlocksSchema,
   plannedTrainingsSchema,
   trainingsSchema,
 } from "./dogSchemas"
@@ -64,18 +63,6 @@ export function goalQueryOptions(goalId: string) {
     queryFn: async () => {
       const json = await api.get(`goals/${goalId}`).json()
       return dogGoalSchema.parse(json)
-    },
-    enabled: Boolean(goalId),
-  })
-}
-
-// The plan of one goal, in the order it is trained.
-export function goalBlocksQueryOptions(goalId: string) {
-  return queryOptions({
-    queryKey: dogKeys.goalBlocks(goalId),
-    queryFn: async () => {
-      const json = await api.get(`goals/${goalId}/blocks`).json()
-      return planBlocksSchema.parse(json)
     },
     enabled: Boolean(goalId),
   })

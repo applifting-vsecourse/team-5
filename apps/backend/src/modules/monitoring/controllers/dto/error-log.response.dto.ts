@@ -1,4 +1,4 @@
-import { ErrorLog, ErrorSource } from '@/generated/prisma/client';
+import { ErrorLog, ErrorSource } from '@/modules/monitoring/domain/error-log';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ErrorLogResponseDto {

@@ -1,5 +1,10 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { Client, Invitation } from '@/modules/client/domain/client';
+import { Prisma } from '@/generated/prisma/client';
+import {
+  Client,
+  DuplicateInvitationCodeError,
+  Invitation,
+} from '@/modules/client/domain/client';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Injectable()
@@ -152,24 +157,34 @@ export class ClientRepository {
     code: string;
     expiresAt: Date;
   }): Promise<Invitation> {
-    const inv = await this.prisma.invitation.create({
-      data: {
-        trainerId: params.trainerId,
-        email: params.email ?? null,
-        code: params.code,
-        expiresAt: params.expiresAt,
-      },
-    });
+    try {
+      const inv = await this.prisma.invitation.create({
+        data: {
+          trainerId: params.trainerId,
+          email: params.email ?? null,
+          code: params.code,
+          expiresAt: params.expiresAt,
+        },
+      });
 
-    return {
-      id: inv.id,
-      code: inv.code,
-      email: inv.email,
-      trainerId: inv.trainerId,
-      expiresAt: inv.expiresAt,
-      usedAt: inv.usedAt,
-      createdAt: inv.createdAt,
-    };
+      return {
+        id: inv.id,
+        code: inv.code,
+        email: inv.email,
+        trainerId: inv.trainerId,
+        expiresAt: inv.expiresAt,
+        usedAt: inv.usedAt,
+        createdAt: inv.createdAt,
+      };
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new DuplicateInvitationCodeError();
+      }
+      throw err;
+    }
   }
 
   async findUserByEmail(

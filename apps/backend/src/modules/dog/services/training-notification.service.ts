@@ -5,7 +5,7 @@ import {
   TrainingNotification,
   TrainingNotificationItem,
 } from '@/core/email/templates/training-notification';
-import { TrainingNotificationKind } from '@/generated/prisma/client';
+import { TrainingNotificationKind } from '@/modules/dog/domain/enums';
 import { TrainingNotificationRepository } from '@/modules/dog/repositories/training-notification.repository';
 import { presentAuthor } from '@/shared/auth/domain/present-author';
 import { Config } from '@/shared/config/config.service';
@@ -19,6 +19,14 @@ import {
 
 export const NOTIFICATION_COOLDOWN_MS = 60 * 60 * 1000;
 const DIGEST_POLL_INTERVAL_MS = 60 * 1000;
+/** Stepped backoff delays after consecutive digest delivery failures. */
+export const DIGEST_RETRY_BACKOFF_MS = [
+  5 * 60 * 1000,
+  15 * 60 * 1000,
+  60 * 60 * 1000,
+] as const;
+/** Total consecutive failures (initial attempt + retries) before giving up. */
+export const DIGEST_MAX_FAILURES = DIGEST_RETRY_BACKOFF_MS.length + 1;
 
 @Injectable()
 export class TrainingNotificationService
@@ -27,6 +35,7 @@ export class TrainingNotificationService
   private readonly logger = new Logger(TrainingNotificationService.name);
   private digestTimer: ReturnType<typeof setInterval> | null = null;
   private isFlushing = false;
+  private readonly digestFailureCounts = new Map<string, number>();
 
   constructor(
     private readonly repository: TrainingNotificationRepository,
@@ -93,6 +102,7 @@ export class TrainingNotificationService
 
         if (!row.recipient.emailNotificationsEnabled) {
           await this.repository.clearEvents(row.id, eventIds);
+          this.digestFailureCounts.delete(row.id);
           continue;
         }
 
@@ -103,6 +113,7 @@ export class TrainingNotificationService
             dog.shares.some((share) => share.trainerId === row.recipientId));
         if (!canSee) {
           await this.repository.clearEvents(row.id, eventIds);
+          this.digestFailureCounts.delete(row.id);
           continue;
         }
 
@@ -130,12 +141,10 @@ export class TrainingNotificationService
             now,
             new Date(now.getTime() + NOTIFICATION_COOLDOWN_MS),
           );
+          this.digestFailureCounts.delete(row.id);
           sentCount += 1;
         } catch (error) {
-          this.logger.error(
-            `Failed to send digest email for workoutLog ${row.workoutLogId} to user ${row.recipientId}`,
-            error instanceof Error ? error.stack : String(error),
-          );
+          await this.handleDigestFailure(row, eventIds, now, error);
         }
       }
     } catch (error) {
@@ -147,6 +156,51 @@ export class TrainingNotificationService
       this.isFlushing = false;
     }
     return sentCount;
+  }
+
+  private async handleDigestFailure(
+    row: { id: string; workoutLogId: string; recipientId: string },
+    eventIds: string[],
+    now: Date,
+    error: unknown,
+  ): Promise<void> {
+    const failures = (this.digestFailureCounts.get(row.id) ?? 0) + 1;
+    const errorStack = error instanceof Error ? error.stack : String(error);
+
+    if (failures >= DIGEST_MAX_FAILURES) {
+      this.digestFailureCounts.delete(row.id);
+      this.logger.error(
+        `Failed to send digest email for workoutLog ${row.workoutLogId} to user ${row.recipientId} after ${failures} attempts; dropping pending digest`,
+        errorStack,
+      );
+      try {
+        await this.repository.clearEvents(row.id, eventIds);
+      } catch (clearError) {
+        this.logger.error(
+          `Failed to clear abandoned digest events for notification ${row.id}`,
+          clearError instanceof Error ? clearError.stack : String(clearError),
+        );
+      }
+      return;
+    }
+
+    const backoffMs = DIGEST_RETRY_BACKOFF_MS[failures - 1];
+    const nextRetryAt = new Date(now.getTime() + backoffMs);
+    this.digestFailureCounts.set(row.id, failures);
+    this.logger.error(
+      `Failed to send digest email for workoutLog ${row.workoutLogId} to user ${row.recipientId} (attempt ${failures}/${DIGEST_MAX_FAILURES}); retrying in ${backoffMs / 60_000} min`,
+      errorStack,
+    );
+    try {
+      await this.repository.rescheduleDigest(row.id, nextRetryAt);
+    } catch (rescheduleError) {
+      this.logger.error(
+        `Failed to reschedule digest notification ${row.id}`,
+        rescheduleError instanceof Error
+          ? rescheduleError.stack
+          : String(rescheduleError),
+      );
+    }
   }
 
   private async dispatch(

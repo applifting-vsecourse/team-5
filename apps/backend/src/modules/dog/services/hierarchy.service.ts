@@ -1,17 +1,17 @@
 import {
-  Discipline,
-  GoalTraining,
-  PlanBlock,
-  ScheduledTraining,
-} from '@/generated/prisma/client';
-import {
   CreateGoalTrainingData,
+  Discipline,
   DisciplineMembership,
   DogPlan,
+  GoalTraining,
   TrainingDetail,
   UpdateGoalTrainingData,
 } from '@/modules/dog/domain/hierarchy';
-import { CreatePlanBlockData } from '@/modules/dog/domain/plan-block';
+import {
+  CreatePlanBlockData,
+  PlanBlock,
+} from '@/modules/dog/domain/plan-block';
+import { ScheduledTraining } from '@/modules/dog/domain/scheduled-training';
 import { HierarchyRepository } from '@/modules/dog/repositories/hierarchy.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { GoalsService } from '@/modules/dog/services/goals.service';

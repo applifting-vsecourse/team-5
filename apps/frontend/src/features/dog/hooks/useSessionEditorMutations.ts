@@ -11,9 +11,33 @@ import {
   updateSession,
 } from "@/features/dog/api/editorMutations"
 import { deletePlanBlock, updatePlanBlock } from "@/features/dog/api/savePlanBlock"
+import type { DogPlan } from "@/features/dog/api/trainingEditor"
 import type { SessionCommands } from "@/features/dog/components/sessionCommands"
+import { reorderStepsByIds } from "@/features/dog/lib/stepOrder"
+
+const PAUSE_STEP_VALUES = {
+  title: "Pauza",
+  instruction: "Nech psa odpočinout a nabídni mu vodu.",
+  criterion: "Pes je připravený pokračovat.",
+  durationMinutes: 2,
+} as const
+
+function reorderSessionInPlan(plan: DogPlan, sessionId: string, ids: string[]): DogPlan {
+  return plan.map((discipline) => ({
+    ...discipline,
+    goals: discipline.goals.map((goal) => ({
+      ...goal,
+      sessions: goal.sessions.map((session) =>
+        session.id === sessionId
+          ? { ...session, steps: reorderStepsByIds(session.steps, ids) }
+          : session,
+      ),
+    })),
+  }))
+}
 
 export function useSessionEditorMutations({
+  dogId,
   session,
   step,
   parentForNew,
@@ -26,6 +50,7 @@ export function useSessionEditorMutations({
   onPlanSaved,
   commands,
 }: {
+  dogId: string
   session: { id: string }
   step: PlanBlock | "new" | null
   parentForNew: string | null
@@ -77,6 +102,7 @@ export function useSessionEditorMutations({
         queryClient: client,
       }),
   })
+  const planKey = dogKeys.plan(dogId)
   const reorder = useMutation({
     mutationFn: async (ids: string[]) => {
       if (commands) {
@@ -85,12 +111,30 @@ export function useSessionEditorMutations({
       }
       await reorderSessionSteps(session.id, ids)
     },
-    onSuccess: async () => {
-      await refresh()
+    onMutate: async (ids: string[]) => {
+      if (commands) return undefined
+      await client.cancelQueries({ queryKey: planKey })
+      const previous = client.getQueryData<DogPlan>(planKey)
+      client.setQueryData<DogPlan>(planKey, (old) =>
+        old ? reorderSessionInPlan(old, session.id, ids) : old,
+      )
+      return { previous }
+    },
+    onSuccess: () => {
       onPlanSaved?.()
     },
-    onError: (error) =>
-      toastApiError(error, "Pořadí se nepodařilo uložit.", { queryClient: client }),
+    onError: (error, _ids, context) => {
+      if (!commands && context?.previous !== undefined) {
+        client.setQueryData(planKey, context.previous)
+      }
+      toastApiError(error, "Pořadí se nepodařilo uložit.", {
+        queryClient: client,
+        refresh: commands ? undefined : [planKey],
+      })
+    },
+    onSettled: () => {
+      if (!commands) void refresh()
+    },
   })
   const remove = useMutation({
     mutationFn: (id: string) => (commands ? commands.deleteStep(id) : deletePlanBlock(id)),
@@ -124,17 +168,11 @@ export function useSessionEditorMutations({
   })
   const pause = useMutation({
     mutationFn: async () => {
-      const values = {
-        title: "Pauza",
-        instruction: "Nech psa odpočinout a nabídni mu vodu.",
-        criterion: "Pes je připravený pokračovat.",
-        durationMinutes: 2,
-      }
       if (commands) {
-        await commands.addStep(session.id, values)
+        await commands.addStep(session.id, PAUSE_STEP_VALUES)
         return
       }
-      await createSessionStep(session.id, values)
+      await createSessionStep(session.id, PAUSE_STEP_VALUES)
     },
     onSuccess: async () => {
       await refresh()

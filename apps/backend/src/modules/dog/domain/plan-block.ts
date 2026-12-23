@@ -1,6 +1,16 @@
-import { PlanBlock } from '@/generated/prisma/client';
-
-export type { PlanBlock };
+export type PlanBlock = {
+  id: string;
+  goalId: string;
+  trainingId: string;
+  parentId: string | null;
+  position: number;
+  title: string;
+  durationMinutes: number;
+  instruction: string | null;
+  criterion: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 export type CreatePlanBlockData = {
   title: string;

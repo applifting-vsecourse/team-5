@@ -2,8 +2,11 @@ import { randomInt } from 'node:crypto';
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { InviteClient } from '@/core/email/templates/invite-client';
-import { Prisma } from '@/generated/prisma/client';
-import { Client, Invitation } from '@/modules/client/domain/client';
+import {
+  Client,
+  DuplicateInvitationCodeError,
+  Invitation,
+} from '@/modules/client/domain/client';
 import { ClientRepository } from '@/modules/client/repositories/client.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import { Config } from '@/shared/config/config.service';
@@ -108,10 +111,7 @@ export class ClientsService {
         });
         break;
       } catch (err) {
-        if (
-          err instanceof Prisma.PrismaClientKnownRequestError &&
-          err.code === 'P2002'
-        ) {
+        if (err instanceof DuplicateInvitationCodeError) {
           continue;
         }
         throw err;

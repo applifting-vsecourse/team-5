@@ -138,6 +138,13 @@ export class TrainingNotificationRepository {
     });
   }
 
+  rescheduleDigest(notificationId: string, nextDigestAt: Date) {
+    return this.prisma.trainingEmailNotification.update({
+      where: { id: notificationId },
+      data: { nextDigestAt },
+    });
+  }
+
   async clearEvents(notificationId: string, eventIds: string[]) {
     await this.prisma.$transaction(async (tx) => {
       await tx.trainingEmailNotificationEvent.deleteMany({

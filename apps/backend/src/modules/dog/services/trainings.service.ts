@@ -1,4 +1,4 @@
-import { TrainingStatus, WorkoutLog } from '@/generated/prisma/client';
+import { WorkoutLog } from '@/modules/dog/domain/activity';
 import {
   fromCalendarDate,
   lastDayOfWeek,
@@ -9,12 +9,14 @@ import {
   CompleteTrainingData,
   ScheduledTraining,
   ScheduledTrainingDetail,
+  TrainingStatus,
   WeekTraining,
 } from '@/modules/dog/domain/scheduled-training';
 import { ScheduledTrainingRepository } from '@/modules/dog/repositories/scheduled-training.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { GoalsService } from '@/modules/dog/services/goals.service';
 import { TrainingNotificationService } from '@/modules/dog/services/training-notification.service';
+import { TrainingRepliesService } from '@/modules/dog/services/training-replies.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import {
   BadRequestException,
@@ -35,6 +37,7 @@ export class TrainingsService {
     private readonly goalsService: GoalsService,
     private readonly dogAccessService: DogAccessService,
     @Optional() private readonly notifications?: TrainingNotificationService,
+    @Optional() private readonly repliesService?: TrainingRepliesService,
   ) {}
 
   // Details of a single scheduled training for walkthrough (#76).
@@ -59,6 +62,21 @@ export class TrainingsService {
     }
 
     return training;
+  }
+
+  async getTrainingWithUnreadReplies(
+    user: Identity,
+    trainingId: string,
+  ): Promise<{ training: ScheduledTrainingDetail; unreadReplyIds: string[] }> {
+    const training = await this.getTraining(user, trainingId);
+    const unreadReplyIds = this.repliesService
+      ? await this.repliesService.unreadIdsForTraining(
+          user,
+          trainingId,
+          training.training.id,
+        )
+      : [];
+    return { training, unreadReplyIds };
   }
 
   // Completes the scheduled training and writes a workout log (#77).

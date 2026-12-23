@@ -1,5 +1,12 @@
-import { TrainingMessage } from '@/generated/prisma/client';
 import { Author, presentAuthor } from '@/shared/auth/domain/present-author';
+
+export type TrainingMessage = {
+  id: string;
+  workoutLogId: string;
+  authorId: string | null;
+  text: string;
+  createdAt: Date;
+};
 
 // Shared read projection for the training thread; never expose a stale author
 // snapshot after account deletion. Thread creation/composition belongs to F-21.
