@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { authKeys } from "@/lib/auth-keys"
 import { routeTree } from "@/routeTree.gen"
+import { defaultAppHandlers } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
@@ -14,8 +16,6 @@ const auth = vi.hoisted(() => ({
   signInSocial: vi.fn(),
   signOut: vi.fn(),
 }))
-const dogApi = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock("@/lib/api-client", () => ({ api: { get: dogApi.get } }))
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {
     signUp: { email: auth.signUp },
@@ -83,7 +83,7 @@ beforeEach(() => {
   )
   auth.getSession.mockResolvedValue({ data: null, error: null })
   auth.signUp.mockResolvedValue({ data: { user }, error: null })
-  dogApi.get.mockReturnValue({ json: () => Promise.resolve([]) })
+  server.use(...defaultAppHandlers())
 })
 
 afterEach(() => {
@@ -252,20 +252,16 @@ describe("owner registration", () => {
   })
 
   it("keeps the trainer invitation code when opening registration from the landing page", async () => {
-    dogApi.get.mockImplementation((path: string) => {
-      if (path.includes("invitations/ABC123")) {
-        return {
-          json: () =>
-            Promise.resolve({
-              valid: true,
-              code: "ABC123",
-              trainerName: "Trenér",
-              isExistingUser: false,
-            }),
-        }
-      }
-      return { json: () => Promise.resolve([]) }
-    })
+    server.use(
+      http.get(apiUrl("invitations/ABC123"), () =>
+        HttpResponse.json({
+          valid: true,
+          code: "ABC123",
+          trainerName: "Trenér",
+          isExistingUser: false,
+        }),
+      ),
+    )
     const { interaction, router } = await openPage("/")
     await interaction.click(await screen.findByRole("button", { name: "Mám pozvánku od trenéra" }))
     await interaction.type(screen.getByLabelText("Kód pozvánky"), "ABC123")
@@ -286,9 +282,10 @@ describe("owner registration", () => {
       updatedAt: "2026-10-21T10:00:00Z",
     }
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    dogApi.get.mockImplementation((path: string) => ({
-      json: () => Promise.resolve(path === "dogs" ? [dog] : path === "dogs/dog-1" ? dog : []),
-    }))
+    server.use(
+      http.get(apiUrl("dogs"), () => HttpResponse.json([dog])),
+      http.get(apiUrl("dogs/dog-1"), () => HttpResponse.json(dog)),
+    )
     const { router } = await openPage("/dogs")
     expect(await screen.findByText("Rex")).toBeInTheDocument()
     expect(screen.queryByText("Přidejte prvního psa")).not.toBeInTheDocument()

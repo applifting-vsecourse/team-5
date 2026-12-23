@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { authKeys } from "@/lib/auth-keys"
 import { routeTree } from "@/routeTree.gen"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 const auth = vi.hoisted(() => ({
   deleteUser: vi.fn(),
@@ -14,7 +15,6 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 vi.mock("@/features/auth/lib/auth-client", () => ({ authClient: auth }))
-vi.mock("@/lib/api-client", () => ({ api: { get: () => ({ json: () => Promise.resolve([]) }) } }))
 
 const owner = { id: "owner-1", name: "Jana", email: "jana@example.com", role: "user" }
 const clients: QueryClient[] = []
@@ -45,6 +45,11 @@ async function openPage(path = "/account", role: string | null = "user") {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  server.use(
+    http.get(apiUrl("dogs"), () => HttpResponse.json([])),
+    http.get(apiUrl("training-replies"), () => HttpResponse.json([])),
+    http.get(apiUrl("onboarding"), () => HttpResponse.json({ steps: [] })),
+  )
   auth.listAccounts.mockResolvedValue({ data: [{ providerId: "credential" }], error: null })
   vi.stubGlobal(
     "matchMedia",

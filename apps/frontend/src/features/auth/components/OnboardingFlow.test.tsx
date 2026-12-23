@@ -3,13 +3,11 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
+
 import { OnboardingFlow, type OnboardingDog } from "./OnboardingFlow"
 
 let mockSteps: { id: string; isDone: boolean }[] = []
-
-vi.mock("@/lib/api-client", () => ({
-  api: { get: () => ({ json: () => Promise.resolve({ steps: mockSteps }) }) },
-}))
 
 function renderFlow({
   isTrainer = false,
@@ -59,6 +57,7 @@ describe("OnboardingFlow", () => {
   beforeEach(() => {
     mockSteps = []
     window.localStorage.clear()
+    server.use(http.get(apiUrl("onboarding"), () => HttpResponse.json({ steps: mockSteps })))
   })
 
   it("asks a handler about a trainer and disciplines, then offers the matching actions", async () => {

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { authKeys } from "@/lib/auth-keys"
 import { routeTree } from "@/routeTree.gen"
+import { defaultAppHandlers } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { dogKeys } from "@/features/dog/api/dogKeys"
@@ -17,11 +19,6 @@ const auth = vi.hoisted(() => ({
   signInSocial: vi.fn(),
   signOut: vi.fn(),
 }))
-const dogApi = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn().mockReturnValue({ json: () => Promise.resolve({ success: true }) }),
-}))
-vi.mock("@/lib/api-client", () => ({ api: { get: dogApi.get, post: dogApi.post } }))
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {
     signUp: { email: auth.signUp },
@@ -88,7 +85,28 @@ beforeEach(() => {
   )
   auth.getSession.mockResolvedValue({ data: null, error: null })
   auth.signUp.mockResolvedValue({ data: { user }, error: null })
-  dogApi.get.mockReturnValue({ json: () => Promise.resolve([]) })
+  server.use(
+    ...defaultAppHandlers(),
+    http.get(apiUrl("activities/:id"), ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        title: "Trénink",
+        dog: { id: "dog-1", name: "Rex", color: 1 },
+        completedAt: "2026-10-21T10:00:00Z",
+        successRate: null,
+        note: null,
+        videoUrl: null,
+        messages: [],
+      }),
+    ),
+    http.get(apiUrl("invitations/:code"), ({ params }) =>
+      HttpResponse.json({
+        valid: true,
+        code: String(params.code),
+        trainerName: "Trenér",
+      }),
+    ),
+  )
 })
 
 afterEach(() => {
@@ -152,7 +170,7 @@ describe("login and logout", () => {
 
   it("clears expired private data and late requests before another owner signs in", async () => {
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    dogApi.get.mockReturnValue({ json: () => Promise.resolve([oldDog]) })
+    server.use(http.get(apiUrl("dogs"), () => HttpResponse.json([oldDog])))
     const { interaction, router, queryClient } = await openPage("/dogs")
     await screen.findByText(oldDog.name)
     queryClient.setQueryData(["week", "2026-10-19"], [{ ownerId: user.id }])
@@ -183,7 +201,7 @@ describe("login and logout", () => {
       auth.getSession.mockResolvedValue({ data: { user: otherUser }, error: null })
       return Promise.resolve({ data: { user: otherUser }, error: null })
     })
-    dogApi.get.mockReturnValue({ json: () => Promise.resolve([newDog]) })
+    server.use(http.get(apiUrl("dogs"), () => HttpResponse.json([newDog])))
     await fillForm(interaction)
     await interaction.click(screen.getByRole("button", { name: "Přihlásit se" }))
     await screen.findByText(otherUser.email)
@@ -199,11 +217,11 @@ describe("login and logout", () => {
 
   it("remounts private views when a session refresh changes the account", async () => {
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    dogApi.get.mockReturnValue({ json: () => Promise.resolve([oldDog]) })
+    server.use(http.get(apiUrl("dogs"), () => HttpResponse.json([oldDog])))
     const { queryClient } = await openPage("/dogs")
     await screen.findByText(oldDog.name)
     auth.getSession.mockResolvedValue({ data: { user: otherUser }, error: null })
-    dogApi.get.mockReturnValue({ json: () => Promise.resolve([newDog]) })
+    server.use(http.get(apiUrl("dogs"), () => HttpResponse.json([newDog])))
     await act(async () => {
       await queryClient.fetchQuery({ ...authSessionQueryOptions(), staleTime: 0 })
     })
@@ -236,7 +254,7 @@ describe("login and logout", () => {
 
   it("returns to login when a background refresh discovers session expiry", async () => {
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    dogApi.get.mockReturnValue({ json: () => Promise.resolve([oldDog]) })
+    server.use(http.get(apiUrl("dogs"), () => HttpResponse.json([oldDog])))
     const { queryClient } = await openPage("/dogs")
     await screen.findByText(oldDog.name)
     auth.getSession.mockResolvedValue({ data: null, error: null })

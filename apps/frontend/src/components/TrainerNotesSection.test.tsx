@@ -3,19 +3,10 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
 import { todayCalendarDate } from "@/lib/calendarDate"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { TrainerNotesSection } from "./TrainerNotesSection"
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
 
 const dogs = [
   { id: "d1", name: "Rex", color: 1 },
@@ -84,11 +75,7 @@ const renderSection = (props?: { lockedDog?: { id: string; name: string; color: 
 
 beforeEach(() => {
   mockViewport(true)
-  vi.mocked(api.get).mockReset()
-  vi.mocked(api.post).mockReset()
-  vi.mocked(api.patch).mockReset()
-  vi.mocked(api.delete).mockReset()
-  vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve(notes) } as never)
+  server.use(http.get(apiUrl("clients/c1/notes"), () => HttpResponse.json(notes)))
 })
 
 afterEach(() => {
@@ -97,6 +84,14 @@ afterEach(() => {
 
 describe("TrainerNotesSection", () => {
   it("renders Moje poznámky with privacy notice, pinned highlight, and dog/general labels", async () => {
+    const onGetNotes = vi.fn()
+    server.use(
+      http.get(apiUrl("clients/c1/notes"), ({ request }) => {
+        onGetNotes(new URL(request.url).searchParams.get("dogId"))
+        return HttpResponse.json(notes)
+      }),
+    )
+
     renderSection()
 
     expect(screen.getByRole("heading", { name: "Moje poznámky" })).toBeInTheDocument()
@@ -108,14 +103,18 @@ describe("TrainerNotesSection", () => {
     expect(screen.getByText("Rex")).toBeInTheDocument()
     expect(screen.getByText("Preferuje večerní lekce")).toBeInTheDocument()
     expect(screen.getByText("Obecné")).toBeInTheDocument()
-    expect(api.get).toHaveBeenCalledWith("clients/c1/notes")
+    expect(onGetNotes).toHaveBeenCalledWith(null)
   })
 
   it("toggles pin state via PATCH /trainer-notes/:id", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.patch).mockReturnValue({
-      json: () => Promise.resolve({ ...notes[1], isPinned: true }),
-    } as never)
+    const onPatchNote = vi.fn()
+    server.use(
+      http.patch(apiUrl("trainer-notes/tn-gen"), async ({ request }) => {
+        onPatchNote(await request.json())
+        return HttpResponse.json({ ...notes[1], isPinned: true })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Preferuje večerní lekce")
@@ -123,17 +122,17 @@ describe("TrainerNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /připnout poznámku preferuje/i }))
 
     await waitFor(() => {
-      expect(api.patch).toHaveBeenCalledWith("trainer-notes/tn-gen", {
-        json: { isPinned: true },
-      })
+      expect(onPatchNote).toHaveBeenCalledWith({ isPinned: true })
     })
   })
 
   it("creates a general note from ClientDetailView", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.post).mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    const onCreateNote = vi.fn()
+    server.use(
+      http.post(apiUrl("clients/c1/notes"), async ({ request }) => {
+        onCreateNote(await request.json())
+        return HttpResponse.json({
           id: "tn-new",
           clientId: "c1",
           dogId: null,
@@ -144,8 +143,9 @@ describe("TrainerNotesSection", () => {
           isPinned: false,
           createdAt: "2026-11-19T10:00:00.000Z",
           updatedAt: "2026-11-19T10:00:00.000Z",
-        }),
-    } as never)
+        })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Citlivost na hluk")
@@ -158,13 +158,11 @@ describe("TrainerNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /přidat poznámku/i }))
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith("clients/c1/notes", {
-        json: {
-          date: todayCalendarDate(),
-          dogId: null,
-          title: "Příští lekce",
-          text: "Navázat na odložení v parku.",
-        },
+      expect(onCreateNote).toHaveBeenCalledWith({
+        date: todayCalendarDate(),
+        dogId: null,
+        title: "Příští lekce",
+        text: "Navázat na odložení v parku.",
       })
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
@@ -172,10 +170,16 @@ describe("TrainerNotesSection", () => {
 
   it("automatically assigns lockedDog when creating from DogDetailView", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve([notes[0]]) } as never)
-    vi.mocked(api.post).mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    const onGetNotes = vi.fn()
+    const onCreateNote = vi.fn()
+    server.use(
+      http.get(apiUrl("clients/c1/notes"), ({ request }) => {
+        onGetNotes(new URL(request.url).searchParams.get("dogId"))
+        return HttpResponse.json([notes[0]])
+      }),
+      http.post(apiUrl("clients/c1/notes"), async ({ request }) => {
+        onCreateNote(await request.json())
+        return HttpResponse.json({
           id: "tn-dog",
           clientId: "c1",
           dogId: "d1",
@@ -186,12 +190,13 @@ describe("TrainerNotesSection", () => {
           isPinned: false,
           createdAt: "2026-11-19T10:00:00.000Z",
           updatedAt: "2026-11-19T10:00:00.000Z",
-        }),
-    } as never)
+        })
+      }),
+    )
 
     renderSection({ lockedDog: dogs[0] })
     await screen.findByText("Citlivost na hluk")
-    expect(api.get).toHaveBeenCalledWith("clients/c1/notes", { searchParams: { dogId: "d1" } })
+    expect(onGetNotes).toHaveBeenCalledWith("d1")
 
     await user.click(screen.getByRole("button", { name: /nová poznámka/i }))
     await user.type(screen.getByLabelText("Název"), "Rychlý start")
@@ -199,20 +204,24 @@ describe("TrainerNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /přidat poznámku/i }))
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith("clients/c1/notes", {
-        json: {
-          date: todayCalendarDate(),
-          dogId: "d1",
-          title: "Rychlý start",
-          text: "Odměnit hned po vykročení.",
-        },
+      expect(onCreateNote).toHaveBeenCalledWith({
+        date: todayCalendarDate(),
+        dogId: "d1",
+        title: "Rychlý start",
+        text: "Odměnit hned po vykročení.",
       })
     })
   })
 
   it("asks for confirmation before deleting a note", async () => {
     const user = userEvent.setup()
-    vi.mocked(api.delete).mockResolvedValue({} as never)
+    const onDeleteNote = vi.fn()
+    server.use(
+      http.delete(apiUrl("trainer-notes/tn-pin"), () => {
+        onDeleteNote()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
 
     renderSection()
     await screen.findByText("Citlivost na hluk")
@@ -222,12 +231,12 @@ describe("TrainerNotesSection", () => {
     await user.click(screen.getByRole("button", { name: /^smazat$/i }))
 
     await waitFor(() => {
-      expect(api.delete).toHaveBeenCalledWith("trainer-notes/tn-pin")
+      expect(onDeleteNote).toHaveBeenCalledOnce()
     })
   })
 
   it("shows an empty state with privacy explanation and single create button", async () => {
-    vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve([]) } as never)
+    server.use(http.get(apiUrl("clients/c1/notes"), () => HttpResponse.json([])))
     const user = userEvent.setup()
 
     renderSection()

@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { TrainingRecordPage } from "./TrainingRecordPage"
 
@@ -41,13 +41,6 @@ vi.mock("@tanstack/react-router", async () => {
     },
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-}))
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -110,12 +103,7 @@ function createWrapper() {
 describe("TrainingRecordPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      if (String(url) === "activities/act-1") {
-        return { json: () => Promise.resolve(detail) } as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${String(url)}`)
-    })
+    server.use(http.get(apiUrl("activities/act-1"), () => HttpResponse.json(detail)))
   })
 
   it("renders record summary and thread without plan steps", async () => {
@@ -210,11 +198,10 @@ describe("TrainingRecordPage", () => {
     await screen.findByRole("heading", { name: "Přivolání v parku" })
     expect(screen.queryByRole("link", { name: "Upravit plán" })).not.toBeInTheDocument()
 
-    vi.mocked(api.get).mockImplementation(
-      () =>
-        ({
-          json: () => Promise.resolve({ ...detail, goalId: null, goal: null }),
-        }) as ReturnType<typeof api.get>,
+    server.use(
+      http.get(apiUrl("activities/act-2"), () =>
+        HttpResponse.json({ ...detail, id: "act-2", goalId: null, goal: null }),
+      ),
     )
     rerender(
       <TrainingRecordPage
@@ -229,16 +216,14 @@ describe("TrainingRecordPage", () => {
   })
 
   it("shows filled sleep quality and environment context above the thread (#96)", async () => {
-    vi.mocked(api.get).mockImplementation(
-      () =>
-        ({
-          json: () =>
-            Promise.resolve({
-              ...detail,
-              sleepQuality: "POOR",
-              environment: "OUTDOORS",
-            }),
-        }) as ReturnType<typeof api.get>,
+    server.use(
+      http.get(apiUrl("activities/act-1"), () =>
+        HttpResponse.json({
+          ...detail,
+          sleepQuality: "POOR",
+          environment: "OUTDOORS",
+        }),
+      ),
     )
 
     render(
@@ -272,15 +257,13 @@ describe("TrainingRecordPage", () => {
   })
 
   it("renders http:// and https:// video links as clickable new-tab links (#78)", async () => {
-    vi.mocked(api.get).mockImplementation(
-      () =>
-        ({
-          json: () =>
-            Promise.resolve({
-              ...detail,
-              videoUrl: "http://example.com/trainloop-video",
-            }),
-        }) as ReturnType<typeof api.get>,
+    server.use(
+      http.get(apiUrl("activities/act-1"), () =>
+        HttpResponse.json({
+          ...detail,
+          videoUrl: "http://example.com/trainloop-video",
+        }),
+      ),
     )
 
     render(

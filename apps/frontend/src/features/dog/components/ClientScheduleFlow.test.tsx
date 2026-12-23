@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { ClientScheduleFlow } from "./ClientScheduleFlow"
 
@@ -29,7 +29,6 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
 }))
-vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
 vi.mock("@/features/dog/components/EditorSheet", () => ({
   EditorSheet: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div>
@@ -102,30 +101,33 @@ function renderFlow(dogs = client.dogs) {
 describe("ClientScheduleFlow", () => {
   beforeEach(() => vi.clearAllMocks())
   it("selects the requested dog and goal before opening its training calendar", async () => {
-    vi.mocked(api.get).mockReturnValue({
-      json: () =>
-        Promise.resolve([
+    const onGetPlan = vi.fn()
+    server.use(
+      http.get(apiUrl("dogs/:dogId/plan"), ({ params }) => {
+        onGetPlan(params.dogId)
+        return HttpResponse.json([
           {
             id: "discipline",
             isArchived: false,
             discipline: { id: "agility", name: "Agility" },
             goals: [goal("g1", "Skoky"), goal("g2", "Slalom")],
           },
-        ]),
-    } as unknown as ReturnType<typeof api.get>)
+        ])
+      }),
+    )
     const user = userEvent.setup()
     renderFlow()
-    expect(api.get).not.toHaveBeenCalled()
+    expect(onGetPlan).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Bára" }))
     await user.click(await screen.findByRole("button", { name: "Slalom" }))
-    expect(api.get).toHaveBeenCalledWith("dogs/bara/plan")
+    expect(onGetPlan).toHaveBeenCalledWith("bara")
     await user.click(screen.getByRole("button", { name: "Vybrat termíny" }))
     expect(screen.getByText("Kalendář bara g2 g2-training")).toBeInTheDocument()
   })
   it("shows the training summary and creation action even for single choices", async () => {
-    vi.mocked(api.get).mockReturnValue({
-      json: () =>
-        Promise.resolve([
+    server.use(
+      http.get(apiUrl("dogs/rex/plan"), () =>
+        HttpResponse.json([
           {
             id: "discipline",
             isArchived: false,
@@ -133,7 +135,8 @@ describe("ClientScheduleFlow", () => {
             goals: [goal("g1", "Skoky")],
           },
         ]),
-    } as unknown as ReturnType<typeof api.get>)
+      ),
+    )
     const user = userEvent.setup()
     renderFlow(client.dogs.slice(0, 1))
     expect(await screen.findByText("Trénink")).toBeInTheDocument()
@@ -149,9 +152,7 @@ describe("ClientScheduleFlow", () => {
     expect(screen.getByRole("link", { name: "Vytvořit nový trénink" })).toBeInTheDocument()
   })
   it("lets the user retry a failed plan request", async () => {
-    vi.mocked(api.get).mockReturnValue({
-      json: () => Promise.reject(new Error("offline")),
-    } as unknown as ReturnType<typeof api.get>)
+    server.use(http.get(apiUrl("dogs/rex/plan"), () => HttpResponse.error()))
     renderFlow(client.dogs.slice(0, 1))
     expect(await screen.findByRole("button", { name: /Zkusit znovu/i })).toBeInTheDocument()
     expect(screen.queryByText(/Kalendář/)).not.toBeInTheDocument()

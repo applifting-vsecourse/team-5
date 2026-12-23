@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { AwaitingReactionSection } from "./AwaitingReactionSection"
 
@@ -36,10 +36,6 @@ vi.mock("@tanstack/react-router", async () => {
     ),
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: { get: vi.fn(), post: vi.fn() },
-}))
 
 const rex = { id: "dog-rex", name: "Rex", color: 1 }
 const awaitingRecord = (activityId: string, title: string, since: string) => ({
@@ -77,9 +73,7 @@ const overview = (awaiting: unknown[]) => ({
 })
 
 function serve(awaiting: unknown[]) {
-  vi.mocked(api.get).mockReturnValue({
-    json: () => Promise.resolve(overview(awaiting)),
-  } as unknown as ReturnType<typeof api.get>)
+  server.use(http.get(apiUrl("overview/trainer"), () => HttpResponse.json(overview(awaiting))))
 }
 
 const renderSection = () => {
@@ -116,13 +110,19 @@ describe("AwaitingReactionSection", () => {
   })
 
   it("marks a record handled without replying", async () => {
+    const onHandled = vi.fn()
     serve([awaitingRecord("a-old", "Přivolání", "2026-11-01T10:00:00Z")])
-    vi.mocked(api.post).mockResolvedValue(new Response(null, { status: 204 }) as never)
+    server.use(
+      http.post(apiUrl("activities/a-old/handled"), () => {
+        onHandled()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
     renderSection()
 
     await userEvent.click(await screen.findByRole("button", { name: "Vyřízeno: Rex · Přivolání" }))
 
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("activities/a-old/handled"))
+    await waitFor(() => expect(onHandled).toHaveBeenCalledOnce())
   })
 
   it("explains the empty queue", async () => {
