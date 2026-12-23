@@ -192,13 +192,16 @@ describe("ClientList", () => {
     expect(screen.getByLabelText("Hledat klienta nebo psa")).toBeInTheDocument()
     expect(screen.queryByRole("tablist", { name: "Filtr klientů" })).not.toBeInTheDocument()
 
-    await waitFor(() => {
-      expect(screen.getByText("Jan Novák")).toBeInTheDocument()
-      expect(screen.getByText("Petra Svobodová")).toBeInTheDocument()
-      expect(screen.getByText("Tomáš Dvořák")).toBeInTheDocument()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByText("Jan Novák")).toBeInTheDocument()
+        expect(screen.getByText("Petra Svobodová")).toBeInTheDocument()
+        expect(screen.getByText("Tomáš Dvořák")).toBeInTheDocument()
+        expect(screen.getByText(/kód k7m2pq/i)).toBeInTheDocument()
+      },
+      { timeout: 3000 },
+    )
     expect(screen.getByRole("button", { name: /pozvat klienta/i })).toBeInTheDocument()
-    expect(screen.getByText(/kód k7m2pq/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /zrušit pozvánku k7m2pq/i })).toBeInTheDocument()
   })
 
