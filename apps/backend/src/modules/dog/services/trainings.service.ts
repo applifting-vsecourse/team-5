@@ -1,3 +1,4 @@
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import { WorkoutLog } from '@/modules/dog/domain/activity';
 import {
   fromCalendarDate,
@@ -286,13 +287,16 @@ export class TrainingsService {
     }
 
     const training =
-      await this.scheduledTrainingRepository.createPlannedTraining({
-        trainingId,
-        goalId,
-        dogId: goal.dogId,
-        createdById: user.id,
-        date: fromCalendarDate(date),
-      });
+      await this.scheduledTrainingRepository.createPlannedTraining(
+        {
+          trainingId,
+          goalId,
+          dogId: goal.dogId,
+          createdById: user.id,
+          date: fromCalendarDate(date),
+        },
+        clientActivity(user, goal.dogId, now),
+      );
     if (!training) {
       throw new ConflictException(
         'This training is already planned on this day',

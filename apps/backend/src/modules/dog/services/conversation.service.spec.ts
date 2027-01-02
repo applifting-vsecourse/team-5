@@ -98,7 +98,13 @@ describe('training conversations', () => {
     );
     await service.reply(user, 'record', '  Reply  ');
     expect(access.getAccessibleDog).toHaveBeenCalledWith(user, 'shared-dog');
-    expect(repo.reply).toHaveBeenCalledWith('record', 'trainer', 'Reply');
+    // The trainer's active client is written in the reply's transaction.
+    expect(repo.reply).toHaveBeenCalledWith(
+      'record',
+      'trainer',
+      'Reply',
+      expect.objectContaining({ trainerId: 'trainer', dogId: 'shared-dog' }),
+    );
     expect(notifications.notifyMessage).toHaveBeenCalledWith(
       'record',
       'trainer',

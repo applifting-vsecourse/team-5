@@ -1,0 +1,48 @@
+import { APP_TIME_ZONE } from '@/modules/dog/domain/calendar-date';
+
+// Trainer tariff (#392, PO feedback FB2): only the trainer pays, for the
+// clients they actively worked with in a calendar month. The ceník (#394)
+// must show the same numbers, so they live in one place.
+const FREE_ACTIVE_CLIENTS = 3;
+const PRICE_PER_ACTIVE_CLIENT_CZK = 49;
+const MONTHLY_CAP_CZK = 1490;
+
+export type TrainerTariff = {
+  // Calendar month in the app time zone, "YYYY-MM".
+  month: string;
+  activeClients: number;
+  amountCzk: number;
+  freeActiveClients: number;
+  pricePerActiveClientCzk: number;
+  monthlyCapCzk: number;
+};
+
+export const monthlyAmountCzk = (activeClients: number): number =>
+  Math.min(
+    Math.max(activeClients - FREE_ACTIVE_CLIENTS, 0) *
+      PRICE_PER_ACTIVE_CLIENT_CZK,
+    MONTHLY_CAP_CZK,
+  );
+
+// The month a moment belongs to for the people using the app: work done at
+// 00:30 on 1 February in Prague counts for February, although it is still
+// January in UTC.
+export const monthInAppZone = (now: Date = new Date()): string =>
+  // en-CA formats as YYYY-MM.
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+  }).format(now);
+
+export const toTrainerTariff = (
+  month: string,
+  activeClients: number,
+): TrainerTariff => ({
+  month,
+  activeClients,
+  amountCzk: monthlyAmountCzk(activeClients),
+  freeActiveClients: FREE_ACTIVE_CLIENTS,
+  pricePerActiveClientCzk: PRICE_PER_ACTIVE_CLIENT_CZK,
+  monthlyCapCzk: MONTHLY_CAP_CZK,
+});

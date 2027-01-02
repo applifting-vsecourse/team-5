@@ -103,6 +103,19 @@ const setup = (): {
 
 describe('TrainingsService', () => {
   describe('scheduleTraining', () => {
+    it("writes scheduling on the goal's dog in the same call (#392)", async () => {
+      const { service, repository } = setup();
+      repository.createPlannedTraining.mockResolvedValue(aTraining());
+      const trainer = { id: 'u1', role: 'trainer' } as Identity;
+
+      await service.scheduleTraining(trainer, 'g1', '2026-10-22', now);
+
+      expect(repository.createPlannedTraining).toHaveBeenCalledWith(
+        expect.anything(),
+        { trainerId: 'u1', dogId: 'd1', month: '2026-10' },
+      );
+    });
+
     it('plans the training for the chosen day', async () => {
       const { service, repository } = setup();
       repository.createPlannedTraining.mockResolvedValue(aTraining());
@@ -111,12 +124,15 @@ describe('TrainingsService', () => {
         service.scheduleTraining(owner, 'g1', '2026-10-22', now),
       ).resolves.toEqual(aTraining());
 
-      expect(repository.createPlannedTraining).toHaveBeenCalledWith({
-        goalId: 'g1',
-        dogId: 'd1',
-        createdById: 'u1',
-        date: new Date('2026-10-22T00:00:00.000Z'),
-      });
+      expect(repository.createPlannedTraining).toHaveBeenCalledWith(
+        {
+          goalId: 'g1',
+          dogId: 'd1',
+          createdById: 'u1',
+          date: new Date('2026-10-22T00:00:00.000Z'),
+        },
+        undefined,
+      );
     });
 
     it('allows today', async () => {

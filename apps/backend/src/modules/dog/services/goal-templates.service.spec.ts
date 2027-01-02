@@ -196,13 +196,16 @@ describe('GoalTemplatesService', () => {
   it('copies the template onto the dog using the dog’s spelling of the discipline', async () => {
     const { service, templates } = setup();
     await service.apply(trainer, 'd1', 'tpl-1');
-    expect(templates.copyOntoDog).toHaveBeenCalledWith({
-      dogId: 'd1',
-      createdById: 'trainer',
-      title: 'Přivolání – základ',
-      disciplineName: 'agility',
-      content,
-    });
+    expect(templates.copyOntoDog).toHaveBeenCalledWith(
+      {
+        dogId: 'd1',
+        createdById: 'trainer',
+        title: 'Přivolání – základ',
+        disciplineName: 'agility',
+        content,
+      },
+      expect.objectContaining({ trainerId: 'trainer', dogId: 'd1' }),
+    );
   });
 
   it('rejects a goal whose content exceeds template limits instead of saving unreadable json', async () => {
@@ -212,6 +215,15 @@ describe('GoalTemplatesService', () => {
       service.saveFromGoal(trainer, 'g1', 'Vzor'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(templates.save).not.toHaveBeenCalled();
+  });
+
+  it('records plan work on the dog for the tariff when a template is applied (#392)', async () => {
+    const { service, templates } = setup();
+    await service.apply(trainer, 'd1', 'tpl-1');
+    expect(templates.copyOntoDog).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ trainerId: 'trainer', dogId: 'd1' }),
+    );
   });
 
   it('does not copy a template whose discipline the dog does not have', async () => {

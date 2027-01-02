@@ -9,6 +9,8 @@ import {
   WorkoutLog,
   WorkoutStatus,
 } from '@/generated/prisma/client';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import { canScheduleTrainingAgain } from '@/modules/dog/domain/hierarchy';
 import {
   ScheduledTraining,
@@ -175,13 +177,16 @@ export class ScheduledTrainingRepository {
   // both would see "nothing planned" and insert. Locking the goal row first
   // makes concurrent requests for the same goal wait for each other, so the
   // second one sees the first one's training.
-  async createPlannedTraining(data: {
-    trainingId?: string;
-    goalId: string;
-    dogId: string;
-    createdById: string;
-    date: Date;
-  }): Promise<ScheduledTraining | null> {
+  async createPlannedTraining(
+    data: {
+      trainingId?: string;
+      goalId: string;
+      dogId: string;
+      createdById: string;
+      date: Date;
+    },
+    activity?: ClientActivity,
+  ): Promise<ScheduledTraining | null> {
     return this.prisma.$transaction(async (tx) => {
       const training = await resolveTraining(tx, data.goalId, data.trainingId);
 
@@ -195,7 +200,7 @@ export class ScheduledTrainingRepository {
       });
       if (planned) return null;
 
-      return tx.scheduledTraining.create({
+      const created = await tx.scheduledTraining.create({
         data: {
           training: { connect: { id: training.id } },
           goal: { connect: { id: data.goalId } },
@@ -204,6 +209,8 @@ export class ScheduledTrainingRepository {
           date: data.date,
         },
       });
+      await recordClientActivity(tx, activity);
+      return created;
     });
   }
 

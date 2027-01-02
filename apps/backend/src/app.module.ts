@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BackupModule } from './core/backup/backup.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { ClientModule } from './modules/client/client.module';
 import { DogModule } from './modules/dog/dog.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
@@ -27,6 +28,7 @@ const imports = [
   BackupModule,
   AuthModule,
   WelcomeModule,
+  BillingModule,
   DogModule,
   ClientModule,
   MonitoringModule,

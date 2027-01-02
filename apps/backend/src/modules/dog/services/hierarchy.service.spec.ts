@@ -18,6 +18,8 @@ function setup(): {
   const access = mock<DogAccessService>();
   const goals = mock<GoalsService>();
   const trainings = mock<TrainingsService>();
+  // Reaching a goal means it exists; tests of a revoked share override this.
+  goals.getGoal.mockResolvedValue({ id: 'g1', dogId: 'd1' } as never);
   const service = new HierarchyService(repository, access, goals, trainings);
   return { repository, access, goals, trainings, service };
 }
@@ -81,5 +83,26 @@ describe('hierarchy access and scheduling', () => {
       expect.any(Date),
       't1',
     );
+  });
+});
+
+describe('HierarchyService tariff activity (#392)', () => {
+  it("writes plan work on the goal's dog with trainings and their steps", async () => {
+    const { service, repository } = setup();
+    repository.getTraining.mockResolvedValue(training);
+    const trainer = { id: 'u1', role: 'trainer' } as Identity;
+    const activity = expect.objectContaining({ trainerId: 'u1', dogId: 'd1' });
+
+    await service.createTraining(trainer, 'g1', { title: 'Pozice' });
+    await service.updateTraining(trainer, 't1', { title: 'Pozice 2' });
+    await service.reorderTrainings(trainer, 'g1', ['t1']);
+    await service.createStep(trainer, 't1', { title: 'Sedni' });
+    await service.reorderSteps(trainer, 't1', []);
+
+    expect(repository.createTraining.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.updateTraining.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.reorderTrainings.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.createStep.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.reorderSteps.mock.calls[0]?.at(-1)).toEqual(activity);
   });
 });

@@ -138,16 +138,19 @@ describe('GoalsService', () => {
         }),
       ).resolves.toEqual(created);
 
-      expect(goalRepository.createGoal).toHaveBeenCalledWith({
-        criterion: null,
-        dogId: 'd1',
-        createdById: 'u1',
-        title: 'Spolehlivá chůze u nohy',
-        discipline: 'Poslušnost',
-        principle: 'Pes jde u levé nohy.',
-        status: undefined,
-        order: undefined,
-      });
+      expect(goalRepository.createGoal).toHaveBeenCalledWith(
+        {
+          criterion: null,
+          dogId: 'd1',
+          createdById: 'u1',
+          title: 'Spolehlivá chůze u nohy',
+          discipline: 'Poslušnost',
+          principle: 'Pes jde u levé nohy.',
+          status: undefined,
+          order: undefined,
+        },
+        undefined,
+      );
     });
 
     it('uses the default discipline and clears an empty principle', async () => {
@@ -162,6 +165,7 @@ describe('GoalsService', () => {
 
       expect(goalRepository.createGoal).toHaveBeenCalledWith(
         expect.objectContaining({ discipline: 'Obecné', principle: null }),
+        undefined,
       );
     });
 
@@ -171,6 +175,7 @@ describe('GoalsService', () => {
       await service.createGoal(owner, 'd1', { title: 'Pac' });
       expect(goalRepository.createGoal).toHaveBeenCalledWith(
         expect.objectContaining({ discipline: 'Obecné' }),
+        undefined,
       );
     });
 
@@ -207,6 +212,7 @@ describe('GoalsService', () => {
       expect(goalRepository.updateGoal).toHaveBeenCalledWith(
         'g1',
         expect.objectContaining({ discipline: 'Obecné' }),
+        undefined,
       );
     });
 
@@ -222,14 +228,18 @@ describe('GoalsService', () => {
         discipline: 'Canicross',
       });
 
-      expect(goalRepository.updateGoal).toHaveBeenCalledWith('g1', {
-        criterion: undefined,
-        title: 'Start na povel',
-        discipline: 'Canicross',
-        principle: undefined,
-        status: undefined,
-        order: undefined,
-      });
+      expect(goalRepository.updateGoal).toHaveBeenCalledWith(
+        'g1',
+        {
+          criterion: undefined,
+          title: 'Start na povel',
+          discipline: 'Canicross',
+          principle: undefined,
+          status: undefined,
+          order: undefined,
+        },
+        undefined,
+      );
     });
 
     it("rejects a discipline the dog doesn't do", async () => {
@@ -260,6 +270,7 @@ describe('GoalsService', () => {
       expect(goalRepository.updateGoal).toHaveBeenCalledWith(
         'g1',
         expect.objectContaining({ discipline: 'Poslušnost' }),
+        undefined,
       );
     });
 
@@ -288,6 +299,7 @@ describe('GoalsService', () => {
         expect(goalRepository.updateGoal).toHaveBeenCalledWith(
           'g1',
           expect.objectContaining({ status }),
+          undefined,
         );
       },
     );
@@ -304,6 +316,7 @@ describe('GoalsService', () => {
       expect(goalRepository.updateGoal).toHaveBeenCalledWith(
         'g1',
         expect.objectContaining({ status: 'ACTIVE' }),
+        undefined,
       );
     });
   });
@@ -326,7 +339,7 @@ describe('GoalsService', () => {
 
       await service.deleteGoal(owner, 'g1');
 
-      expect(goalRepository.deleteGoal).toHaveBeenCalledWith('g1');
+      expect(goalRepository.deleteGoal).toHaveBeenCalledWith('g1', undefined);
     });
   });
 
@@ -353,6 +366,7 @@ describe('GoalsService', () => {
 
       expect(goalRepository.createGoal).toHaveBeenCalledWith(
         expect.objectContaining({ dogId: 'd1', createdById: 'u9' }),
+        undefined,
       );
     });
 
@@ -366,7 +380,7 @@ describe('GoalsService', () => {
       await service.deleteGoal(trainer, 'g1');
 
       expect(goalRepository.updateGoal).toHaveBeenCalled();
-      expect(goalRepository.deleteGoal).toHaveBeenCalledWith('g1');
+      expect(goalRepository.deleteGoal).toHaveBeenCalledWith('g1', undefined);
     });
 
     it('is turned away once the share is gone (the dog is no longer accessible)', async () => {
@@ -381,5 +395,46 @@ describe('GoalsService', () => {
         service.createGoal(trainer, 'd1', { title: 'Nesmí projít' }),
       ).rejects.toThrow(NotFoundException);
     });
+  });
+});
+
+describe('GoalsService tariff activity (#392)', () => {
+  const sharingTrainer = { id: 'u9', role: 'trainer' } as Identity;
+  const activity = expect.objectContaining({ trainerId: 'u9', dogId: 'd1' });
+
+  it('writes plan work in the same call as the goal is created, edited or deleted', async () => {
+    const { service, goalRepository } = setup();
+    goalRepository.getGoalById.mockResolvedValue(aGoal());
+    goalRepository.createGoal.mockResolvedValue(aGoal());
+    goalRepository.updateGoal.mockResolvedValue(aGoal());
+    goalRepository.deleteGoal.mockResolvedValue(aGoal());
+
+    await service.createGoal(sharingTrainer, 'd1', { title: 'Přivolání' });
+    await service.updateGoal(sharingTrainer, 'g1', { title: 'Přivolání 2' });
+    await service.deleteGoal(sharingTrainer, 'g1');
+
+    expect(goalRepository.createGoal).toHaveBeenCalledWith(
+      expect.anything(),
+      activity,
+    );
+    expect(goalRepository.updateGoal).toHaveBeenCalledWith(
+      'g1',
+      expect.anything(),
+      activity,
+    );
+    expect(goalRepository.deleteGoal).toHaveBeenCalledWith('g1', activity);
+  });
+
+  it("does not count a handler's work on their own dog", async () => {
+    const { service, goalRepository } = setup();
+    goalRepository.createGoal.mockResolvedValue(aGoal());
+    const handler = { id: 'u1', role: 'user' } as Identity;
+
+    await service.createGoal(handler, 'd1', { title: 'Přivolání' });
+
+    expect(goalRepository.createGoal).toHaveBeenCalledWith(
+      expect.anything(),
+      undefined,
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import { Goal } from '@/modules/dog/domain/goal';
 import {
   GoalTemplateContent,
@@ -176,13 +177,16 @@ export class GoalTemplatesService {
         'This dog has no active discipline matching the template',
       );
     }
-    return this.templates.copyOntoDog({
-      dogId,
-      createdById: user.id,
-      title: template.title,
-      disciplineName,
-      content: template.content,
-    });
+    return this.templates.copyOntoDog(
+      {
+        dogId,
+        createdById: user.id,
+        title: template.title,
+        disciplineName,
+        content: template.content,
+      },
+      clientActivity(user, dogId),
+    );
   }
 
   private assertTrainer(user: Identity): void {

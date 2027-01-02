@@ -34,7 +34,7 @@ const setup = (): {
   // The owner sees goal g1; anyone else gets the same 404 as for a missing goal.
   goalsService.getGoal.mockImplementation((user, goalId) =>
     user.id === 'u1' && goalId === 'g1'
-      ? Promise.resolve({ id: 'g1' } as Goal)
+      ? Promise.resolve({ id: 'g1', dogId: 'd1' } as Goal)
       : Promise.reject(new NotFoundException()),
   );
   const service = new PlanBlocksService(planBlockRepository, goalsService);
@@ -85,6 +85,7 @@ describe('PlanBlocksService', () => {
           insertAt: undefined,
         },
         owner.id,
+        undefined,
       );
     });
 
@@ -100,6 +101,7 @@ describe('PlanBlocksService', () => {
       expect(planBlockRepository.createBlock).toHaveBeenCalledWith(
         expect.objectContaining({ instruction: null, criterion: null }),
         owner.id,
+        undefined,
       );
     });
 
@@ -117,6 +119,7 @@ describe('PlanBlocksService', () => {
       expect(planBlockRepository.createBlock).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Mezikrok', insertAt: 1 }),
         owner.id,
+        undefined,
       );
     });
 
@@ -158,6 +161,7 @@ describe('PlanBlocksService', () => {
           criterion: undefined,
         },
         owner.id,
+        undefined,
       );
     });
 
@@ -201,6 +205,7 @@ describe('PlanBlocksService', () => {
         'b1',
         'g1',
         owner.id,
+        undefined,
       );
     });
 
@@ -230,6 +235,7 @@ describe('PlanBlocksService', () => {
         'g1',
         ['b2', 'b1'],
         owner.id,
+        undefined,
       );
       expect(planBlockRepository.getBlocksByGoalId).not.toHaveBeenCalled();
     });
@@ -247,6 +253,7 @@ describe('PlanBlocksService', () => {
         'g1',
         ['c2', 'c1'],
         owner.id,
+        undefined,
       );
     });
 
@@ -258,5 +265,35 @@ describe('PlanBlocksService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(planBlockRepository.reorderBlocks).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PlanBlocksService tariff activity (#392)', () => {
+  it("writes plan work on the goal's dog with every change to the steps", async () => {
+    const { service, planBlockRepository } = setup();
+    planBlockRepository.getBlockById.mockResolvedValue(aBlock());
+    planBlockRepository.createBlock.mockResolvedValue(aBlock());
+    planBlockRepository.updateBlock.mockResolvedValue(aBlock());
+    planBlockRepository.reorderBlocks.mockResolvedValue([aBlock()]);
+    const trainer = { id: 'u1', role: 'trainer' } as Identity;
+    const activity = expect.objectContaining({ trainerId: 'u1', dogId: 'd1' });
+
+    await service.createBlock(trainer, 'g1', { title: 'Sedni' });
+    await service.updateBlock(trainer, 'b1', { title: 'Lehni' });
+    await service.deleteBlock(trainer, 'b1');
+    await service.reorderBlocks(trainer, 'g1', ['b1']);
+
+    expect(planBlockRepository.createBlock.mock.calls[0]?.at(-1)).toEqual(
+      activity,
+    );
+    expect(planBlockRepository.updateBlock.mock.calls[0]?.at(-1)).toEqual(
+      activity,
+    );
+    expect(planBlockRepository.deleteBlock.mock.calls[0]?.at(-1)).toEqual(
+      activity,
+    );
+    expect(planBlockRepository.reorderBlocks.mock.calls[0]?.at(-1)).toEqual(
+      activity,
+    );
   });
 });

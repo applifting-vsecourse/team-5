@@ -1,0 +1,38 @@
+import {
+  monthInAppZone,
+  monthlyAmountCzk,
+  toTrainerTariff,
+} from '@/modules/billing/domain/tariff';
+
+describe('trainer tariff (#392)', () => {
+  it.each([
+    [0, 0],
+    [3, 0],
+    [4, 49],
+    [10, 343],
+    [33, 1470],
+    [34, 1490],
+    [50, 1490],
+  ])('%i active clients cost %i Kč a month', (activeClients, amount) => {
+    expect(monthlyAmountCzk(activeClients)).toBe(amount);
+  });
+
+  it('returns the rules alongside the amount so every screen shows the same numbers', () => {
+    expect(toTrainerTariff('2027-01', 10)).toEqual({
+      month: '2027-01',
+      activeClients: 10,
+      amountCzk: 343,
+      freeActiveClients: 3,
+      pricePerActiveClientCzk: 49,
+      monthlyCapCzk: 1490,
+    });
+  });
+
+  it('puts a moment into the month it is in Prague, not in UTC', () => {
+    // 00:30 on 1 February in Prague is still 31 January in UTC.
+    expect(monthInAppZone(new Date('2027-01-31T23:30:00Z'))).toBe('2027-02');
+    expect(monthInAppZone(new Date('2027-01-31T22:30:00Z'))).toBe('2027-01');
+    // Summer time: UTC+2.
+    expect(monthInAppZone(new Date('2027-06-30T22:30:00Z'))).toBe('2027-07');
+  });
+});

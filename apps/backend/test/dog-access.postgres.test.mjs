@@ -5,6 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
+import {
+  recordClientActivity,
+  TrainerActivityRepository,
+} from '../dist/modules/billing/repositories/trainer-activity.repository.js';
+import { TariffService } from '../dist/modules/billing/services/tariff.service.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
 import { ConversationRepository } from '../dist/modules/dog/repositories/conversation.repository.js';
@@ -38,6 +43,8 @@ const prisma = new PrismaClient({
 const dogRepository = new DogRepository(prisma);
 const dogAccess = new DogAccessService(dogRepository);
 const dogs = new DogsService(dogRepository, dogAccess);
+const activityRepository = new TrainerActivityRepository(prisma);
+const tariffs = new TariffService(activityRepository);
 const goals = new GoalsService(new GoalRepository(prisma), dogAccess);
 const blocks = new PlanBlocksService(new PlanBlockRepository(prisma), goals);
 const trainings = new TrainingsService(
@@ -458,7 +465,11 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
   });
 
   test('completeTraining returns generic 404 without dogId leak for a foreign training', async () => {
-    const scheduled = await trainings.scheduleTraining(owner, goal.id, inDays(5));
+    const scheduled = await trainings.scheduleTraining(
+      owner,
+      goal.id,
+      inDays(5),
+    );
     const missingId = randomUUID();
     const missingErr = await trainings
       .completeTraining(stranger, missingId, {})
@@ -634,5 +645,213 @@ describe('training notification digests after unshare or archive (#293)', () => 
       }),
       0,
     );
+  });
+});
+
+describe('trainer tariff: active clients (#392)', () => {
+  test('counts each client the trainer worked with once per month, and nothing else', async () => {
+    const tariffTrainer = await createUser('trainer');
+    const planned = await createUser('user'); // trainer edits the plan
+    const answered = await createUser('user'); // trainer replies to a record
+    const idle = await createUser('user'); // only works on their own dog
+    const dogOf = async (client) => {
+      const created = await prisma.dog.create({
+        data: { name: 'Pes', color: 1, ownerId: client.id },
+      });
+      await prisma.clientConnection.create({
+        data: { trainerId: tariffTrainer.id, clientId: client.id },
+      });
+      await prisma.dogShare.create({
+        data: { dogId: created.id, trainerId: tariffTrainer.id },
+      });
+      return created;
+    };
+    const plannedDog = await dogOf(planned);
+    const answeredDog = await dogOf(answered);
+    const idleDog = await dogOf(idle);
+    const current = async () =>
+      (await tariffs.getCurrentTariff(tariffTrainer)).activeClients;
+
+    assert.equal(await current(), 0);
+
+    // The handlers' own work, and the trainer only reading, count for nobody.
+    const idleGoal = await goals.createGoal(idle, idleDog.id, {
+      title: 'Vlastní cíl',
+    });
+    await blocks.createBlock(idle, idleGoal.id, { title: 'Krok' });
+    const record = await activities.createActivity(answered, answeredDog.id, {
+      title: 'Trénink',
+    });
+    await goals.getGoalsByDogId(tariffTrainer, idleDog.id);
+    assert.equal(await current(), 0);
+
+    // Plan work and scheduling, repeated, still make one active client.
+    const trainerGoal = await goals.createGoal(tariffTrainer, plannedDog.id, {
+      title: 'Přivolání',
+    });
+    await blocks.createBlock(tariffTrainer, trainerGoal.id, { title: 'Krok' });
+    await trainings.scheduleTraining(tariffTrainer, trainerGoal.id, inDays(1));
+    assert.equal(await current(), 1);
+
+    // A reply to a record is the second client.
+    await conversations.reply(tariffTrainer, record.id, 'Super, jen tak dál');
+    assert.equal(await current(), 2);
+
+    // Deleting the work does not take the month back.
+    await goals.deleteGoal(tariffTrainer, trainerGoal.id);
+    const tariff = await tariffs.getCurrentTariff(tariffTrainer);
+    assert.equal(tariff.activeClients, 2);
+    assert.equal(tariff.amountCzk, 0);
+
+    // A new month starts from zero.
+    const nextMonth = new Date(Date.now() + 32 * 86_400_000);
+    assert.equal(
+      (await tariffs.getCurrentTariff(tariffTrainer, nextMonth)).activeClients,
+      0,
+    );
+
+    // The other trainer of this file is unaffected.
+    assert.equal(
+      (await tariffs.getCurrentTariff(otherTrainer)).activeClients,
+      0,
+    );
+  });
+
+  // Review of #395 (MartinIndra02).
+  test('one handler with two shared dogs is one client, and ending the collaboration keeps the month', async () => {
+    const trainerOfTwo = await createUser('trainer');
+    const handler = await createUser('user');
+    await prisma.clientConnection.create({
+      data: { trainerId: trainerOfTwo.id, clientId: handler.id },
+    });
+    const sharedDog = async (name) => {
+      const created = await prisma.dog.create({
+        data: { name, color: 1, ownerId: handler.id },
+      });
+      await prisma.dogShare.create({
+        data: { dogId: created.id, trainerId: trainerOfTwo.id },
+      });
+      return created;
+    };
+    const rex = await sharedDog('Rex');
+    const bella = await sharedDog('Bella');
+    const activeClients = async () =>
+      (await tariffs.getCurrentTariff(trainerOfTwo)).activeClients;
+
+    await goals.createGoal(trainerOfTwo, rex.id, { title: 'Přivolání' });
+    await goals.createGoal(trainerOfTwo, bella.id, { title: 'Aport' });
+    assert.equal(await activeClients(), 1);
+
+    await dogs.endSharing(handler, rex.id, trainerOfTwo.id);
+    assert.equal(await activeClients(), 1, 'unsharing one dog keeps the month');
+    assert.equal(
+      await new ClientRepository(prisma).endCollaboration(
+        handler.id,
+        trainerOfTwo.id,
+      ),
+      true,
+    );
+    assert.equal(await activeClients(), 1, 'ending the collaboration keeps it');
+  });
+
+  test('work recorded on an archived dog counts for nobody, whatever the caller', async () => {
+    const archiveTrainer = await createUser('trainer');
+    const handler = await createUser('user');
+    const archived = await prisma.dog.create({
+      data: { name: 'Stařík', color: 1, ownerId: handler.id, isArchived: true },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: archived.id, trainerId: archiveTrainer.id },
+    });
+    await recordClientActivity(prisma, {
+      trainerId: archiveTrainer.id,
+      dogId: archived.id,
+      month: '2027-01',
+    });
+    assert.equal(
+      await prisma.trainerClientActivity.count({
+        where: { trainerId: archiveTrainer.id },
+      }),
+      0,
+    );
+  });
+
+  // A failed activity write must not leave the work saved: a retry would
+  // then save a second copy (review of #395). The trigger fails only this
+  // test's trainer, so other tests writing activity are unaffected.
+  test('a failed activity write keeps neither the work nor the activity, and a retry saves each once', async () => {
+    const failingTrainer = await createUser('trainer');
+    const client = await createUser('user');
+    const clientDog = await prisma.dog.create({
+      data: { name: 'Pes', color: 1, ownerId: client.id },
+    });
+    await prisma.clientConnection.create({
+      data: { trainerId: failingTrainer.id, clientId: client.id },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: clientDog.id, trainerId: failingTrainer.id },
+    });
+    const record = await activities.createActivity(client, clientDog.id, {
+      title: 'Trénink',
+    });
+    const clientGoal = await goals.createGoal(client, clientDog.id, {
+      title: 'Přivolání',
+    });
+    const counts = async () => ({
+      messages: await prisma.trainingMessage.count({
+        where: { workoutLogId: record.id, authorId: failingTrainer.id },
+      }),
+      goals: await prisma.trainingGoal.count({
+        where: { dogId: clientDog.id, createdById: failingTrainer.id },
+      }),
+      planned: await prisma.scheduledTraining.count({
+        where: { goalId: clientGoal.id, createdById: failingTrainer.id },
+      }),
+      activity: await prisma.trainerClientActivity.count({
+        where: { trainerId: failingTrainer.id },
+      }),
+    });
+    const work = () => [
+      () => conversations.reply(failingTrainer, record.id, 'Super'),
+      () => goals.createGoal(failingTrainer, clientDog.id, { title: 'Aport' }),
+      () =>
+        trainings.scheduleTraining(failingTrainer, clientGoal.id, inDays(4)),
+    ];
+
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION fail_activity_392() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."trainerId" = '${failingTrainer.id}' THEN
+          RAISE EXCEPTION 'activity write failed';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER fail_activity_392 BEFORE INSERT ON trainer_client_activity
+      FOR EACH ROW EXECUTE FUNCTION fail_activity_392()`);
+    try {
+      for (const attempt of work()) {
+        await assert.rejects(attempt(), /activity write failed/);
+      }
+      assert.deepEqual(await counts(), {
+        messages: 0,
+        goals: 0,
+        planned: 0,
+        activity: 0,
+      });
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER fail_activity_392 ON trainer_client_activity',
+      );
+      await prisma.$executeRawUnsafe('DROP FUNCTION fail_activity_392()');
+    }
+
+    for (const attempt of work()) await attempt();
+    assert.deepEqual(await counts(), {
+      messages: 1,
+      goals: 1,
+      planned: 1,
+      activity: 1,
+    });
   });
 });

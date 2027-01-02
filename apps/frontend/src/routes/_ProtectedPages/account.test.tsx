@@ -85,6 +85,16 @@ describe("AccountPage", () => {
           trainerName: "Marek Trenér",
         }),
       ),
+      http.get(apiUrl("billing/tariff"), () =>
+        HttpResponse.json({
+          month: "2027-01",
+          activeClients: 10,
+          amountCzk: 343,
+          freeActiveClients: 3,
+          pricePerActiveClientCzk: 49,
+          monthlyCapCzk: 1490,
+        }),
+      ),
     )
     mockUpdateUser.mockResolvedValue({ data: { status: true }, error: null })
     mockUser = {
@@ -99,6 +109,19 @@ describe("AccountPage", () => {
     render(<AccountPage />)
     expect(screen.queryByRole("heading", { name: "Tréninky" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /Týdenní plán/ })).not.toBeInTheDocument()
+  })
+
+  it("shows the trainer their tariff for the month (#392)", async () => {
+    mockUser = { name: "Jana", email: "jana@example.test", role: "trainer" }
+    render(<AccountPage />)
+    expect(await screen.findByText("343 Kč")).toBeInTheDocument()
+    expect(screen.getByText("10 aktivních klientů")).toBeInTheDocument()
+  })
+
+  it("does not show a tariff to a handler (#392)", () => {
+    mockUser = { name: "Jan", email: "jan@example.test", role: "user" }
+    render(<AccountPage />)
+    expect(screen.queryByRole("heading", { name: /^Tarif/ })).not.toBeInTheDocument()
   })
 
   it("renders page title and actual user details", () => {
