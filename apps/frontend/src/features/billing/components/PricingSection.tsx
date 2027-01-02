@@ -8,6 +8,7 @@ export function PricingSection() {
   return (
     <section
       className="mx-auto w-full max-w-6xl space-y-6 px-5 pb-12 md:px-8"
+      id="cenik"
       aria-labelledby="pricing-heading"
     >
       <div className="space-y-2">

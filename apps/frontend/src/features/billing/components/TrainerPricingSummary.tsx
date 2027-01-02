@@ -52,7 +52,7 @@ export function TrainerPricingSummary() {
       <p>
         {freeActiveClients} aktivní klienti zdarma, každý další {formatCzk(pricePerActiveClientCzk)}{" "}
         měsíčně, nejvýš {formatCzk(monthlyCapCzk)}. Aktivní klient je psovod, se kterým v daném
-        měsíci v aplikaci pracuješ.
+        měsíci v aplikaci aspoň jednou pracuješ.
       </p>
       <p className="font-semibold">
         Např. s {example.activeClients} aktivními klienty zaplatíš {formatCzk(example.amountCzk)} za

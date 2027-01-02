@@ -13,8 +13,6 @@ const pricingSchema = z.object({
   }),
 })
 
-export type Pricing = z.infer<typeof pricingSchema>
-
 /**
  * Public trainer price list (#394). Served by the same backend code as the
  * tariff in Účet (#392), so the ceník cannot show different numbers.

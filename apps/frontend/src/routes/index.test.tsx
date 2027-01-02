@@ -85,6 +85,11 @@ describe("LandingPage", () => {
   it("shows the ceník below the introduction (#394)", () => {
     render(<LandingPage />)
     expect(screen.getByRole("region", { name: "Ceník" })).toBeInTheDocument()
+    // On desktop the ceník is below the fold; a link near the top leads to it.
+    expect(screen.getByRole("link", { name: "Kolik to stojí? Ceník" })).toHaveAttribute(
+      "href",
+      "#cenik",
+    )
   })
 
   it("explains the three steps using a product preview", () => {

@@ -90,7 +90,7 @@ describe("TrainerTariffSection (#392)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Ceník" })
     expect(dialog).toHaveTextContent("Psovod")
     expect(
-      await screen.findByText("Příklad: trenér s 10 aktivními klienty zaplatí 343 Kč za měsíc."),
+      await screen.findByText("Příklad: s 10 aktivními klienty zaplatíš 343 Kč za měsíc."),
     ).toBeInTheDocument()
   })
 
