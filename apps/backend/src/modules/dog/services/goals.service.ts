@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Dog } from '@/modules/dog/domain/dog';
 import {
   CreateGoalData,
@@ -19,6 +20,7 @@ export class GoalsService {
   constructor(
     private readonly goalRepository: GoalRepository,
     private readonly dogAccess: DogAccessService,
+    private readonly activity: TrainerActivityService,
   ) {}
 
   // A goal is visible exactly when its dog is. A goal of someone else's dog
@@ -87,7 +89,7 @@ export class GoalsService {
     data: CreateGoalData,
   ): Promise<Goal> {
     const dog = await this.dogAccess.getAccessibleDog(user, dogId);
-    return this.goalRepository.createGoal({
+    const created = await this.goalRepository.createGoal({
       ...(data.deadline !== undefined && { deadline: data.deadline || null }),
       criterion: data.criterion?.trim() || null,
       dogId,
@@ -98,6 +100,8 @@ export class GoalsService {
       status: data.status,
       order: data.order,
     });
+    await this.activity.recordWorkOnDog(user, dogId);
+    return created;
   }
 
   async updateGoal(
@@ -107,7 +111,7 @@ export class GoalsService {
   ): Promise<Goal> {
     const { goal, dog } = await this.getAccessibleGoal(user, goalId);
 
-    return this.goalRepository.updateGoal(goalId, {
+    const updated = await this.goalRepository.updateGoal(goalId, {
       ...(data.deadline !== undefined && { deadline: data.deadline || null }),
       criterion:
         data.criterion === undefined
@@ -126,10 +130,14 @@ export class GoalsService {
       status: data.status,
       order: data.order,
     });
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return updated;
   }
 
   async deleteGoal(user: Identity, goalId: string): Promise<Goal> {
-    await this.getAccessibleGoal(user, goalId);
-    return this.goalRepository.deleteGoal(goalId);
+    const { goal } = await this.getAccessibleGoal(user, goalId);
+    const deleted = await this.goalRepository.deleteGoal(goalId);
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return deleted;
   }
 }

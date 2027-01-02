@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Dog } from '@/modules/dog/domain/dog';
 import { Goal } from '@/modules/dog/domain/goal';
 import { GoalRepository } from '@/modules/dog/repositories/goal.repository';
@@ -46,6 +47,7 @@ const setup = (): {
   service: GoalsService;
   goalRepository: MockProxy<GoalRepository>;
   dogAccess: MockProxy<DogAccessService>;
+  activity: MockProxy<TrainerActivityService>;
 } => {
   const goalRepository = mock<GoalRepository>();
   const dogAccess = mock<DogAccessService>();
@@ -55,8 +57,9 @@ const setup = (): {
       ? Promise.resolve(aDog())
       : Promise.reject(new NotFoundException()),
   );
-  const service = new GoalsService(goalRepository, dogAccess);
-  return { service, goalRepository, dogAccess };
+  const activity = mock<TrainerActivityService>();
+  const service = new GoalsService(goalRepository, dogAccess, activity);
+  return { service, goalRepository, dogAccess, activity };
 };
 
 describe('GoalsService', () => {
@@ -381,5 +384,39 @@ describe('GoalsService', () => {
         service.createGoal(trainer, 'd1', { title: 'Nesmí projít' }),
       ).rejects.toThrow(NotFoundException);
     });
+  });
+});
+
+describe('GoalsService tariff activity (#392)', () => {
+  it('records plan work after a goal is created, edited or deleted', async () => {
+    const { service, goalRepository, activity } = setup();
+    goalRepository.getGoalById.mockResolvedValue(aGoal());
+    goalRepository.createGoal.mockResolvedValue(aGoal());
+    goalRepository.updateGoal.mockResolvedValue(aGoal());
+    goalRepository.deleteGoal.mockResolvedValue(aGoal());
+
+    await service.createGoal(trainer, 'd1', { title: 'Přivolání' });
+    await service.updateGoal(trainer, 'g1', { title: 'Přivolání 2' });
+    await service.deleteGoal(trainer, 'g1');
+
+    expect(activity.recordWorkOnDog.mock.calls).toEqual([
+      [trainer, 'd1'],
+      [trainer, 'd1'],
+      [trainer, 'd1'],
+    ]);
+  });
+
+  it('records nothing when the change fails', async () => {
+    const { service, goalRepository, activity } = setup();
+    goalRepository.createGoal.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      service.createGoal(trainer, 'd1', { title: 'Přivolání' }),
+    ).rejects.toThrow('db down');
+    await expect(
+      service.createGoal(stranger, 'd1', { title: 'Přivolání' }),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
   });
 });

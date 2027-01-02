@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import {
   CreateGoalTrainingData,
   Discipline,
@@ -26,6 +27,7 @@ export class HierarchyService {
     private readonly dogAccess: DogAccessService,
     private readonly goals: GoalsService,
     private readonly trainings: TrainingsService,
+    private readonly activity: TrainerActivityService,
   ) {}
 
   listDisciplines(): Promise<Discipline[]> {
@@ -48,16 +50,23 @@ export class HierarchyService {
   }
 
   async getTraining(user: Identity, id: string): Promise<TrainingDetail> {
+    return (await this.getAccessibleTraining(user, id)).training;
+  }
+
+  private async getAccessibleTraining(
+    user: Identity,
+    id: string,
+  ): Promise<{ training: TrainingDetail; dogId: string }> {
     const training = await this.repository.getTraining(id);
     if (!training) throw new NotFoundException('Training not found');
     try {
-      await this.goals.getGoal(user, training.goalId);
+      const goal = await this.goals.getGoal(user, training.goalId);
+      return { training, dogId: goal.dogId };
     } catch (error) {
       if (error instanceof NotFoundException)
         throw new NotFoundException('Training not found');
       throw error;
     }
-    return training;
   }
 
   async createTraining(
@@ -65,12 +74,14 @@ export class HierarchyService {
     goalId: string,
     data: CreateGoalTrainingData,
   ): Promise<GoalTraining> {
-    await this.goals.getGoal(user, goalId);
-    return this.repository.createTraining(
+    const goal = await this.goals.getGoal(user, goalId);
+    const created = await this.repository.createTraining(
       goalId,
       data.title.trim(),
       data.insertAt,
     );
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return created;
   }
 
   async updateTraining(
@@ -78,8 +89,8 @@ export class HierarchyService {
     id: string,
     data: UpdateGoalTrainingData,
   ): Promise<GoalTraining> {
-    const training = await this.getTraining(user, id);
-    return this.repository.updateTraining(
+    const { training, dogId } = await this.getAccessibleTraining(user, id);
+    const updated = await this.repository.updateTraining(
       id,
       training.goalId,
       {
@@ -88,6 +99,8 @@ export class HierarchyService {
       },
       user.id,
     );
+    await this.activity.recordWorkOnDog(user, dogId);
+    return updated;
   }
 
   async reorderTrainings(
@@ -95,8 +108,10 @@ export class HierarchyService {
     goalId: string,
     ids: string[],
   ): Promise<GoalTraining[]> {
-    await this.goals.getGoal(user, goalId);
-    return this.repository.reorderTrainings(goalId, ids);
+    const goal = await this.goals.getGoal(user, goalId);
+    const trainings = await this.repository.reorderTrainings(goalId, ids);
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return trainings;
   }
 
   async createStep(
@@ -104,8 +119,15 @@ export class HierarchyService {
     id: string,
     data: CreatePlanBlockData,
   ): Promise<PlanBlock> {
-    const training = await this.getTraining(user, id);
-    return this.repository.createStep(training.goalId, id, data, user.id);
+    const { training, dogId } = await this.getAccessibleTraining(user, id);
+    const step = await this.repository.createStep(
+      training.goalId,
+      id,
+      data,
+      user.id,
+    );
+    await this.activity.recordWorkOnDog(user, dogId);
+    return step;
   }
 
   async reorderSteps(
@@ -113,8 +135,15 @@ export class HierarchyService {
     id: string,
     ids: string[],
   ): Promise<PlanBlock[]> {
-    const training = await this.getTraining(user, id);
-    return this.repository.reorderSteps(training.goalId, id, ids, user.id);
+    const { training, dogId } = await this.getAccessibleTraining(user, id);
+    const steps = await this.repository.reorderSteps(
+      training.goalId,
+      id,
+      ids,
+      user.id,
+    );
+    await this.activity.recordWorkOnDog(user, dogId);
+    return steps;
   }
 
   async schedule(

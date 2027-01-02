@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { ConversationRepository } from '@/modules/dog/repositories/conversation.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { TrainingNotificationService } from '@/modules/dog/services/training-notification.service';
@@ -33,7 +34,11 @@ describe('training conversations', () => {
         handledBy: [],
         messages: saved ? [opening] : [],
       } as never);
-      const service = new ConversationService(repo, access);
+      const service = new ConversationService(
+        repo,
+        access,
+        mock<TrainerActivityService>(),
+      );
       const user = new Identity(
         'owner',
         'owner@example.test',
@@ -58,7 +63,11 @@ describe('training conversations', () => {
       dogId: 'other-dog',
     } as never);
     access.getAccessibleDog.mockRejectedValue(new NotFoundException());
-    const service = new ConversationService(repo, access);
+    const service = new ConversationService(
+      repo,
+      access,
+      mock<TrainerActivityService>(),
+    );
     const user = new Identity(
       'outsider',
       'outsider@example.test',
@@ -89,7 +98,13 @@ describe('training conversations', () => {
       createdAt: new Date(),
       author: { id: 'trainer', name: 'Trainer' },
     });
-    const service = new ConversationService(repo, access, notifications);
+    const activity = mock<TrainerActivityService>();
+    const service = new ConversationService(
+      repo,
+      access,
+      activity,
+      notifications,
+    );
     const user = new Identity(
       'trainer',
       'trainer@example.test',
@@ -97,6 +112,7 @@ describe('training conversations', () => {
       'trainer',
     );
     await service.reply(user, 'record', '  Reply  ');
+    expect(activity.recordWorkOnDog).toHaveBeenCalledWith(user, 'shared-dog');
     expect(access.getAccessibleDog).toHaveBeenCalledWith(user, 'shared-dog');
     expect(repo.reply).toHaveBeenCalledWith('record', 'trainer', 'Reply');
     expect(notifications.notifyMessage).toHaveBeenCalledWith(
@@ -141,7 +157,11 @@ describe('training conversations', () => {
       },
       messages: [],
     } as never);
-    const service = new ConversationService(repo, access);
+    const service = new ConversationService(
+      repo,
+      access,
+      mock<TrainerActivityService>(),
+    );
     const user = new Identity(
       'trainer',
       'trainer@example.test',
@@ -190,7 +210,11 @@ describe('training conversations', () => {
       training: null,
       messages: [],
     } as never);
-    const service = new ConversationService(repo, access);
+    const service = new ConversationService(
+      repo,
+      access,
+      mock<TrainerActivityService>(),
+    );
     const user = new Identity(
       'trainer',
       'trainer@example.test',
@@ -214,7 +238,11 @@ describe('training conversations', () => {
     access.getAccessibleDog.mockRejectedValue(
       new NotFoundException('Dog with ID secret-dog-id not found'),
     );
-    const service = new ConversationService(repo, access);
+    const service = new ConversationService(
+      repo,
+      access,
+      mock<TrainerActivityService>(),
+    );
     const user = new Identity(
       'outsider',
       'outsider@example.test',
@@ -251,7 +279,12 @@ describe('training conversations', () => {
       dogId: 'dog-1',
     } as never);
     repo.reply.mockResolvedValue(null);
-    const service = new ConversationService(repo, access, notifications);
+    const service = new ConversationService(
+      repo,
+      access,
+      mock<TrainerActivityService>(),
+      notifications,
+    );
     const user = new Identity('owner', 'owner@example.test', 'Owner', 'owner');
 
     await expect(service.reply(user, 'record', 'Hello')).rejects.toThrow(
@@ -296,7 +329,11 @@ describe('training conversations', () => {
     it('tells a sharing trainer that the client note waits, but not the owner', async () => {
       const repo = mock<ConversationRepository>();
       repo.record.mockResolvedValue(sharedRecord() as never);
-      const service = new ConversationService(repo, mock<DogAccessService>());
+      const service = new ConversationService(
+        repo,
+        mock<DogAccessService>(),
+        mock<TrainerActivityService>(),
+      );
 
       const forTrainer = await service.detail(trainer, 'record');
       expect(forTrainer.awaitingReaction).toBe(true);
@@ -317,7 +354,11 @@ describe('training conversations', () => {
           handledBy: [{ handledAt: new Date('2026-11-02') }],
         }) as never,
       );
-      const service = new ConversationService(repo, mock<DogAccessService>());
+      const service = new ConversationService(
+        repo,
+        mock<DogAccessService>(),
+        mock<TrainerActivityService>(),
+      );
       expect((await service.detail(trainer, 'record')).awaitingReaction).toBe(
         false,
       );
@@ -327,7 +368,11 @@ describe('training conversations', () => {
       const repo = mock<ConversationRepository>();
       const access = mock<DogAccessService>();
       repo.record.mockResolvedValue(sharedRecord() as never);
-      const service = new ConversationService(repo, access);
+      const service = new ConversationService(
+        repo,
+        access,
+        mock<TrainerActivityService>(),
+      );
 
       await service.markHandled(trainer, 'record');
       expect(access.getAccessibleDog).toHaveBeenCalledWith(

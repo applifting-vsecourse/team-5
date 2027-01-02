@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Goal } from '@/modules/dog/domain/goal';
 import { GoalTemplateContent } from '@/modules/dog/domain/goal-template-content';
 import {
@@ -76,6 +77,7 @@ const setup = (): {
   goals: MockProxy<GoalsService>;
   dogAccess: MockProxy<DogAccessService>;
   templates: MockProxy<GoalTemplateRepository>;
+  activity: MockProxy<TrainerActivityService>;
 } => {
   const goals = mock<GoalsService>();
   const dogAccess = mock<DogAccessService>();
@@ -122,8 +124,14 @@ const setup = (): {
     title: 'Přivolání – základ',
     deadline: null,
   } as Goal);
-  const service = new GoalTemplatesService(goals, dogAccess, templates);
-  return { service, goals, dogAccess, templates };
+  const activity = mock<TrainerActivityService>();
+  const service = new GoalTemplatesService(
+    goals,
+    dogAccess,
+    templates,
+    activity,
+  );
+  return { service, goals, dogAccess, templates, activity };
 };
 
 describe('GoalTemplatesService', () => {
@@ -214,13 +222,20 @@ describe('GoalTemplatesService', () => {
     expect(templates.save).not.toHaveBeenCalled();
   });
 
+  it('records plan work on the dog for the tariff when a template is applied (#392)', async () => {
+    const { service, activity } = setup();
+    await service.apply(trainer, 'd1', 'tpl-1');
+    expect(activity.recordWorkOnDog).toHaveBeenCalledWith(trainer, 'd1');
+  });
+
   it('does not copy a template whose discipline the dog does not have', async () => {
-    const { service, templates } = setup();
+    const { service, templates, activity } = setup();
     templates.activeDisciplineNames.mockResolvedValue(['Nosework']);
     await expect(service.apply(trainer, 'd1', 'tpl-1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
     expect(templates.copyOntoDog).not.toHaveBeenCalled();
+    expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
   });
 
   it('replaces only the template, not goals copied from it', async () => {

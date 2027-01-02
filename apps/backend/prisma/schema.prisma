@@ -97,6 +97,8 @@ model User {
   trainingEmailNotificationEvents TrainingEmailNotificationEvent[] @relation("NotificationActor")
   goalTemplates                   GoalTemplate[]
   handledRecords                  HandledRecord[]
+  trainerClientActivities         TrainerClientActivity[]          @relation("TrainerActivities")
+  clientTrainerActivities         TrainerClientActivity[]          @relation("ClientActivities")
   role                            UserRole                         @default(user)
   trainingRemindersEnabled        Boolean                          @default(true)
   emailNotificationsEnabled       Boolean                          @default(true)
@@ -406,6 +408,26 @@ model ClientConnection {
   @@index([trainerId])
   @@index([clientId])
   @@map("client_connection")
+}
+
+// A client counts as active for the trainer's tariff (#392) in every month in
+// which the trainer worked with one of the client's dogs: edited its plan,
+// scheduled a training or replied to a record. One row per trainer, client and
+// month, written when the work happens, so a past month's count never changes
+// when the work itself is later edited or deleted.
+model TrainerClientActivity {
+  trainerId String
+  trainer   User     @relation("TrainerActivities", fields: [trainerId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    User     @relation("ClientActivities", fields: [clientId], references: [id], onDelete: Cascade)
+  // Calendar month in the app time zone (Europe/Prague), "YYYY-MM".
+  month     String   @db.Char(7)
+  // When the trainer first worked with the client in that month.
+  createdAt DateTime @default(now())
+
+  @@id([trainerId, month, clientId])
+  @@index([clientId])
+  @@map("trainer_client_activity")
 }
 
 model DogShare {

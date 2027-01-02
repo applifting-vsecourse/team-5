@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Dog } from '@/modules/dog/domain/dog';
 import { Goal } from '@/modules/dog/domain/goal';
 import {
@@ -65,6 +66,7 @@ const setup = (): {
   service: TrainingsService;
   repository: MockProxy<ScheduledTrainingRepository>;
   dogAccessService: MockProxy<DogAccessService>;
+  activity: MockProxy<TrainerActivityService>;
 } => {
   const repository = mock<ScheduledTrainingRepository>();
   const goalsService = mock<GoalsService>();
@@ -93,16 +95,37 @@ const setup = (): {
         } as unknown as Dog)
       : Promise.reject(new NotFoundException()),
   );
+  const activity = mock<TrainerActivityService>();
   const service = new TrainingsService(
     repository,
     goalsService,
     dogAccessService,
+    activity,
   );
-  return { service, repository, dogAccessService };
+  return { service, repository, dogAccessService, activity };
 };
 
 describe('TrainingsService', () => {
   describe('scheduleTraining', () => {
+    it("records scheduling on the goal's dog for the tariff (#392)", async () => {
+      const { service, repository, activity } = setup();
+      repository.createPlannedTraining.mockResolvedValue(aTraining());
+
+      await service.scheduleTraining(owner, 'g1', '2026-10-22', now);
+
+      expect(activity.recordWorkOnDog).toHaveBeenCalledWith(owner, 'd1', now);
+    });
+
+    it('records nothing when the day is already taken', async () => {
+      const { service, repository, activity } = setup();
+      repository.createPlannedTraining.mockResolvedValue(null);
+
+      await expect(
+        service.scheduleTraining(owner, 'g1', '2026-10-22', now),
+      ).rejects.toThrow();
+      expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
+    });
+
     it('plans the training for the chosen day', async () => {
       const { service, repository } = setup();
       repository.createPlannedTraining.mockResolvedValue(aTraining());

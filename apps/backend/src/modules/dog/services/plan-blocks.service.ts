@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import {
   CreatePlanBlockData,
   PlanBlock,
@@ -17,6 +18,7 @@ export class PlanBlocksService {
   constructor(
     private readonly planBlockRepository: PlanBlockRepository,
     private readonly goalsService: GoalsService,
+    private readonly activity: TrainerActivityService,
   ) {}
 
   // A block is visible exactly when its goal is; a block of someone else's
@@ -24,13 +26,14 @@ export class PlanBlocksService {
   private async getAccessibleBlock(
     user: Identity,
     blockId: string,
-  ): Promise<PlanBlock> {
+  ): Promise<{ block: PlanBlock; dogId: string }> {
     const block = await this.planBlockRepository.getBlockById(blockId);
     if (!block) {
       throw new NotFoundException(`Plan block with ID ${blockId} not found`);
     }
     try {
-      await this.goalsService.getGoal(user, block.goalId);
+      const goal = await this.goalsService.getGoal(user, block.goalId);
+      return { block, dogId: goal.dogId };
     } catch (error) {
       // Report the block the caller asked for, not the goal or dog behind it.
       if (error instanceof NotFoundException) {
@@ -38,7 +41,6 @@ export class PlanBlocksService {
       }
       throw error;
     }
-    return block;
   }
 
   // Blocks are visible exactly when their goal is; getGoal throws 404 otherwise.
@@ -52,8 +54,8 @@ export class PlanBlocksService {
     goalId: string,
     data: CreatePlanBlockData,
   ): Promise<PlanBlock> {
-    await this.goalsService.getGoal(user, goalId);
-    return this.planBlockRepository.createBlock(
+    const goal = await this.goalsService.getGoal(user, goalId);
+    const created = await this.planBlockRepository.createBlock(
       {
         goalId,
         title: data.title.trim(),
@@ -67,6 +69,8 @@ export class PlanBlocksService {
       },
       user.id,
     );
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return created;
   }
 
   async updateBlock(
@@ -74,8 +78,8 @@ export class PlanBlocksService {
     blockId: string,
     data: UpdatePlanBlockData,
   ): Promise<PlanBlock> {
-    await this.getAccessibleBlock(user, blockId);
-    return this.planBlockRepository.updateBlock(
+    const { dogId } = await this.getAccessibleBlock(user, blockId);
+    const updated = await this.planBlockRepository.updateBlock(
       blockId,
       {
         title: data.title?.trim(),
@@ -87,11 +91,14 @@ export class PlanBlocksService {
       },
       user.id,
     );
+    await this.activity.recordWorkOnDog(user, dogId);
+    return updated;
   }
 
   async deleteBlock(user: Identity, blockId: string): Promise<void> {
-    const block = await this.getAccessibleBlock(user, blockId);
+    const { block, dogId } = await this.getAccessibleBlock(user, blockId);
     await this.planBlockRepository.deleteBlock(blockId, block.goalId, user.id);
+    await this.activity.recordWorkOnDog(user, dogId);
   }
 
   // Sibling-group order is validated in the repository (#67), same as
@@ -101,7 +108,13 @@ export class PlanBlocksService {
     goalId: string,
     blockIds: string[],
   ): Promise<PlanBlock[]> {
-    await this.goalsService.getGoal(user, goalId);
-    return this.planBlockRepository.reorderBlocks(goalId, blockIds, user.id);
+    const goal = await this.goalsService.getGoal(user, goalId);
+    const blocks = await this.planBlockRepository.reorderBlocks(
+      goalId,
+      blockIds,
+      user.id,
+    );
+    await this.activity.recordWorkOnDog(user, goal.dogId);
+    return blocks;
   }
 }

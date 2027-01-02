@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
+import { TrainerActivityRepository } from '../dist/modules/billing/repositories/trainer-activity.repository.js';
+import { TariffService } from '../dist/modules/billing/services/tariff.service.js';
+import { TrainerActivityService } from '../dist/modules/billing/services/trainer-activity.service.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
 import { ConversationRepository } from '../dist/modules/dog/repositories/conversation.repository.js';
@@ -38,12 +41,24 @@ const prisma = new PrismaClient({
 const dogRepository = new DogRepository(prisma);
 const dogAccess = new DogAccessService(dogRepository);
 const dogs = new DogsService(dogRepository, dogAccess);
-const goals = new GoalsService(new GoalRepository(prisma), dogAccess);
-const blocks = new PlanBlocksService(new PlanBlockRepository(prisma), goals);
+const activityRepository = new TrainerActivityRepository(prisma);
+const trainerActivity = new TrainerActivityService(activityRepository);
+const tariffs = new TariffService(activityRepository);
+const goals = new GoalsService(
+  new GoalRepository(prisma),
+  dogAccess,
+  trainerActivity,
+);
+const blocks = new PlanBlocksService(
+  new PlanBlockRepository(prisma),
+  goals,
+  trainerActivity,
+);
 const trainings = new TrainingsService(
   new ScheduledTrainingRepository(prisma),
   goals,
   dogAccess,
+  trainerActivity,
 );
 const activities = new ActivitiesService(
   new ActivityRepository(prisma),
@@ -53,6 +68,7 @@ const notes = new DogNotesService(new DogNoteRepository(prisma), dogAccess);
 const conversations = new ConversationService(
   new ConversationRepository(prisma),
   dogAccess,
+  trainerActivity,
 );
 const history = new HistoryRepository(prisma);
 const replies = new TrainingReplyRepository(prisma);
@@ -388,6 +404,7 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
     const conversationsWithNotifications = new ConversationService(
       new ConversationRepository(prisma),
       dogAccess,
+      trainerActivity,
       notifications,
     );
 
@@ -634,5 +651,72 @@ describe('training notification digests after unshare or archive (#293)', () => 
       }),
       0,
     );
+  });
+});
+
+describe('trainer tariff: active clients (#392)', () => {
+  test('counts each client the trainer worked with once per month, and nothing else', async () => {
+    const tariffTrainer = await createUser('trainer');
+    const planned = await createUser('user'); // trainer edits the plan
+    const answered = await createUser('user'); // trainer replies to a record
+    const idle = await createUser('user'); // only works on their own dog
+    const dogOf = async (client) => {
+      const created = await prisma.dog.create({
+        data: { name: 'Pes', color: 1, ownerId: client.id },
+      });
+      await prisma.clientConnection.create({
+        data: { trainerId: tariffTrainer.id, clientId: client.id },
+      });
+      await prisma.dogShare.create({
+        data: { dogId: created.id, trainerId: tariffTrainer.id },
+      });
+      return created;
+    };
+    const plannedDog = await dogOf(planned);
+    const answeredDog = await dogOf(answered);
+    const idleDog = await dogOf(idle);
+    const current = async () =>
+      (await tariffs.getCurrentTariff(tariffTrainer)).activeClients;
+
+    assert.equal(await current(), 0);
+
+    // The handlers' own work, and the trainer only reading, count for nobody.
+    const idleGoal = await goals.createGoal(idle, idleDog.id, {
+      title: 'Vlastní cíl',
+    });
+    await blocks.createBlock(idle, idleGoal.id, { title: 'Krok' });
+    const record = await activities.createActivity(answered, answeredDog.id, {
+      title: 'Trénink',
+    });
+    await goals.getGoalsByDogId(tariffTrainer, idleDog.id);
+    assert.equal(await current(), 0);
+
+    // Plan work and scheduling, repeated, still make one active client.
+    const trainerGoal = await goals.createGoal(tariffTrainer, plannedDog.id, {
+      title: 'Přivolání',
+    });
+    await blocks.createBlock(tariffTrainer, trainerGoal.id, { title: 'Krok' });
+    await trainings.scheduleTraining(tariffTrainer, trainerGoal.id, inDays(1));
+    assert.equal(await current(), 1);
+
+    // A reply to a record is the second client.
+    await conversations.reply(tariffTrainer, record.id, 'Super, jen tak dál');
+    assert.equal(await current(), 2);
+
+    // Deleting the work does not take the month back.
+    await goals.deleteGoal(tariffTrainer, trainerGoal.id);
+    const tariff = await tariffs.getCurrentTariff(tariffTrainer);
+    assert.equal(tariff.activeClients, 2);
+    assert.equal(tariff.amountCzk, 0);
+
+    // A new month starts from zero.
+    const nextMonth = new Date(Date.now() + 32 * 86_400_000);
+    assert.equal(
+      (await tariffs.getCurrentTariff(tariffTrainer, nextMonth)).activeClients,
+      0,
+    );
+
+    // The other trainer of this file is unaffected.
+    assert.equal((await tariffs.getCurrentTariff(otherTrainer)).activeClients, 0);
   });
 });

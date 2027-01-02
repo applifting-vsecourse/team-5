@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { WorkoutLog } from '@/modules/dog/domain/activity';
 import {
   fromCalendarDate,
@@ -36,6 +37,7 @@ export class TrainingsService {
     private readonly scheduledTrainingRepository: ScheduledTrainingRepository,
     private readonly goalsService: GoalsService,
     private readonly dogAccessService: DogAccessService,
+    private readonly activity: TrainerActivityService,
     @Optional() private readonly notifications?: TrainingNotificationService,
     @Optional() private readonly repliesService?: TrainingRepliesService,
   ) {}
@@ -298,6 +300,7 @@ export class TrainingsService {
         'This training is already planned on this day',
       );
     }
+    await this.activity.recordWorkOnDog(user, goal.dogId, now);
     return training;
   }
 }

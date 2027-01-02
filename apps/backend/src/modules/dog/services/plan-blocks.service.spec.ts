@@ -1,3 +1,4 @@
+import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Goal } from '@/modules/dog/domain/goal';
 import { PlanBlock } from '@/modules/dog/domain/plan-block';
 import { PlanBlockRepository } from '@/modules/dog/repositories/plan-block.repository';
@@ -28,17 +29,23 @@ const stranger = { id: 'u2' } as Identity;
 const setup = (): {
   service: PlanBlocksService;
   planBlockRepository: MockProxy<PlanBlockRepository>;
+  activity: MockProxy<TrainerActivityService>;
 } => {
   const planBlockRepository = mock<PlanBlockRepository>();
   const goalsService = mock<GoalsService>();
   // The owner sees goal g1; anyone else gets the same 404 as for a missing goal.
   goalsService.getGoal.mockImplementation((user, goalId) =>
     user.id === 'u1' && goalId === 'g1'
-      ? Promise.resolve({ id: 'g1' } as Goal)
+      ? Promise.resolve({ id: 'g1', dogId: 'd1' } as Goal)
       : Promise.reject(new NotFoundException()),
   );
-  const service = new PlanBlocksService(planBlockRepository, goalsService);
-  return { service, planBlockRepository };
+  const activity = mock<TrainerActivityService>();
+  const service = new PlanBlocksService(
+    planBlockRepository,
+    goalsService,
+    activity,
+  );
+  return { service, planBlockRepository, activity };
 };
 
 describe('PlanBlocksService', () => {
@@ -258,5 +265,35 @@ describe('PlanBlocksService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(planBlockRepository.reorderBlocks).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PlanBlocksService tariff activity (#392)', () => {
+  it("records plan work on the goal's dog for every change to the steps", async () => {
+    const { service, planBlockRepository, activity } = setup();
+    planBlockRepository.getBlockById.mockResolvedValue(aBlock());
+    planBlockRepository.createBlock.mockResolvedValue(aBlock());
+    planBlockRepository.updateBlock.mockResolvedValue(aBlock());
+    planBlockRepository.reorderBlocks.mockResolvedValue([aBlock()]);
+
+    await service.createBlock(owner, 'g1', { title: 'Sedni' });
+    await service.updateBlock(owner, 'b1', { title: 'Lehni' });
+    await service.deleteBlock(owner, 'b1');
+    await service.reorderBlocks(owner, 'g1', ['b1']);
+
+    expect(activity.recordWorkOnDog).toHaveBeenCalledTimes(4);
+    for (const call of activity.recordWorkOnDog.mock.calls) {
+      expect(call).toEqual([owner, 'd1']);
+    }
+  });
+
+  it("records nothing for a block of another user's plan", async () => {
+    const { service, planBlockRepository, activity } = setup();
+    planBlockRepository.getBlockById.mockResolvedValue(aBlock());
+
+    await expect(service.deleteBlock(stranger, 'b1')).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
   });
 });
