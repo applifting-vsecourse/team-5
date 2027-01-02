@@ -87,6 +87,18 @@ test(
         [10, 1],
         'demo trainers have 10 and 1 active clients this month',
       );
+      // #393: October has ended, Marek owes for 9 clients, Jana for 1.
+      assert.deepEqual(
+        await Promise.all(
+          ['demo-user-trainer', 'demo-user-trainer-2'].map((trainerId) =>
+            prisma.trainerClientActivity.count({
+              where: { trainerId, month: '2026-10' },
+            }),
+          ),
+        ),
+        [9, 1],
+        'demo trainers have 9 and 1 active clients last month',
+      );
       const auth = betterAuth({
         ...betterAuthCoreConfig,
         database: prismaAdapter(prisma, { provider: 'postgresql' }),
