@@ -8,6 +8,7 @@ import { DesignIcon } from "@/components/DesignIcon"
 import { dogTextClass } from "@/components/DogPlayerCard"
 import { PesAvatar } from "@/components/PesAvatar"
 import { QueryState } from "@/components/QueryState"
+import { SharedTrainerIntro } from "@/components/SharedTrainerIntro"
 import { TrainerNotesSection } from "@/components/TrainerNotesSection"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -477,15 +478,18 @@ export function DogDetailView({ dog, isOwner = true }: { dog: Dog; isOwner?: boo
             {dog.trainers?.map((trainer) => (
               <div
                 key={trainer.id}
-                className="flex flex-wrap items-center justify-between gap-3"
+                className="space-y-2"
               >
-                <span className="font-semibold">{trainer.name}</span>
-                <EndCollaborationButton
-                  dogId={dog.id}
-                  dogName={dog.name}
-                  trainerId={trainer.id}
-                  trainerName={trainer.name}
-                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-semibold">{trainer.name}</span>
+                  <EndCollaborationButton
+                    dogId={dog.id}
+                    dogName={dog.name}
+                    trainerId={trainer.id}
+                    trainerName={trainer.name}
+                  />
+                </div>
+                <SharedTrainerIntro trainerId={trainer.id} />
               </div>
             ))}
           </section>

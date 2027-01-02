@@ -266,4 +266,21 @@ describe('DatabaseBackupService', () => {
     expect(ran).toBe(false);
     expect(runPgDump).not.toHaveBeenCalled();
   });
+
+  it('reads DATABASE_URL strictly from Config and ignores process.env fallback', () => {
+    const previousEnv = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = 'postgresql://env_user:env_pass@db:5432/env_db';
+    try {
+      const service = new DatabaseBackupService(
+        makeConfig({ databaseUrl: undefined }),
+      );
+      expect(service.resolveConfig()).toBeNull();
+    } finally {
+      if (previousEnv === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = previousEnv;
+      }
+    }
+  });
 });

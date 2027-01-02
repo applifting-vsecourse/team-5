@@ -21,6 +21,7 @@ import { TrainingRemindersToggle } from "@/features/auth/components/TrainingRemi
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 import { ConnectTrainerDialog } from "@/features/client/components/ConnectTrainerDialog"
+import { TrainerProfileForm } from "@/features/client/components/TrainerProfileForm"
 import { dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { CreateDogDialog } from "@/features/dog/components/CreateDogDialog"
 
@@ -73,6 +74,7 @@ export function AccountPage() {
                 name={user.name}
               />
             </section>
+            {isTrainerUser && <TrainerProfileForm />}
             {!isTrainerUser && (
               <section
                 className="space-y-3"

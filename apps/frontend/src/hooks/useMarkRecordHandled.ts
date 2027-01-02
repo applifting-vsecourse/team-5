@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
 import { clientKeys } from "@/lib/clientKeys"
+import { conversationKeys } from "@/lib/conversationKeys"
 import { markRecordHandled } from "@/lib/conversations"
 
 export function useMarkRecordHandled() {
@@ -14,7 +15,7 @@ export function useMarkRecordHandled() {
       toast.success("Záznam je vyřízený")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clientKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ["training-conversation", activityId] }),
+        queryClient.invalidateQueries({ queryKey: conversationKeys.detail(activityId) }),
       ])
     },
     onError: (error) => {

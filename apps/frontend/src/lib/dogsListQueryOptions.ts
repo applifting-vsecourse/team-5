@@ -9,12 +9,14 @@ const dogListItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.number(),
+  /** Active disciplines; ending a discipline removes its name (#95). */
+  disciplines: z.array(z.string()).default([]),
 })
 
 export type DogListItem = z.infer<typeof dogListItemSchema>
 
 /** Own key so slim parse never overwrites the full dogs list cache. */
-export const dogsListSummaryKey = [...dogKeys.all, "list", "summary"] as const
+export const dogsListSummaryKey = dogKeys.listSummary()
 
 export function dogsListQueryOptions() {
   return queryOptions({
