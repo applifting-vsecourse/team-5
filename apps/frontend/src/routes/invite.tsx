@@ -23,7 +23,7 @@ import { hasTrainerRole } from "@/lib/roles"
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 import { accountHome } from "@/features/auth/lib/account-home"
-import { useAcceptInvitation, verifyInvitation } from "@/features/client/api/invitationApi"
+import { invitationQueryOptions, useAcceptInvitation } from "@/features/client/api/invitationApi"
 import { dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { CreateDogDialog } from "@/features/dog/components/CreateDogDialog"
 
@@ -36,12 +36,7 @@ function InvitePage() {
   const navigate = useNavigate()
   const code = rawCode?.replace(/[-\s]/g, "").toUpperCase() ?? ""
   const session = useQuery(authSessionQueryOptions())
-  const invitation = useQuery({
-    queryKey: ["invitation", code],
-    queryFn: () => verifyInvitation(code),
-    enabled: Boolean(code),
-    retry: false,
-  })
+  const invitation = useQuery(invitationQueryOptions(code))
   const isClient = Boolean(session.data?.user && !hasTrainerRole(session.data.user))
   const dogs = useQuery({ ...dogsQueryOptions(), enabled: isClient })
   const ownedDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === session.data?.user.id)

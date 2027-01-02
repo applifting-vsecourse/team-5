@@ -60,8 +60,9 @@ export function useGoalEditor({
   // Mirrors the backend rule (#351): only an ACTIVE goal can be edited or scheduled.
   const isGoalClosed = goal !== undefined && goal.status !== "ACTIVE"
   const isReadOnly = isGoalClosed || membership?.isArchived === true
-  const refresh = () => client.invalidateQueries({ queryKey: dogKeys.all })
+  const refresh = () => client.invalidateQueries({ queryKey: dogKeys.plan(dogId) })
   const { create, reorder, archiveSession, status } = useGoalEditorMutations({
+    dogId,
     goalId,
     title,
     markPlanSaved,

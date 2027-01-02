@@ -104,7 +104,7 @@ const renderWeek = (
   })
   queryClient.setQueryData(weekKeys.week(weekStart), trainings)
   queryClient.setQueryData(dogsListSummaryKey, dogs)
-  queryClient.setQueryData([...weekKeys.week(weekStart), "metrics"], {
+  queryClient.setQueryData(weekKeys.weekMetrics(weekStart), {
     weeklyTarget: 6,
     weeklyPlannedSessions: 6,
     weeklyCompletedSessions: 3,

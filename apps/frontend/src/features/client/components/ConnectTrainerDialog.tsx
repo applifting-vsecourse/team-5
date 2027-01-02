@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useDesktop } from "@/hooks/useDesktop"
 
-import { useAcceptInvitation, verifyInvitation } from "@/features/client/api/invitationApi"
+import { invitationQueryOptions, useAcceptInvitation } from "@/features/client/api/invitationApi"
 
 type SharedDog = {
   id: string
@@ -66,10 +66,8 @@ export function ConnectTrainerDialog({
   const [message, setMessage] = useState("")
   const [isSuccess, setSuccess] = useState(false)
   const verify = useQuery({
-    queryKey: ["invitation", code],
-    queryFn: () => verifyInvitation(code),
+    ...invitationQueryOptions(code),
     enabled: isOpen && Boolean(code),
-    retry: false,
   })
   const accept = useAcceptInvitation()
   const isMismatch = Boolean(
