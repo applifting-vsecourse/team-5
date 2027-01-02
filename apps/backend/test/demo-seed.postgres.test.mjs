@@ -391,7 +391,7 @@ test(
             where: { id: { startsWith: 'seed-dog-' } },
           }),
         ]);
-      assert.deepEqual(await countFixtures(), [14, 56, 392]);
+      assert.deepEqual(await countFixtures(), [18, 72, 504]);
       const trainer = await prisma.user.findUniqueOrThrow({
         where: { email: 'trener@trainloop.cz' },
       });
@@ -400,8 +400,14 @@ test(
         0,
       );
       assert.equal(
+        await prisma.clientConnection.count({
+          where: { trainerId: trainer.id },
+        }),
+        6,
+      );
+      assert.equal(
         await prisma.dogShare.count({ where: { trainerId: trainer.id } }),
-        5,
+        7,
       );
       const jan = await prisma.user.findUniqueOrThrow({
         where: { email: 'jan.novak@seznam.cz' },
@@ -498,7 +504,14 @@ test(
           date: new Date('2031-01-01T00:00:00Z'),
         },
       });
-      const dogIds = ['dog-rex-1', 'dog-baryk-1', 'dog-alik-1', 'dog-lucky-1'];
+      const dogIds = [
+        'dog-rex-1',
+        'dog-baryk-1',
+        'dog-alik-1',
+        'dog-lucky-1',
+        'dog-mia-1',
+        'dog-max-1',
+      ];
       const snapshot = () =>
         Promise.all([
           prisma.dog.findMany({
@@ -552,7 +565,7 @@ test(
         beforeDeploy,
         'another deployment is also a no-op',
       );
-      assert.deepEqual(await countFixtures(), [14, 56, 392]);
+      assert.deepEqual(await countFixtures(), [18, 72, 504]);
     } finally {
       await prisma.$disconnect();
     }

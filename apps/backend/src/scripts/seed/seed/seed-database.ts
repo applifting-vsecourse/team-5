@@ -7,6 +7,7 @@ import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import { Config } from '@/shared/config/config.service';
 import { hashPassword } from 'better-auth/crypto';
 import { createUser } from './create-user';
+import { seedBillingDemo } from './seed-billing-demo';
 import { seedShowcase } from './seed-showcase';
 import { SeedTrainingCalendar } from './seed-training-calendar';
 
@@ -18,6 +19,8 @@ const SEED_PASSWORDS: { email: string; password: string }[] = [
   { email: 'petra.svobodova@email.cz', password: 'password1' },
   { email: 'tomas.dvorak@gmail.com', password: 'password1' },
   { email: 'lenka.kralova@email.cz', password: 'password1' },
+  { email: 'karolina.vesela@email.cz', password: 'password1' },
+  { email: 'jakub.cerny@email.cz', password: 'password1' },
   { email: 'eva.novotna@email.cz', password: 'password2' },
 ];
 
@@ -505,8 +508,35 @@ export const seedClientData = async (
     });
   }
 
+  // 5. Client Karolína Veselá: brings Marek above the 3-client free tier for
+  // live monetization demos (6 active clients = 147 Kč/month).
+  let karolina = await prisma.user.findFirst({
+    where: { email: 'karolina.vesela@email.cz' },
+  });
+  if (!karolina) {
+    karolina = await createUser(prisma, auth, {
+      email: 'karolina.vesela@email.cz',
+      password: 'password1',
+      name: 'Karolína Veselá',
+      username: 'karolinavesela',
+    });
+  }
+
+  // 6. Client Jakub Černý
+  let jakub = await prisma.user.findFirst({
+    where: { email: 'jakub.cerny@email.cz' },
+  });
+  if (!jakub) {
+    jakub = await createUser(prisma, auth, {
+      email: 'jakub.cerny@email.cz',
+      password: 'password1',
+      name: 'Jakub Černý',
+      username: 'jakubcerny',
+    });
+  }
+
   // Connect clients to trainer
-  for (const client of [jan, petra, tomas, lenka]) {
+  for (const client of [jan, petra, tomas, lenka, karolina, jakub]) {
     await prisma.clientConnection.upsert({
       where: {
         trainerId_clientId: {
@@ -590,8 +620,36 @@ export const seedClientData = async (
     },
   });
 
+  // Dog for Karolína: Mia (Australian Shepherd, Agility)
+  const mia = await prisma.dog.upsert({
+    where: { id: 'dog-mia-1' },
+    update: {},
+    create: {
+      id: 'dog-mia-1',
+      name: 'Mia',
+      breed: 'Australský ovčák',
+      color: 5,
+      ownerId: karolina.id,
+      disciplines: ['Agility', 'Poslušnost'],
+    },
+  });
+
+  // Dog for Jakub: Max (Labrador, Poslušnost)
+  const max = await prisma.dog.upsert({
+    where: { id: 'dog-max-1' },
+    update: {},
+    create: {
+      id: 'dog-max-1',
+      name: 'Max',
+      breed: 'Labradorský retrívr',
+      color: 6,
+      ownerId: jakub.id,
+      disciplines: ['Poslušnost', 'Přivolání'],
+    },
+  });
+
   // Share dogs with trainer
-  for (const dog of [rex, baryk, alik, lucky, bady]) {
+  for (const dog of [rex, baryk, alik, lucky, bady, mia, max]) {
     await prisma.dogShare.upsert({
       where: {
         dogId_trainerId: {
@@ -705,14 +763,53 @@ export const seedClientData = async (
           'Klidné míjení na trati',
         ],
       },
+      {
+        id: mia.id,
+        ownerId: karolina.id,
+        discipline: 'Agility',
+        titles: ['Přesný slalom v rychlosti', 'Kontaktní zóna na kladině'],
+      },
+      {
+        id: max.id,
+        ownerId: jakub.id,
+        discipline: 'Poslušnost',
+        titles: ['Spolehlivé přivolání v parku', 'Klidné odložení u nohy'],
+      },
     ],
     now,
   );
 
-  await seedClientActivity(prisma, trainerId, { jan, petra, tomas }, now);
+  await seedClientActivity(
+    prisma,
+    trainerId,
+    { jan, petra, tomas, karolina, jakub },
+    now,
+  );
   await seedShowcase(
     prisma,
     { trainerId, janId: jan.id, petraId: petra.id, tomasId: tomas.id },
+    now,
+  );
+  await seedBillingDemo(
+    prisma,
+    {
+      trainerId,
+      previousMonthClientIds: [
+        jan.id,
+        petra.id,
+        tomas.id,
+        lenka.id,
+        karolina.id,
+        jakub.id,
+      ],
+      currentMonthClientIds: [
+        jan.id,
+        petra.id,
+        tomas.id,
+        karolina.id,
+        jakub.id,
+      ],
+    },
     now,
   );
 
@@ -818,10 +915,12 @@ const seedClientActivity = async (
     jan: { id: string };
     petra: { id: string };
     tomas: { id: string };
+    karolina: { id: string };
+    jakub: { id: string };
   },
   referenceDate = new Date(),
 ): Promise<void> => {
-  const { jan, petra, tomas } = clients;
+  const { jan, petra, tomas, karolina, jakub } = clients;
   const now = referenceDate.getTime();
   const records = [
     // Rex (Jan): good progress; Jan asked a question under yesterday's record.
@@ -960,6 +1059,48 @@ const seedClientActivity = async (
       discipline: 'Canicross',
       daysAgo: 12,
       successRate: 80,
+      note: null,
+    },
+    // Mia (Karolína): steady agility progress.
+    {
+      id: 'client-act-mia-1',
+      dogId: 'dog-mia-1',
+      authorId: karolina.id,
+      title: 'Slalom na rychlost',
+      discipline: 'Agility',
+      daysAgo: 1,
+      successRate: 88,
+      note: 'Všech 12 tyček bez chyby, jen pomalejší nájezd zleva.',
+    },
+    {
+      id: 'client-act-mia-2',
+      dogId: 'dog-mia-1',
+      authorId: karolina.id,
+      title: 'Kontaktní zóna na kladině',
+      discipline: 'Agility',
+      daysAgo: 5,
+      successRate: 80,
+      note: null,
+    },
+    // Max (Jakub): consistent obedience work.
+    {
+      id: 'client-act-max-1',
+      dogId: 'dog-max-1',
+      authorId: jakub.id,
+      title: 'Přivolání v parku',
+      discipline: 'Poslušnost',
+      daysAgo: 2,
+      successRate: 85,
+      note: 'Přišel napoprvé i kolem běžce na cyklostezce.',
+    },
+    {
+      id: 'client-act-max-2',
+      dogId: 'dog-max-1',
+      authorId: jakub.id,
+      title: 'Klidné odložení u nohy',
+      discipline: 'Poslušnost',
+      daysAgo: 6,
+      successRate: 78,
       note: null,
     },
   ];
