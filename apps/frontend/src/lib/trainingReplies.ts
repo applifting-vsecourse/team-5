@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 import { apiCalendarDate, todayCalendarDate } from "@/lib/calendarDate"
+import { conversationKeys } from "@/lib/conversationKeys"
 
 const dog = z.object({ id: z.string(), name: z.string(), color: z.number() })
 const reply = z.object({
@@ -23,7 +24,7 @@ const reply = z.object({
 export type UnreadReply = z.infer<typeof reply>
 export const unreadRepliesOptions = () =>
   queryOptions({
-    queryKey: ["unread-training-replies"],
+    queryKey: conversationKeys.unreadReplies(),
     queryFn: async () => z.array(reply).parse(await api.get("training-replies").json()),
     refetchInterval: 30000,
   })

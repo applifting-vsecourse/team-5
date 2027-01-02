@@ -13,6 +13,7 @@ import { InviteCodeDialog } from "@/components/InviteCodeDialog"
 import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { StatusChip } from "@/components/StatusChip"
+import { TrainerIntro } from "@/components/TrainerIntro"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -20,7 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 import { accountHome } from "@/features/auth/lib/account-home"
-import { useAcceptInvitation, verifyInvitation } from "@/features/client/api/invitationApi"
+import { invitationQueryOptions, useAcceptInvitation } from "@/features/client/api/invitationApi"
 import { dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { CreateDogDialog } from "@/features/dog/components/CreateDogDialog"
 import { PesAvatar } from "@/features/dog/components/PesAvatar"
@@ -34,12 +35,7 @@ function InvitePage() {
   const navigate = useNavigate()
   const code = rawCode?.replace(/[-\s]/g, "").toUpperCase() ?? ""
   const session = useQuery(authSessionQueryOptions())
-  const invitation = useQuery({
-    queryKey: ["invitation", code],
-    queryFn: () => verifyInvitation(code),
-    enabled: Boolean(code),
-    retry: false,
-  })
+  const invitation = useQuery(invitationQueryOptions(code))
   const isClient = Boolean(session.data?.user && session.data.user.role !== "trainer")
   const dogs = useQuery({ ...dogsQueryOptions(), enabled: isClient })
   const ownedDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === session.data?.user.id)
@@ -234,6 +230,10 @@ function InvitePage() {
               <h1 className="text-section font-extrabold">
                 {data.trainerName} tě zve ke společnému tréninku v TrainLoopu.
               </h1>
+              <TrainerIntro
+                profile={data.trainerProfile}
+                tone="hero"
+              />
               {data.expiresAt && (
                 <p className="text-sm text-hero-muted">
                   Platí do {new Date(data.expiresAt).toLocaleDateString("cs-CZ")}

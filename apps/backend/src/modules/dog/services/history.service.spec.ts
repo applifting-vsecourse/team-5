@@ -1,4 +1,4 @@
-import { GoalStatus, WorkoutStatus } from '@/generated/prisma/client';
+import { GoalStatus, WorkoutStatus } from '@/modules/dog/domain/enums';
 import { HistoryRepository } from '@/modules/dog/repositories/history.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -20,10 +20,13 @@ const makeRecord = (
   note: null,
   videoUrl: null,
   mistakeDetails: null,
-  goalId: null,
-  trainingId: null,
+  goalId: null as string | null,
+  trainingId: null as string | null,
   dog: { id: 'dog-1', name: 'Rex', color: 1, isArchived: false },
-  goal: { status: GoalStatus.ACTIVE, disciplineEntity: { isArchived: false } },
+  goal: {
+    status: GoalStatus.ACTIVE as GoalStatus,
+    disciplineEntity: { isArchived: false },
+  },
   training: { isArchived: false, steps: [] },
   _count: { messages: 0 },
   messages: [],
@@ -84,5 +87,36 @@ describe('HistoryService', () => {
       new Date('2026-11-10T12:00:00Z'),
     );
     expect(emptyResult.summary.successRate).toBeNull();
+  });
+
+  it('sets canScheduleAgain consistently for ACTIVE vs PAUSED goals', async () => {
+    const activeRecord = {
+      ...makeRecord('r1', '2026-11-02T10:00:00Z', 80),
+      goalId: 'g1',
+      trainingId: 't1',
+      goal: {
+        status: GoalStatus.ACTIVE,
+        disciplineEntity: { isArchived: false },
+      },
+    };
+    const pausedRecord = {
+      ...makeRecord('r2', '2026-11-03T10:00:00Z', 70),
+      goalId: 'g2',
+      trainingId: 't2',
+      goal: {
+        status: GoalStatus.PAUSED,
+        disciplineEntity: { isArchived: false },
+      },
+    };
+    const service = setup([activeRecord, pausedRecord]);
+
+    const result = await service.history(
+      user,
+      { month: '2026-11' },
+      new Date('2026-11-10T12:00:00Z'),
+    );
+
+    expect(result.items[0].canScheduleAgain).toBe(true);
+    expect(result.items[1].canScheduleAgain).toBe(false);
   });
 });

@@ -36,7 +36,6 @@ export function SessionEditorDialogs({ editor }: { editor: ReturnType<typeof use
             : `Krok „${deleting?.title ?? ""}“ zmizí z tohoto tréninku. Tuto akci nelze vrátit.`
         }
         confirmLabel="Odebrat krok"
-        trigger={<span />}
         isOpen={deleting !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setDeleting(null)
