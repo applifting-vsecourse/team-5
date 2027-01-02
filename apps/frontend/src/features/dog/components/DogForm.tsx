@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 
 import { dogFormSchema, type DogFormValues } from "@/features/dog/api/dogSchemas"
 
-export const DOG_COLORS = [
+const DOG_COLORS = [
   { value: 1, label: "Barva 1", className: "bg-dog-1" },
   { value: 2, label: "Barva 2", className: "bg-dog-2" },
   { value: 3, label: "Barva 3", className: "bg-dog-3" },
