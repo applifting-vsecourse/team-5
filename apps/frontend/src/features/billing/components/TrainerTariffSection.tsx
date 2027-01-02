@@ -4,23 +4,10 @@ import { QueryState } from "@/components/QueryState"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { tariffQueryOptions, type TrainerTariff } from "@/features/billing/api/tariffQueryOptions"
+import { PreviousMonthStatement } from "@/features/billing/components/PreviousMonthStatement"
 import { PricingDialog } from "@/features/billing/components/PricingDialog"
+import { activeClientsLabel, monthLabel } from "@/features/billing/lib/billingLabels"
 import { formatCzk as czk } from "@/features/billing/lib/formatCzk"
-
-// "2027-01" → "leden 2027"
-const monthLabel = (month: string) =>
-  new Date(`${month}-01T12:00:00Z`).toLocaleDateString("cs-CZ", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  })
-
-const activeClientsLabel = (count: number) =>
-  count === 1
-    ? "1 aktivní klient"
-    : count >= 2 && count <= 4
-      ? `${count} aktivní klienti`
-      : `${count} aktivních klientů`
 
 // The explanation below already says the first clients are free, so only the
 // cap, which it cannot show from the numbers alone, gets a note.
@@ -40,7 +27,10 @@ function amountBreakdown(tariff: TrainerTariff) {
   return `${paidClients} × ${czk(tariff.pricePerActiveClientCzk)} (${tariff.freeActiveClients} zdarma)`
 }
 
-/** Trainer's tariff in Účet (#392): active clients this month and the amount. */
+/**
+ * Trainer's tariff in Účet (#392): the running total for this month, then the
+ * month that has ended and its payment (#393).
+ */
 export function TrainerTariffSection() {
   const tariff = useQuery(tariffQueryOptions())
   const note = tariff.data ? tariffNote(tariff.data) : null
@@ -75,7 +65,7 @@ export function TrainerTariffSection() {
                   {czk(tariff.data.amountCzk)}
                 </span>
                 <span className="text-sm text-muted-foreground tabular-nums">
-                  za tento měsíc{breakdown ? ` · ${breakdown}` : ""}
+                  zatím tento měsíc{breakdown ? ` · ${breakdown}` : ""}
                 </span>
               </p>
               <p className="text-base font-bold tabular-nums">
@@ -92,6 +82,7 @@ export function TrainerTariffSection() {
           </div>
         )}
       </QueryState>
+      <PreviousMonthStatement />
       <PricingDialog />
     </section>
   )
