@@ -6,6 +6,8 @@ import { InviteCodeDialog } from "@/components/InviteCodeDialog"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 
+import { PricingSection } from "@/features/billing/components/PricingSection"
+
 export function LandingPage() {
   return (
     <main className="public-flow min-h-svh bg-background">
@@ -132,6 +134,7 @@ export function LandingPage() {
           </div>
         </section>
       </div>
+      <PricingSection />
     </main>
   )
 }

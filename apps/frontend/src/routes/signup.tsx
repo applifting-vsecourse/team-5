@@ -19,6 +19,7 @@ import {
   oauthErrorMessage,
 } from "@/features/auth/lib/oauth-error"
 import { RegistrationError, registrationError } from "@/features/auth/lib/registration-errors"
+import { TrainerPricingSummary } from "@/features/billing/components/TrainerPricingSummary"
 
 export const Route = createFileRoute("/signup")({
   component: SignUpPage,
@@ -122,6 +123,7 @@ function SignUpPage() {
           isInvitation={Boolean(code)}
           onSubmit={handleSubmit}
           onGoogleSignIn={isGoogleOAuthEnabled() ? handleGoogleSignIn : undefined}
+          trainerPricing={<TrainerPricingSummary />}
         />
       </AuthLayout>
     </>

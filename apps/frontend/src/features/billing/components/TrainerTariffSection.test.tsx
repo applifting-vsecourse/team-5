@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TrainerTariffSection } from "./TrainerTariffSection"
@@ -13,7 +14,14 @@ vi.mock("@/lib/api-client", () => ({
           ? mockTariff instanceof Error
             ? Promise.reject(mockTariff)
             : Promise.resolve(mockTariff)
-          : Promise.reject(new Error(`unexpected ${path}`)),
+          : path === "billing/pricing"
+            ? Promise.resolve({
+                freeActiveClients: 3,
+                pricePerActiveClientCzk: 49,
+                monthlyCapCzk: 1490,
+                example: { activeClients: 10, amountCzk: 343 },
+              })
+            : Promise.reject(new Error(`unexpected ${path}`)),
     }),
   },
 }))
@@ -76,5 +84,22 @@ describe("TrainerTariffSection (#392)", () => {
     renderSection()
     expect(await screen.findByText("Tarif se nepodařilo načíst")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /znovu/i })).toBeInTheDocument()
+  })
+
+  it("opens the full ceník from the card (#394)", async () => {
+    renderSection()
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit ceník" }))
+    const dialog = await screen.findByRole("dialog", { name: "Ceník" })
+    expect(dialog).toHaveTextContent("Psovod")
+    expect(
+      await screen.findByText("Příklad: trenér s 10 aktivními klienty zaplatí 343 Kč za měsíc."),
+    ).toBeInTheDocument()
+  })
+
+  it("still offers the ceník when the trainer's own tariff cannot be loaded", async () => {
+    mockTariff = new Error("offline")
+    renderSection()
+    expect(await screen.findByText("Tarif se nepodařilo načíst")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zobrazit ceník" })).toBeInTheDocument()
   })
 })

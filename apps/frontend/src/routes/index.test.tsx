@@ -48,6 +48,11 @@ vi.mock("@/components/Seo", () => ({
   Seo: () => null,
 }))
 
+// The ceník fetches the price list; it has its own tests (#394).
+vi.mock("@/features/billing/components/PricingSection", () => ({
+  PricingSection: () => <section aria-label="Ceník" />,
+}))
+
 describe("LandingPage", () => {
   it("renders main headline and description according to Figma design", () => {
     render(<LandingPage />)
@@ -75,6 +80,11 @@ describe("LandingPage", () => {
     const loginLink = screen.getByRole("link", { name: /přihlásit se/i })
     expect(loginLink).toBeInTheDocument()
     expect(loginLink).toHaveAttribute("href", "/login")
+  })
+
+  it("shows the ceník below the introduction (#394)", () => {
+    render(<LandingPage />)
+    expect(screen.getByRole("region", { name: "Ceník" })).toBeInTheDocument()
   })
 
   it("explains the three steps using a product preview", () => {

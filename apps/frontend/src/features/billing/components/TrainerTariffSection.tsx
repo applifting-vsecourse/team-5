@@ -4,8 +4,8 @@ import { QueryState } from "@/components/QueryState"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { tariffQueryOptions, type TrainerTariff } from "@/features/billing/api/tariffQueryOptions"
-
-const czk = (amount: number) => `${amount.toLocaleString("cs-CZ")} Kč`
+import { PricingDialog } from "@/features/billing/components/PricingDialog"
+import { formatCzk as czk } from "@/features/billing/lib/formatCzk"
 
 // "2027-01" → "leden 2027"
 const monthLabel = (month: string) =>
@@ -92,6 +92,7 @@ export function TrainerTariffSection() {
           </div>
         )}
       </QueryState>
+      <PricingDialog />
     </section>
   )
 }
