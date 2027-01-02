@@ -6,18 +6,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { pricingQueryOptions } from "@/features/billing/api/pricingQueryOptions"
 import { formatCzk } from "@/features/billing/lib/formatCzk"
 
-type PricingCardsProps = {
-  /**
-   * Landing page: without the real numbers the ceník is left out rather than
-   * guessed. In Účet the trainer asked for it, so they get an error and a retry.
-   */
-  onError: "hide" | "retry"
-}
-
-/** The ceník's handler and trainer cards (#394), shared by landing and Účet. */
-export function PricingCards({ onError }: PricingCardsProps) {
+/**
+ * The ceník's handler and trainer cards (#394), shared by landing and Účet.
+ * When the prices cannot be loaded they are not guessed: the visitor gets an
+ * error with a retry instead.
+ */
+export function PricingCards() {
   const pricing = useQuery(pricingQueryOptions())
-  if (pricing.isError && onError === "hide") return null
   return (
     <QueryState
       isLoading={pricing.isPending}
