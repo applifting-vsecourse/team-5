@@ -99,6 +99,7 @@ model User {
   handledRecords                  HandledRecord[]
   trainerClientActivities         TrainerClientActivity[]          @relation("TrainerActivities")
   clientTrainerActivities         TrainerClientActivity[]          @relation("ClientActivities")
+  trainerPayments                 TrainerPayment[]
   role                            UserRole                         @default(user)
   trainingRemindersEnabled        Boolean                          @default(true)
   emailNotificationsEnabled       Boolean                          @default(true)
@@ -428,6 +429,33 @@ model TrainerClientActivity {
   @@id([trainerId, month, clientId])
   @@index([clientId])
   @@map("trainer_client_activity")
+}
+
+enum TrainerPaymentStatus {
+  SUCCEEDED
+  DECLINED
+
+  @@map("trainer_payment_status")
+}
+
+// One attempt to pay a finished month of the trainer tariff (#393, ADR 0010).
+// The payment is simulated: the trainer picks the outcome. Every attempt is
+// kept, declined ones included; a month has at most one SUCCEEDED attempt,
+// enforced in TrainerPaymentRepository under a lock on the trainer's row.
+model TrainerPayment {
+  id            String               @id @default(cuid())
+  trainerId     String
+  trainer       User                 @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  // The paid month in the app time zone (Europe/Prague), "YYYY-MM".
+  month         String               @db.Char(7)
+  // Amount and active clients at the time of the attempt, never recomputed.
+  amountCzk     Int
+  activeClients Int
+  status        TrainerPaymentStatus
+  createdAt     DateTime             @default(now())
+
+  @@index([trainerId, month])
+  @@map("trainer_payment")
 }
 
 model DogShare {

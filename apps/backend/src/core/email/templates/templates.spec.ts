@@ -2,6 +2,10 @@ import { EMAIL_THEME, EmailLayout } from './components/email-layout';
 import { InviteClient } from './invite-client';
 import { ResetPassword } from './reset-password';
 import {
+  getTrainerPaymentSubject,
+  TrainerPaymentEmail,
+} from './trainer-payment';
+import {
   getTrainingNotificationSubject,
   TrainingNotification,
 } from './training-notification';
@@ -209,5 +213,42 @@ describe('Email templates', () => {
     expect(
       getTrainingNotificationSubject('Rex', 'Přivolání v parku', items),
     ).toBe('Shrnutí zpráv k tréninku (2) – Rex: Přivolání v parku');
+  });
+
+  it('instantiates TrainerPaymentEmail for a successful payment', () => {
+    const props = {
+      succeeded: true,
+      recipientName: 'Marek',
+      monthLabel: 'prosinec 2026',
+      activeClients: 9,
+      amountLabel: '294 Kč',
+      accountUrl: 'https://trainloop.app/account',
+    };
+    const tree = JSON.stringify(TrainerPaymentEmail(props));
+    expect(tree).toContain('Platba proběhla');
+    expect(tree).toContain('prosinec 2026');
+    expect(tree).toContain('294 Kč');
+    expect(tree).not.toContain('Zkusit zaplatit znovu');
+    expect(getTrainerPaymentSubject(props)).toBe(
+      'Platba za prosinec 2026 proběhla',
+    );
+  });
+
+  it('instantiates TrainerPaymentEmail for a declined payment with a retry link', () => {
+    const props = {
+      succeeded: false,
+      recipientName: 'Marek',
+      monthLabel: 'prosinec 2026',
+      activeClients: 9,
+      amountLabel: '294 Kč',
+      accountUrl: 'https://trainloop.app/account',
+    };
+    const tree = JSON.stringify(TrainerPaymentEmail(props));
+    expect(tree).toContain('Platba se nezdařila');
+    expect(tree).toContain('Zkusit zaplatit znovu');
+    expect(tree).toContain('https://trainloop.app/account');
+    expect(getTrainerPaymentSubject(props)).toBe(
+      'Platba za prosinec 2026 se nezdařila',
+    );
   });
 });
