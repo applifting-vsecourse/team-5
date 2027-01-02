@@ -3,6 +3,8 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
+import { billingKeys } from "@/features/billing/api/billingKeys"
+
 const pricingSchema = z.object({
   freeActiveClients: z.number().int().nonnegative(),
   pricePerActiveClientCzk: z.number().int().nonnegative(),
@@ -19,7 +21,7 @@ const pricingSchema = z.object({
  */
 export const pricingQueryOptions = () =>
   queryOptions({
-    queryKey: ["billing", "pricing"] as const,
+    queryKey: billingKeys.pricing(),
     queryFn: async () => pricingSchema.parse(await api.get("billing/pricing").json()),
     staleTime: 60 * 60 * 1000,
   })

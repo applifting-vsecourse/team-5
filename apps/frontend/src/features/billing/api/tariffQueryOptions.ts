@@ -3,6 +3,8 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
+import { billingKeys } from "@/features/billing/api/billingKeys"
+
 const trainerTariffSchema = z.object({
   /** Calendar month in Europe/Prague, YYYY-MM. */
   month: z.string().regex(/^\d{4}-\d{2}$/),
@@ -14,11 +16,6 @@ const trainerTariffSchema = z.object({
 })
 
 export type TrainerTariff = z.infer<typeof trainerTariffSchema>
-
-const billingKeys = {
-  all: () => ["billing"] as const,
-  tariff: () => [...billingKeys.all(), "tariff"] as const,
-}
 
 /** The trainer's active clients and amount for the current month (#392). */
 export const tariffQueryOptions = () =>

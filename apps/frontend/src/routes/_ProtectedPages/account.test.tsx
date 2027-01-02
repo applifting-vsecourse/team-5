@@ -73,6 +73,30 @@ vi.mock("sonner", () => ({
   },
 }))
 
+// The trainer's Tarif card: this month so far and the finished month (#392, #393).
+const billingHandlers = () => [
+  http.get(apiUrl("billing/tariff"), () =>
+    HttpResponse.json({
+      month: "2027-01",
+      activeClients: 10,
+      amountCzk: 343,
+      freeActiveClients: 3,
+      pricePerActiveClientCzk: 49,
+      monthlyCapCzk: 1490,
+    }),
+  ),
+  http.get(apiUrl("billing/statement"), () =>
+    HttpResponse.json({
+      month: "2026-12",
+      activeClients: 9,
+      amountCzk: 294,
+      status: "DUE",
+      paidAt: null,
+      lastDeclinedAt: null,
+    }),
+  ),
+]
+
 describe("AccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -85,16 +109,7 @@ describe("AccountPage", () => {
           trainerName: "Marek Trenér",
         }),
       ),
-      http.get(apiUrl("billing/tariff"), () =>
-        HttpResponse.json({
-          month: "2027-01",
-          activeClients: 10,
-          amountCzk: 343,
-          freeActiveClients: 3,
-          pricePerActiveClientCzk: 49,
-          monthlyCapCzk: 1490,
-        }),
-      ),
+      ...billingHandlers(),
     )
     mockUpdateUser.mockResolvedValue({ data: { status: true }, error: null })
     mockUser = {
@@ -116,6 +131,9 @@ describe("AccountPage", () => {
     render(<AccountPage />)
     expect(await screen.findByText("343 Kč")).toBeInTheDocument()
     expect(screen.getByText("10 aktivních klientů")).toBeInTheDocument()
+    // The finished month below it (#393).
+    expect(await screen.findByRole("heading", { name: "prosinec 2026" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zaplatit 294 Kč" })).toBeInTheDocument()
   })
 
   it("does not show a tariff to a handler (#392)", () => {

@@ -37,6 +37,16 @@ describe("TrainerTariffSection (#392)", () => {
   beforeEach(() => {
     serveTariff(tariff(10, 343))
     server.use(
+      http.get(apiUrl("billing/statement"), () =>
+        HttpResponse.json({
+          month: "2026-12",
+          activeClients: 9,
+          amountCzk: 294,
+          status: "PAID",
+          paidAt: "2027-01-02T09:00:00.000Z",
+          lastDeclinedAt: null,
+        }),
+      ),
       http.get(apiUrl("billing/pricing"), () =>
         HttpResponse.json({
           freeActiveClients: 3,
@@ -52,7 +62,7 @@ describe("TrainerTariffSection (#392)", () => {
     renderSection()
     expect(await screen.findByText("343 Kč")).toBeInTheDocument()
     expect(screen.getByText("10 aktivních klientů")).toBeInTheDocument()
-    expect(screen.getByText("za tento měsíc · 7 × 49 Kč (3 zdarma)")).toBeInTheDocument()
+    expect(screen.getByText("zatím tento měsíc · 7 × 49 Kč (3 zdarma)")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Tarif · leden 2027" })).toBeInTheDocument()
     expect(
       screen.getByText(/každý další stojí 49 Kč, nejvýš zaplatíš 1 490 Kč/),
@@ -64,17 +74,23 @@ describe("TrainerTariffSection (#392)", () => {
     renderSection()
     expect(await screen.findByText("0 Kč")).toBeInTheDocument()
     expect(screen.getByText("2 aktivní klienti")).toBeInTheDocument()
-    expect(screen.getByText("za tento měsíc")).toBeInTheDocument()
+    expect(screen.getByText("zatím tento měsíc")).toBeInTheDocument()
     expect(screen.getAllByText(/aktivní klienti jsou zdarma|je TrainLoop zdarma/)).toHaveLength(1)
   })
 
   it("explains the cap once it is reached", async () => {
     serveTariff(tariff(40, 1490))
     renderSection()
-    expect(await screen.findByText("za tento měsíc")).toBeInTheDocument()
+    expect(await screen.findByText("zatím tento měsíc")).toBeInTheDocument()
     expect(
       await screen.findByText("Platíš strop 1 490 Kč, další klienti už nic nestojí."),
     ).toBeInTheDocument()
+  })
+
+  it("shows the month that has ended below the running total (#393)", async () => {
+    renderSection()
+    expect(await screen.findByText("prosinec 2026")).toBeInTheDocument()
+    expect(screen.getByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
   })
 
   it("offers a retry when the tariff cannot be loaded", async () => {
