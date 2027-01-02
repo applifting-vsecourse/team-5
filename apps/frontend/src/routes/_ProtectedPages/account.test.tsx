@@ -3,6 +3,8 @@ import { render as renderOriginal, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
+
 import { AccountPage } from "./account"
 
 function render(element: React.ReactNode) {
@@ -14,19 +16,6 @@ function render(element: React.ReactNode) {
     </QueryClientProvider>,
   )
 }
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: (path: string) => ({
-      json: () =>
-        Promise.resolve(
-          path.startsWith("invitations/")
-            ? { valid: true, code: "K7M2PQ", trainerName: "Marek Trenér" }
-            : [],
-        ),
-    }),
-  },
-}))
 
 const mockMutate = vi.fn()
 const mockNavigate = vi.fn()
@@ -87,6 +76,16 @@ vi.mock("sonner", () => ({
 describe("AccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    server.use(
+      http.get(apiUrl("dogs"), () => HttpResponse.json([])),
+      http.get(apiUrl("invitations/:code"), ({ params }) =>
+        HttpResponse.json({
+          valid: true,
+          code: String(params.code),
+          trainerName: "Marek Trenér",
+        }),
+      ),
+    )
     mockUpdateUser.mockResolvedValue({ data: { status: true }, error: null })
     mockUser = {
       name: "Jan Novák",

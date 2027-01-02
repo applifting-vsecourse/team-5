@@ -4,14 +4,13 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
 import { authKeys } from "@/lib/auth-keys"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { EndCollaborationButton } from "./EndCollaborationButton"
 
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }))
-vi.mock("@/lib/api-client", () => ({ api: { delete: vi.fn() } }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
@@ -28,6 +27,13 @@ beforeEach(() => {
 
 describe("ending collaboration", () => {
   it("requires confirmation and cancel leaves sharing unchanged", async () => {
+    const onDelete = vi.fn()
+    server.use(
+      http.delete(apiUrl("dogs/rex/trainers/trainer"), () => {
+        onDelete()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
     const user = userEvent.setup()
     const client = new QueryClient()
     render(
@@ -42,18 +48,25 @@ describe("ending collaboration", () => {
     )
     await user.click(screen.getByRole("button", { name: "Ukončit spolupráci" }))
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Sdílení ostatních psů se nezmění")
-    expect(api.delete).not.toHaveBeenCalled()
+    expect(onDelete).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Zrušit" }))
-    expect(api.delete).not.toHaveBeenCalled()
+    expect(onDelete).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Ukončit spolupráci" }))
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Ukončit spolupráci" }),
     )
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith("dogs/rex/trainers/trainer"))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledOnce())
     expect(navigate).not.toHaveBeenCalled()
   })
 
   it("clears private cached data but preserves the session after trainer confirmation", async () => {
+    const onDelete = vi.fn()
+    server.use(
+      http.delete(apiUrl("clients/owner"), () => {
+        onDelete()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
     const user = userEvent.setup()
     const client = new QueryClient()
     client.setQueryData(["dogs", "rex"], { name: "Rex" })
@@ -71,12 +84,13 @@ describe("ending collaboration", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Ukončit spolupráci" }),
     )
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }))
+    expect(onDelete).toHaveBeenCalledOnce()
     expect(client.getQueryData(["dogs", "rex"])).toBeUndefined()
     expect(client.getQueryData(authKeys.session())).toBeDefined()
   })
 
   it("keeps data and allows retry when the request fails", async () => {
-    vi.mocked(api.delete).mockRejectedValueOnce(new Error("offline"))
+    server.use(http.delete(apiUrl("clients/owner"), () => HttpResponse.error()))
     const user = userEvent.setup()
     const client = new QueryClient()
     client.setQueryData(["dogs", "rex"], { name: "Rex" })
