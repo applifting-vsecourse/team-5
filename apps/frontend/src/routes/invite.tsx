@@ -14,6 +14,7 @@ import { PesAvatar } from "@/components/PesAvatar"
 import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { StatusChip } from "@/components/StatusChip"
+import { TrainerIntro } from "@/components/TrainerIntro"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -235,6 +236,10 @@ function InvitePage() {
               <h1 className="text-section font-extrabold">
                 {data.trainerName} tě zve ke společnému tréninku v TrainLoopu.
               </h1>
+              <TrainerIntro
+                profile={data.trainerProfile}
+                tone="hero"
+              />
               {data.expiresAt && (
                 <p className="text-sm text-hero-muted">
                   Platí do {new Date(data.expiresAt).toLocaleDateString("cs-CZ")}
