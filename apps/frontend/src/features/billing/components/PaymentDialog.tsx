@@ -50,24 +50,36 @@ export function PaymentDialog({ statement }: { statement: MonthStatement }) {
   const month = monthLabel(statement.month)
   const amount = formatCzk(statement.amountCzk)
 
+  const close = () => {
+    setIsOpen(false)
+    setDeclined(null)
+    setRefused(null)
+    setOutcome("success")
+  }
+
   const onOpenChange = (isNextOpen: boolean) => {
-    setIsOpen(isNextOpen)
-    if (!isNextOpen) {
-      setDeclined(null)
-      setRefused(null)
-      setOutcome("success")
+    if (isNextOpen) {
+      setIsOpen(true)
+      return
     }
+    // The result of a payment in progress belongs to this dialog: Escape,
+    // the backdrop and the close button wait until the answer arrives.
+    if (pay.isPending) return
+    close()
   }
 
   const submit = () => {
     setRefused(null)
+    // A new attempt: the previous decline is no longer the news, and a second
+    // decline in a row is announced again.
+    setDeclined(null)
     pay.mutate(
       { outcome, statement },
       {
         onSuccess: (result) => {
           if (result.status === "SUCCEEDED") {
             toast.success(`Tarif za ${monthLabel(result.statement.month)} je zaplacený`)
-            onOpenChange(false)
+            close()
           } else {
             setDeclined({ isEmailSent: result.emailSent })
           }
@@ -94,7 +106,7 @@ export function PaymentDialog({ statement }: { statement: MonthStatement }) {
           {statement.lastDeclinedAt ? `Zkusit znovu zaplatit ${amount}` : `Zaplatit ${amount}`}
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-auto bottom-0 max-h-[95svh] max-w-full translate-y-0 gap-4 overflow-y-auto rounded-t-sheet rounded-b-none px-gutter pt-6 pb-8 md:top-1/2 md:bottom-auto md:max-w-md md:-translate-y-1/2 md:rounded-sheet">
+      <DialogContent className="top-auto bottom-0 max-h-[95svh] max-w-full translate-y-0 gap-4 overflow-y-auto rounded-t-sheet rounded-b-none px-gutter pt-6 pb-8 sm:max-w-full md:top-1/2 md:bottom-auto md:max-w-md md:-translate-y-1/2 md:rounded-sheet">
         <DialogHeader>
           <DialogTitle className="text-section font-extrabold">Zaplatit {month}</DialogTitle>
           <DialogDescription>
@@ -149,7 +161,7 @@ export function PaymentDialog({ statement }: { statement: MonthStatement }) {
             role="alert"
             className="rounded-item bg-warning px-4 py-3 text-sm font-semibold text-warning-foreground"
           >
-            Platba byla zamítnuta. {month} zůstává nezaplacený
+            Platba byla zamítnuta. Měsíc {month} zůstává nezaplacený
             {declined.isEmailSent ? ", poslali jsme ti e-mail" : ""}. Můžeš to zkusit znovu.
           </p>
         )}

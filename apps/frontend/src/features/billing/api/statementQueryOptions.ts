@@ -24,7 +24,7 @@ const paymentResultSchema = z.object({
   emailSent: z.boolean(),
 })
 
-export type PaymentResult = z.infer<typeof paymentResultSchema>
+type PaymentResult = z.infer<typeof paymentResultSchema>
 
 export type PaymentOutcome = "success" | "decline"
 

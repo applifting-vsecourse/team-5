@@ -19,6 +19,13 @@ export function PreviousMonthStatement() {
       className="space-y-3 border-t border-border pt-3"
       aria-labelledby="account-statement"
     >
+      {/* Always in the page, so aria-labelledby resolves while loading too. */}
+      <h3
+        id="account-statement"
+        className="text-sm font-bold text-muted-foreground first-letter:uppercase"
+      >
+        {statement.data ? monthLabel(statement.data.month) : "Minulý měsíc"}
+      </h3>
       <QueryState
         isLoading={statement.isPending}
         error={statement.error}
@@ -33,16 +40,8 @@ export function PreviousMonthStatement() {
         {statement.data && (
           <>
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <p>
-                <span
-                  id="account-statement"
-                  className="block text-sm font-bold text-muted-foreground first-letter:uppercase"
-                >
-                  {monthLabel(statement.data.month)}
-                </span>
-                <span className="text-xl font-extrabold tabular-nums">
-                  {formatCzk(statement.data.amountCzk)}
-                </span>
+              <p className="text-xl font-extrabold tabular-nums">
+                {formatCzk(statement.data.amountCzk)}
               </p>
               <p className="text-sm text-muted-foreground tabular-nums">
                 {activeClientsLabel(statement.data.activeClients)}

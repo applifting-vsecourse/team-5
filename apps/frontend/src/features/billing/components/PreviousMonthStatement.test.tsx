@@ -71,13 +71,13 @@ function renderStatement() {
   return queryClient
 }
 
-describe("PreviousMonthStatement (#393)", () => {
-  beforeEach(() => {
-    serveStatement(due)
-    toast.success.mockReset()
-    toast.error.mockReset()
-  })
+beforeEach(() => {
+  serveStatement(due)
+  toast.success.mockReset()
+  toast.error.mockReset()
+})
 
+describe("PreviousMonthStatement (#393)", () => {
   it("shows the finished month and what it costs", async () => {
     renderStatement()
     expect(await screen.findByText("prosinec 2026")).toBeInTheDocument()
@@ -85,7 +85,9 @@ describe("PreviousMonthStatement (#393)", () => {
     expect(screen.getByText("9 aktivních klientů")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Zaplatit 294 Kč" })).toBeInTheDocument()
   })
+})
 
+describe("PreviousMonthStatement payment (#393)", () => {
   it("pays the month when the trainer lets the payment go through", async () => {
     const bodies = servePayment(() =>
       HttpResponse.json({ status: "SUCCEEDED", statement: paid, emailSent: true }),
@@ -118,7 +120,7 @@ describe("PreviousMonthStatement (#393)", () => {
 
     expect(bodies).toEqual([expect.objectContaining({ outcome: "decline" })])
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Platba byla zamítnuta. prosinec 2026 zůstává nezaplacený, poslali jsme ti e-mail.",
+      "Platba byla zamítnuta. Měsíc prosinec 2026 zůstává nezaplacený, poslali jsme ti e-mail.",
     )
     expect(screen.getByRole("dialog")).toBeInTheDocument()
 
@@ -145,7 +147,10 @@ describe("PreviousMonthStatement (#393)", () => {
     expect(alert).toHaveTextContent("Můžeš to zkusit znovu.")
     expect(alert).not.toHaveTextContent("e-mail")
   })
+})
 
+// Review of #398: the confirmed statement, late responses and a pending payment.
+describe("PreviousMonthStatement payment edge cases (#393)", () => {
   it("asks to confirm again when the statement changed after it was shown", async () => {
     // Shown before midnight on 31 January, confirmed after it: the server
     // refuses December and now bills January.
@@ -215,6 +220,72 @@ describe("PreviousMonthStatement (#393)", () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Zaplatit/ })).not.toBeInTheDocument()
+  })
+
+  it("keeps the dialog open while the payment is in progress", async () => {
+    let answer: (() => void) | undefined
+    servePayment(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = () => {
+            resolve(
+              HttpResponse.json({
+                status: "DECLINED",
+                statement: { ...due, lastDeclinedAt: "2027-01-02T09:00:00.000Z" },
+                emailSent: true,
+              }),
+            )
+          }
+        }),
+    )
+    renderStatement()
+    await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
+    await userEvent.click(await screen.findByRole("radio", { name: /Banka platbu zamítne/ }))
+    await userEvent.click(submitButton())
+    expect(await screen.findByRole("button", { name: "Platím…" })).toBeDisabled()
+
+    await userEvent.keyboard("{Escape}")
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    answer?.()
+    expect(await screen.findByRole("alert")).toHaveTextContent("Platba byla zamítnuta")
+  })
+
+  it("clears the previous decline when the trainer tries again", async () => {
+    let calls = 0
+    let answerSecond: (() => void) | undefined
+    const declined = { ...due, lastDeclinedAt: "2027-01-02T09:00:00.000Z" }
+    servePayment(() => {
+      calls++
+      const response = HttpResponse.json({
+        status: "DECLINED",
+        statement: declined,
+        emailSent: true,
+      })
+      if (calls === 1) return response
+      return new Promise<Response>((resolve) => {
+        answerSecond = () => {
+          resolve(response)
+        }
+      })
+    })
+    renderStatement()
+    await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
+    await userEvent.click(await screen.findByRole("radio", { name: /Banka platbu zamítne/ }))
+    await userEvent.click(submitButton())
+    expect(await screen.findByRole("alert")).toHaveTextContent("Platba byla zamítnuta")
+
+    await userEvent.click(submitButton("Zaplatit 294 Kč"))
+    await screen.findByRole("button", { name: "Platím…" })
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    answerSecond?.()
+    expect(await screen.findByRole("alert")).toHaveTextContent("Platba byla zamítnuta")
+  })
+
+  it("names the section even while the month is loading", () => {
+    renderStatement()
+    expect(screen.getByRole("region", { name: "Minulý měsíc" })).toBeInTheDocument()
   })
 
   it("shows a paid month with its date and no payment", async () => {
