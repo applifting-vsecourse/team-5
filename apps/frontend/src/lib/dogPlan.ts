@@ -40,7 +40,7 @@ export const sessionSchema = z.object({
     .optional(),
 })
 
-export const planGoalSchema = z.object({
+const planGoalSchema = z.object({
   id: z.string(),
   title: z.string(),
   createdBy: z.object({ name: z.string() }).nullable().optional(),
@@ -51,7 +51,7 @@ export const planGoalSchema = z.object({
   sessions: z.array(sessionSchema),
 })
 
-export const planSchema = z.array(
+const planSchema = z.array(
   z.object({
     id: z.string(),
     isArchived: z.boolean(),

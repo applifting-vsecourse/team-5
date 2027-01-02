@@ -85,7 +85,7 @@ export const dogFormSchema = z.object({
 
 export type DogFormValues = z.infer<typeof dogFormSchema>
 
-export { dogGoalSchema, dogGoalsSchema, type DogGoal } from "@/lib/dogGoals"
+export { dogGoalSchema, type DogGoal } from "@/lib/dogGoals"
 
 // Limits match the API (goal.dto.ts). An empty discipline means "none".
 export const goalFormSchema = z.object({

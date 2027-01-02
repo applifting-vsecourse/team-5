@@ -19,7 +19,7 @@ export const dogGoalSchema = z.object({
   updatedAt: z.coerce.date(),
 })
 
-export const dogGoalsSchema = z.array(dogGoalSchema)
+const dogGoalsSchema = z.array(dogGoalSchema)
 
 export type DogGoal = z.infer<typeof dogGoalSchema>
 

@@ -4,8 +4,6 @@ import { api } from "@/lib/api-client"
 
 export {
   dogPlanQueryOptions,
-  planGoalSchema,
-  planSchema,
   sessionSchema,
   type DogPlan,
   type PlanGoal,

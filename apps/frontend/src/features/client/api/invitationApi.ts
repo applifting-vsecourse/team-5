@@ -18,7 +18,7 @@ export const verifyInvitationSchema = z.object({
 
 export type VerifyInvitationResponse = z.infer<typeof verifyInvitationSchema>
 
-export async function verifyInvitation(code: string): Promise<VerifyInvitationResponse> {
+async function verifyInvitation(code: string): Promise<VerifyInvitationResponse> {
   const response = await api.get(`invitations/${encodeURIComponent(code)}`).json()
   return verifyInvitationSchema.parse(response)
 }
