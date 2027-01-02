@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { EditGoalPage, NewGoalPage } from "./GoalEditorPage"
 
@@ -84,14 +85,14 @@ vi.mock("./EditorSheet", () => ({
   }) => (isOpen ? <section data-dirty={String(Boolean(isDirty))}>{children}</section> : null),
 }))
 
-function mount(returnToActivityId?: string) {
+function mount(returnToActivityId?: string, status = "ACTIVE") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
   client.setQueryData(dogKeys.goal("goal"), {
     id: "goal",
     dogId: "dog",
     title: "Přivolání",
-    status: "ACTIVE",
+    status,
     updatedAt: new Date(),
   })
   client.setQueryData(
@@ -179,18 +180,21 @@ describe("save and schedule goal", () => {
 
   it("can archive a newly added training from the goal list", async () => {
     const user = userEvent.setup()
+    const onArchive = vi.fn()
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-    const { api } = await import("@/lib/api-client")
-    const patch = vi.spyOn(api, "patch").mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    vi.spyOn(client, "invalidateQueries").mockResolvedValue()
+    server.use(
+      http.patch(apiUrl("goal-trainings/s2"), async ({ request }) => {
+        onArchive(await request.json())
+        return HttpResponse.json({
           id: "s2",
           goalId: "goal",
           title: "Nový trénink",
           position: 1,
           isArchived: true,
-        }),
-    } as never)
+        })
+      }),
+    )
     client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
     client.setQueryData(dogKeys.goal("goal"), {
       id: "goal",
@@ -227,10 +231,14 @@ describe("save and schedule goal", () => {
     await user.click(screen.getByRole("button", { name: "Další akce pro trénink Nový trénink" }))
     await user.click(await screen.findByRole("menuitem", { name: "Odstranit trénink…" }))
     await user.click(screen.getByRole("button", { name: "Odstranit trénink" }))
-    await waitFor(() =>
-      expect(patch).toHaveBeenCalledWith("goal-trainings/s2", { json: { isArchived: true } }),
-    )
-    patch.mockRestore()
+    await waitFor(() => expect(onArchive).toHaveBeenCalledWith({ isArchived: true }))
+  })
+  it("shows a paused goal read-only, like the backend that refuses its edits (#351)", async () => {
+    mount(undefined, "PAUSED")
+    expect(await screen.findByText("Pozastavený cíl")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Upravit cíl" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Archivovat cíl" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Vrátit mezi aktivní" })).toBeInTheDocument()
   })
   it("hides the goal principle box when no principle is filled", () => {
     mount()
