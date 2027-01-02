@@ -1,22 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
+
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { TrainerTariffSection } from "./TrainerTariffSection"
 
-let mockTariff: Record<string, unknown> | Error
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: (path: string) => ({
-      json: () =>
-        path === "billing/tariff"
-          ? mockTariff instanceof Error
-            ? Promise.reject(mockTariff)
-            : Promise.resolve(mockTariff)
-          : Promise.reject(new Error(`unexpected ${path}`)),
-    }),
-  },
-}))
+const serveTariff = (body: Record<string, unknown> | null) =>
+  server.use(
+    http.get(apiUrl("billing/tariff"), () =>
+      body ? HttpResponse.json(body) : HttpResponse.json({}, { status: 503 }),
+    ),
+  )
 
 const tariff = (activeClients: number, amountCzk: number) => ({
   month: "2027-01",
@@ -39,7 +34,7 @@ function renderSection() {
 
 describe("TrainerTariffSection (#392)", () => {
   beforeEach(() => {
-    mockTariff = tariff(10, 343)
+    serveTariff(tariff(10, 343))
   })
 
   it("shows the month, the active clients and the amount", async () => {
@@ -54,7 +49,7 @@ describe("TrainerTariffSection (#392)", () => {
   })
 
   it("shows a free month without repeating that the first clients are free", async () => {
-    mockTariff = tariff(2, 0)
+    serveTariff(tariff(2, 0))
     renderSection()
     expect(await screen.findByText("0 Kč")).toBeInTheDocument()
     expect(screen.getByText("2 aktivní klienti")).toBeInTheDocument()
@@ -63,7 +58,7 @@ describe("TrainerTariffSection (#392)", () => {
   })
 
   it("explains the cap once it is reached", async () => {
-    mockTariff = tariff(40, 1490)
+    serveTariff(tariff(40, 1490))
     renderSection()
     expect(await screen.findByText("za tento měsíc")).toBeInTheDocument()
     expect(
@@ -72,7 +67,7 @@ describe("TrainerTariffSection (#392)", () => {
   })
 
   it("offers a retry when the tariff cannot be loaded", async () => {
-    mockTariff = new Error("offline")
+    serveTariff(null)
     renderSection()
     expect(await screen.findByText("Tarif se nepodařilo načíst")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /znovu/i })).toBeInTheDocument()

@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { HTTPError } from "ky"
 import type * as Sonner from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
 import { routeTree } from "@/routeTree.gen"
+import { defaultAppHandlers } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 const auth = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -25,13 +25,6 @@ vi.mock("sonner", async (importOriginal) => {
     toast: toastMock,
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-}))
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {
@@ -87,6 +80,7 @@ beforeEach(() => {
     },
   )
   auth.getSession.mockResolvedValue({ data: null, error: null })
+  server.use(...defaultAppHandlers())
 })
 
 afterEach(() => {
@@ -105,13 +99,9 @@ describe("invite page (/invite)", () => {
   })
 
   it("shows invalid or expired message when code verification fails", async () => {
-    vi.mocked(api.get).mockImplementation(() => {
-      throw new HTTPError(
-        new Response(null, { status: 404 }),
-        new Request("http://localhost/invitations/BAD123"),
-        {} as never,
-      )
-    })
+    server.use(
+      http.get(apiUrl("invitations/BAD123"), () => new HttpResponse(null, { status: 404 })),
+    )
 
     await openPage("/invite?code=BAD123")
     expect(await screen.findByText("Pozvánka už neplatí")).toBeInTheDocument()
@@ -119,21 +109,16 @@ describe("invite page (/invite)", () => {
   })
 
   it("shows trainer invite and registration/login options when not authenticated", async () => {
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr.includes("invitations/K7M2PQ")) {
-        return {
-          json: () =>
-            Promise.resolve({
-              valid: true,
-              code: "K7M2PQ",
-              trainerName: "Veronika Trenérka",
-              email: "klient@example.com",
-            }),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    server.use(
+      http.get(apiUrl("invitations/K7M2PQ"), () =>
+        HttpResponse.json({
+          valid: true,
+          code: "K7M2PQ",
+          trainerName: "Veronika Trenérka",
+          email: "klient@example.com",
+        }),
+      ),
+    )
 
     await openPage("/invite?code=K7M2PQ")
 
@@ -150,22 +135,17 @@ describe("invite page (/invite)", () => {
   })
 
   it("prioritizes login when invitation email belongs to an existing user", async () => {
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr.includes("invitations/EXIST1")) {
-        return {
-          json: () =>
-            Promise.resolve({
-              valid: true,
-              code: "EXIST1",
-              trainerName: "Veronika Trenérka",
-              email: "eva.novotna@email.cz",
-              isExistingUser: true,
-            }),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    server.use(
+      http.get(apiUrl("invitations/EXIST1"), () =>
+        HttpResponse.json({
+          valid: true,
+          code: "EXIST1",
+          trainerName: "Veronika Trenérka",
+          email: "eva.novotna@email.cz",
+          isExistingUser: true,
+        }),
+      ),
+    )
 
     await openPage("/invite?code=EXIST1")
 
@@ -179,48 +159,36 @@ describe("invite page (/invite)", () => {
   })
 
   it("allows logged-in client to accept invitation with selected dogs", async () => {
+    const onAccept = vi.fn()
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr.includes("invitations/K7M2PQ")) {
-        return {
-          json: () =>
-            Promise.resolve({
-              valid: true,
-              code: "K7M2PQ",
-              trainerName: "Veronika Trenérka",
-              email: "pavel@example.com",
-            }),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      if (urlStr === "dogs" || urlStr.endsWith("/dogs")) {
-        return {
-          json: () =>
-            Promise.resolve([
-              {
-                id: "dog-1",
-                name: "Blesk",
-                breed: "Border kolie",
-                color: 1,
-                disciplines: [],
-                ownerId: "client-1",
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ]),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
-    vi.mocked(api.post).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr.includes("invitations/accept")) {
-        return {
-          json: () => Promise.resolve({ success: true }),
-        } as unknown as ReturnType<typeof api.post>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    server.use(
+      http.get(apiUrl("invitations/K7M2PQ"), () =>
+        HttpResponse.json({
+          valid: true,
+          code: "K7M2PQ",
+          trainerName: "Veronika Trenérka",
+          email: "pavel@example.com",
+        }),
+      ),
+      http.get(apiUrl("dogs"), () =>
+        HttpResponse.json([
+          {
+            id: "dog-1",
+            name: "Blesk",
+            breed: "Border kolie",
+            color: 1,
+            disciplines: [],
+            ownerId: "client-1",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ]),
+      ),
+      http.post(apiUrl("invitations/accept"), async ({ request }) => {
+        onAccept(await request.json())
+        return HttpResponse.json({ success: true })
+      }),
+    )
 
     const { interaction } = await openPage("/invite?code=K7M2PQ")
 
@@ -231,34 +199,23 @@ describe("invite page (/invite)", () => {
     expect(acceptBtn).toBeInTheDocument()
     await interaction.click(acceptBtn)
 
-    expect(vi.mocked(api.post)).toHaveBeenCalledWith("invitations/accept", {
-      json: { code: "K7M2PQ", dogIds: ["dog-1"] },
-    })
+    expect(onAccept).toHaveBeenCalledWith({ code: "K7M2PQ", dogIds: ["dog-1"] })
     expect(await screen.findByText("Začínáme")).toBeInTheDocument()
   })
 
   it("prompts logged-in client to create a dog if they have none", async () => {
     auth.getSession.mockResolvedValue({ data: { user }, error: null })
-    vi.mocked(api.get).mockImplementation((url: unknown) => {
-      const urlStr = String(url)
-      if (urlStr.includes("invitations/K7M2PQ")) {
-        return {
-          json: () =>
-            Promise.resolve({
-              valid: true,
-              code: "K7M2PQ",
-              trainerName: "Veronika Trenérka",
-              email: "pavel@example.com",
-            }),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      if (urlStr === "dogs" || urlStr.endsWith("/dogs")) {
-        return {
-          json: () => Promise.resolve([]),
-        } as unknown as ReturnType<typeof api.get>
-      }
-      throw new Error(`Unexpected url: ${urlStr}`)
-    })
+    server.use(
+      http.get(apiUrl("invitations/K7M2PQ"), () =>
+        HttpResponse.json({
+          valid: true,
+          code: "K7M2PQ",
+          trainerName: "Veronika Trenérka",
+          email: "pavel@example.com",
+        }),
+      ),
+      http.get(apiUrl("dogs"), () => HttpResponse.json([])),
+    )
 
     await openPage("/invite?code=K7M2PQ")
 
