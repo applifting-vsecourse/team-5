@@ -7,7 +7,6 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
 import { TrainerActivityRepository } from '../dist/modules/billing/repositories/trainer-activity.repository.js';
 import { TariffService } from '../dist/modules/billing/services/tariff.service.js';
-import { TrainerActivityService } from '../dist/modules/billing/services/trainer-activity.service.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
 import { ConversationRepository } from '../dist/modules/dog/repositories/conversation.repository.js';
@@ -42,23 +41,13 @@ const dogRepository = new DogRepository(prisma);
 const dogAccess = new DogAccessService(dogRepository);
 const dogs = new DogsService(dogRepository, dogAccess);
 const activityRepository = new TrainerActivityRepository(prisma);
-const trainerActivity = new TrainerActivityService(activityRepository);
 const tariffs = new TariffService(activityRepository);
-const goals = new GoalsService(
-  new GoalRepository(prisma),
-  dogAccess,
-  trainerActivity,
-);
-const blocks = new PlanBlocksService(
-  new PlanBlockRepository(prisma),
-  goals,
-  trainerActivity,
-);
+const goals = new GoalsService(new GoalRepository(prisma), dogAccess);
+const blocks = new PlanBlocksService(new PlanBlockRepository(prisma), goals);
 const trainings = new TrainingsService(
   new ScheduledTrainingRepository(prisma),
   goals,
   dogAccess,
-  trainerActivity,
 );
 const activities = new ActivitiesService(
   new ActivityRepository(prisma),
@@ -68,7 +57,6 @@ const notes = new DogNotesService(new DogNoteRepository(prisma), dogAccess);
 const conversations = new ConversationService(
   new ConversationRepository(prisma),
   dogAccess,
-  trainerActivity,
 );
 const history = new HistoryRepository(prisma);
 const replies = new TrainingReplyRepository(prisma);
@@ -404,7 +392,6 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
     const conversationsWithNotifications = new ConversationService(
       new ConversationRepository(prisma),
       dogAccess,
-      trainerActivity,
       notifications,
     );
 
@@ -475,7 +462,11 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
   });
 
   test('completeTraining returns generic 404 without dogId leak for a foreign training', async () => {
-    const scheduled = await trainings.scheduleTraining(owner, goal.id, inDays(5));
+    const scheduled = await trainings.scheduleTraining(
+      owner,
+      goal.id,
+      inDays(5),
+    );
     const missingId = randomUUID();
     const missingErr = await trainings
       .completeTraining(stranger, missingId, {})
@@ -717,6 +708,88 @@ describe('trainer tariff: active clients (#392)', () => {
     );
 
     // The other trainer of this file is unaffected.
-    assert.equal((await tariffs.getCurrentTariff(otherTrainer)).activeClients, 0);
+    assert.equal(
+      (await tariffs.getCurrentTariff(otherTrainer)).activeClients,
+      0,
+    );
+  });
+
+  // A failed activity write must not leave the work saved: a retry would
+  // then save a second copy (review of #395). The trigger fails only this
+  // test's trainer, so other tests writing activity are unaffected.
+  test('a failed activity write keeps neither the work nor the activity, and a retry saves each once', async () => {
+    const failingTrainer = await createUser('trainer');
+    const client = await createUser('user');
+    const clientDog = await prisma.dog.create({
+      data: { name: 'Pes', color: 1, ownerId: client.id },
+    });
+    await prisma.clientConnection.create({
+      data: { trainerId: failingTrainer.id, clientId: client.id },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: clientDog.id, trainerId: failingTrainer.id },
+    });
+    const record = await activities.createActivity(client, clientDog.id, {
+      title: 'Trénink',
+    });
+    const clientGoal = await goals.createGoal(client, clientDog.id, {
+      title: 'Přivolání',
+    });
+    const counts = async () => ({
+      messages: await prisma.trainingMessage.count({
+        where: { workoutLogId: record.id, authorId: failingTrainer.id },
+      }),
+      goals: await prisma.trainingGoal.count({
+        where: { dogId: clientDog.id, createdById: failingTrainer.id },
+      }),
+      planned: await prisma.scheduledTraining.count({
+        where: { goalId: clientGoal.id, createdById: failingTrainer.id },
+      }),
+      activity: await prisma.trainerClientActivity.count({
+        where: { trainerId: failingTrainer.id },
+      }),
+    });
+    const work = () => [
+      () => conversations.reply(failingTrainer, record.id, 'Super'),
+      () => goals.createGoal(failingTrainer, clientDog.id, { title: 'Aport' }),
+      () =>
+        trainings.scheduleTraining(failingTrainer, clientGoal.id, inDays(4)),
+    ];
+
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION fail_activity_392() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."trainerId" = '${failingTrainer.id}' THEN
+          RAISE EXCEPTION 'activity write failed';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER fail_activity_392 BEFORE INSERT ON trainer_client_activity
+      FOR EACH ROW EXECUTE FUNCTION fail_activity_392()`);
+    try {
+      for (const attempt of work()) {
+        await assert.rejects(attempt(), /activity write failed/);
+      }
+      assert.deepEqual(await counts(), {
+        messages: 0,
+        goals: 0,
+        planned: 0,
+        activity: 0,
+      });
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER fail_activity_392 ON trainer_client_activity',
+      );
+      await prisma.$executeRawUnsafe('DROP FUNCTION fail_activity_392()');
+    }
+
+    for (const attempt of work()) await attempt();
+    assert.deepEqual(await counts(), {
+      messages: 1,
+      goals: 1,
+      planned: 1,
+      activity: 1,
+    });
   });
 });

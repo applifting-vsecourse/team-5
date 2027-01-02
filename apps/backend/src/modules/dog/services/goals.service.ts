@@ -1,4 +1,4 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import { Dog } from '@/modules/dog/domain/dog';
 import {
   CreateGoalData,
@@ -20,7 +20,6 @@ export class GoalsService {
   constructor(
     private readonly goalRepository: GoalRepository,
     private readonly dogAccess: DogAccessService,
-    private readonly activity: TrainerActivityService,
   ) {}
 
   // A goal is visible exactly when its dog is. A goal of someone else's dog
@@ -89,19 +88,20 @@ export class GoalsService {
     data: CreateGoalData,
   ): Promise<Goal> {
     const dog = await this.dogAccess.getAccessibleDog(user, dogId);
-    const created = await this.goalRepository.createGoal({
-      ...(data.deadline !== undefined && { deadline: data.deadline || null }),
-      criterion: data.criterion?.trim() || null,
-      dogId,
-      createdById: user.id,
-      title: data.title.trim(),
-      discipline: this.normalizeDiscipline(dog, data.discipline) ?? 'Obecné',
-      principle: data.principle?.trim() || null,
-      status: data.status,
-      order: data.order,
-    });
-    await this.activity.recordWorkOnDog(user, dogId);
-    return created;
+    return this.goalRepository.createGoal(
+      {
+        ...(data.deadline !== undefined && { deadline: data.deadline || null }),
+        criterion: data.criterion?.trim() || null,
+        dogId,
+        createdById: user.id,
+        title: data.title.trim(),
+        discipline: this.normalizeDiscipline(dog, data.discipline) ?? 'Obecné',
+        principle: data.principle?.trim() || null,
+        status: data.status,
+        order: data.order,
+      },
+      clientActivity(user, dogId),
+    );
   }
 
   async updateGoal(
@@ -111,33 +111,36 @@ export class GoalsService {
   ): Promise<Goal> {
     const { goal, dog } = await this.getAccessibleGoal(user, goalId);
 
-    const updated = await this.goalRepository.updateGoal(goalId, {
-      ...(data.deadline !== undefined && { deadline: data.deadline || null }),
-      criterion:
-        data.criterion === undefined
-          ? undefined
-          : data.criterion.trim() || null,
-      title: data.title?.trim(),
-      discipline: this.normalizeDiscipline(
-        dog,
-        data.discipline,
-        goal.discipline,
-      ),
-      principle:
-        data.principle !== undefined
-          ? data.principle.trim() || null
-          : undefined,
-      status: data.status,
-      order: data.order,
-    });
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return updated;
+    return this.goalRepository.updateGoal(
+      goalId,
+      {
+        ...(data.deadline !== undefined && { deadline: data.deadline || null }),
+        criterion:
+          data.criterion === undefined
+            ? undefined
+            : data.criterion.trim() || null,
+        title: data.title?.trim(),
+        discipline: this.normalizeDiscipline(
+          dog,
+          data.discipline,
+          goal.discipline,
+        ),
+        principle:
+          data.principle !== undefined
+            ? data.principle.trim() || null
+            : undefined,
+        status: data.status,
+        order: data.order,
+      },
+      clientActivity(user, goal.dogId),
+    );
   }
 
   async deleteGoal(user: Identity, goalId: string): Promise<Goal> {
     const { goal } = await this.getAccessibleGoal(user, goalId);
-    const deleted = await this.goalRepository.deleteGoal(goalId);
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return deleted;
+    return this.goalRepository.deleteGoal(
+      goalId,
+      clientActivity(user, goal.dogId),
+    );
   }
 }

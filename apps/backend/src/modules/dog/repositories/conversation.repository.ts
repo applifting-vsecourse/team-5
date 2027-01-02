@@ -1,4 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import { accessibleDogWhere } from '@/modules/dog/repositories/dog-access.where';
 import { Injectable } from '@nestjs/common';
 import { recordMessageReply } from './training-reply.repository';
@@ -100,7 +102,12 @@ export class ConversationRepository {
     });
   }
 
-  reply(workoutLogId: string, authorId: string, text: string) {
+  reply(
+    workoutLogId: string,
+    authorId: string,
+    text: string,
+    activity?: ClientActivity,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const record = await tx.workoutLog.findFirst({
         where: {
@@ -115,6 +122,7 @@ export class ConversationRepository {
         include: messageInclude,
       });
       await recordMessageReply(tx, workoutLogId, authorId);
+      await recordClientActivity(tx, activity);
       return message;
     });
   }
