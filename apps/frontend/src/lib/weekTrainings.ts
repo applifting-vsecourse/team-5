@@ -5,7 +5,7 @@ import { api } from "@/lib/api-client"
 import { addCalendarDays, type CalendarDate } from "@/lib/calendarDate"
 import { weekKeys } from "@/lib/weekKeys"
 
-export const weekTrainingSchema = z.object({
+const weekTrainingSchema = z.object({
   canScheduleAgain: z.boolean().optional(),
   activityId: z.string().nullable().optional(),
   successRate: z.number().nullable().optional(),

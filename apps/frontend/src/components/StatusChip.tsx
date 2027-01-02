@@ -38,5 +38,3 @@ export function StatusChip({ className, tone, ...props }: StatusChipProps) {
     />
   )
 }
-
-export { statusChipVariants }

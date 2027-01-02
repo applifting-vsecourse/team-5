@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { todayCalendarDate } from "@/lib/calendarDate"
 
-export const dogColorSchema = z.number().int().min(1).max(6)
+const dogColorSchema = z.number().int().min(1).max(6)
 
 export const dogSchema = z.object({
   birthDate: z.string().nullable().optional(),
@@ -132,7 +132,7 @@ export const trainingsSchema = z.array(trainingSchema)
 export type Training = z.infer<typeof trainingSchema>
 
 // A dog's training still to be done, shown in its Activities (#74).
-export const plannedTrainingSchema = z.object({
+const plannedTrainingSchema = z.object({
   id: z.string(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   goal: z.object({ id: z.string(), title: z.string() }),
@@ -143,7 +143,7 @@ export const plannedTrainingsSchema = z.array(plannedTrainingSchema)
 export type PlannedTraining = z.infer<typeof plannedTrainingSchema>
 export type ExerciseFormValues = z.infer<typeof exerciseFormSchema>
 
-export const dogActivitySchema = z.object({
+const dogActivitySchema = z.object({
   mistakeDetails: z.array(z.string()).optional(),
   id: z.string(),
   dogId: z.string().optional(),
@@ -208,4 +208,4 @@ export const dogNoteFormSchema = z.object({
 
 export type DogNote = z.infer<typeof dogNoteSchema>
 export type DogNoteFormValues = z.infer<typeof dogNoteFormSchema>
-export { dogMetricsSchema, type DogMetrics } from "@/lib/dogMetrics"
+export { type DogMetrics } from "@/lib/dogMetrics"
