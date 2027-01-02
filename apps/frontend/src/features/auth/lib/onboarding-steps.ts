@@ -2,8 +2,6 @@ import { ROUTES } from "@/app/routes"
 
 import type { OnboardingStepId } from "@/features/auth/api/onboardingQueryOptions"
 
-export const ONBOARDING_CHAIN = ["Pes", "Disciplína", "Cíl", "Kroky", "Týdenní plán"] as const
-
 /** Matches the presets offered when adding a dog, so the answer can prefill that form. */
 export const ONBOARDING_DISCIPLINES = ["Poslušnost", "Canicross", "Nosework"] as const
 
