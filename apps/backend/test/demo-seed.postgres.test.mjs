@@ -87,6 +87,18 @@ test(
         [10, 1],
         'demo trainers have 10 and 1 active clients this month',
       );
+      // #393: October has ended, Marek owes for 9 clients, Jana for 1.
+      assert.deepEqual(
+        await Promise.all(
+          ['demo-user-trainer', 'demo-user-trainer-2'].map((trainerId) =>
+            prisma.trainerClientActivity.count({
+              where: { trainerId, month: '2026-10' },
+            }),
+          ),
+        ),
+        [9, 1],
+        'demo trainers have 9 and 1 active clients last month',
+      );
       const auth = betterAuth({
         ...betterAuthCoreConfig,
         database: prismaAdapter(prisma, { provider: 'postgresql' }),
@@ -566,6 +578,82 @@ test(
       );
       assert.deepEqual(await countFixtures(), [14, 56, 392]);
     } finally {
+      await prisma.$disconnect();
+    }
+  },
+);
+
+test(
+  'reseeding in the next month replaces the demo activity of both months and keeps other activity (#393)',
+  { timeout: 180_000 },
+  async () => {
+    const trainers = ['demo-user-trainer', 'demo-user-trainer-2'];
+    const activeIn = (month) =>
+      Promise.all(
+        trainers.map((trainerId) =>
+          prisma.trainerClientActivity.count({ where: { trainerId, month } }),
+        ),
+      );
+    const january = new Date('2027-01-15T10:00:00Z');
+    const february = new Date('2027-02-15T10:00:00Z');
+    const unrelatedId = 'seed-test-unrelated-client';
+    try {
+      await seedDemoDatabase(prisma, january);
+      assert.deepEqual(await activeIn('2027-01'), [10, 1]);
+      // Activity the demo seed does not own: an older month, and a client
+      // that is not a demo user.
+      await prisma.user.create({
+        data: {
+          id: unrelatedId,
+          name: 'Unrelated client',
+          email: 'unrelated-client@seed-test.test',
+          emailVerified: true,
+          createdAt: january,
+          updatedAt: january,
+        },
+      });
+      const unrelated = [
+        {
+          trainerId: 'demo-user-trainer',
+          clientId: 'demo-user-owner',
+          month: '2026-06',
+        },
+        {
+          trainerId: 'demo-user-trainer',
+          clientId: unrelatedId,
+          month: '2027-01',
+        },
+      ];
+      await prisma.trainerClientActivity.createMany({ data: unrelated });
+
+      await seedDemoDatabase(prisma, february);
+
+      // January is now the finished month: 9 demo clients (294 Kč) plus the
+      // unrelated one, not the 10 demo clients from January's seed.
+      assert.equal(
+        await prisma.trainerClientActivity.count({
+          where: {
+            trainerId: 'demo-user-trainer',
+            month: '2027-01',
+            clientId: { startsWith: 'demo-user-' },
+          },
+        }),
+        9,
+      );
+      assert.deepEqual(await activeIn('2027-01'), [10, 1]);
+      assert.deepEqual(await activeIn('2027-02'), [10, 1]);
+      for (const row of unrelated) {
+        assert.equal(
+          await prisma.trainerClientActivity.count({ where: row }),
+          1,
+          `keeps ${row.clientId} in ${row.month}`,
+        );
+      }
+    } finally {
+      await prisma.user.deleteMany({ where: { id: unrelatedId } });
+      await prisma.trainerClientActivity.deleteMany({
+        where: { month: '2026-06' },
+      });
       await prisma.$disconnect();
     }
   },

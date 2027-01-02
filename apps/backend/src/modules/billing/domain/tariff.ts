@@ -67,3 +67,12 @@ export const toTrainerTariff = (
   pricePerActiveClientCzk: PRICE_PER_ACTIVE_CLIENT_CZK,
   monthlyCapCzk: MONTHLY_CAP_CZK,
 });
+
+// The month before `month`: "2027-01" → "2026-12". A trainer pays for a
+// month once it has ended (#393), like usage-based services bill in arrears.
+export const previousMonth = (month: string): string => {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return monthNumber === 1
+    ? `${year - 1}-12`
+    : `${year}-${String(monthNumber - 1).padStart(2, '0')}`;
+};

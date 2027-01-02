@@ -1,5 +1,5 @@
 ﻿import { Prisma, PrismaClient, UserRole } from '@/generated/prisma/client';
-import { monthInAppZone } from '@/modules/billing/domain/tariff';
+import { monthInAppZone, previousMonth } from '@/modules/billing/domain/tariff';
 import {
   fromCalendarDate,
   todayInAppZone,
@@ -161,14 +161,38 @@ export async function seedDemoDatabase(
       // shows a paid month (7 × 49 = 343 Kč, the ceník's example), while Jana
       // with 1 active client stays free.
       const month = monthInAppZone(now);
+      // The month that has just ended (#393): Marek owes 6 × 49 = 294 Kč and
+      // Jana nothing. Their payment attempts are cleared so a reseeded demo
+      // always starts with the month unpaid.
+      const lastMonth = previousMonth(month);
+      // The fixtures replace the demo trainers' activity with demo clients in
+      // these two months. Without the reset, a reseed a month later would
+      // keep last time's "this month" rows, e.g. a tenth client in a month
+      // that should have nine. Other months and other clients are untouched.
+      await tx.trainerClientActivity.deleteMany({
+        where: {
+          trainerId: { in: [trainer, secondTrainer] },
+          clientId: { in: owners },
+          month: { in: [month, lastMonth] },
+        },
+      });
       await tx.trainerClientActivity.createMany({
         data: [
           ...owners
             .slice(0, 10)
             .map((clientId) => ({ trainerId: trainer, clientId, month })),
           { trainerId: secondTrainer, clientId: owners[0], month },
+          ...owners.slice(0, 9).map((clientId) => ({
+            trainerId: trainer,
+            clientId,
+            month: lastMonth,
+          })),
+          { trainerId: secondTrainer, clientId: owners[0], month: lastMonth },
         ],
         skipDuplicates: true,
+      });
+      await tx.trainerPayment.deleteMany({
+        where: { trainerId: { in: [trainer, secondTrainer] } },
       });
 
       for (const [i, name] of dogNames.entries()) {

@@ -1,6 +1,7 @@
 import {
   monthInAppZone,
   monthlyAmountCzk,
+  previousMonth,
   tariffPricing,
   toTrainerTariff,
 } from '@/modules/billing/domain/tariff';
@@ -44,5 +45,11 @@ describe('trainer tariff (#392)', () => {
     expect(monthInAppZone(new Date('2027-01-31T22:30:00Z'))).toBe('2027-01');
     // Summer time: UTC+2.
     expect(monthInAppZone(new Date('2027-06-30T22:30:00Z'))).toBe('2027-07');
+  });
+
+  it('finds the month before, across a year boundary', () => {
+    expect(previousMonth('2027-01')).toBe('2026-12');
+    expect(previousMonth('2027-03')).toBe('2027-02');
+    expect(previousMonth('2027-11')).toBe('2027-10');
   });
 });
