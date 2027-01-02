@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { ZodError } from "zod"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import {
   createSessionStep,
@@ -12,10 +12,6 @@ import {
   updateSession,
 } from "./editorMutations"
 import { markRepliesRead, sendTrainingMessage } from "./trainingMessages"
-
-vi.mock("@/lib/api-client", () => ({ api: { post: vi.fn(), put: vi.fn(), patch: vi.fn() } }))
-
-beforeEach(() => vi.resetAllMocks())
 
 describe("mutation response validation", () => {
   it.each([
@@ -31,10 +27,16 @@ describe("mutation response validation", () => {
     ["send message", () => sendTrainingMessage("record", "Reply")],
     ["acknowledge replies", () => markRepliesRead(["receipt"])],
   ])("rejects malformed %s responses", async (_, mutate) => {
-    const response = { json: () => Promise.resolve({}) } as never
-    vi.mocked(api.post).mockReturnValue(response)
-    vi.mocked(api.put).mockReturnValue(response)
-    vi.mocked(api.patch).mockReturnValue(response)
+    server.use(
+      http.post(apiUrl("goal-trainings/session/steps"), () => HttpResponse.json({})),
+      http.put(apiUrl("goal-trainings/session/steps/order"), () => HttpResponse.json({})),
+      http.patch(apiUrl("goal-trainings/session"), () => HttpResponse.json({})),
+      http.put(apiUrl("goals/goal/sessions/order"), () => HttpResponse.json({})),
+      http.patch(apiUrl("goals/goal"), () => HttpResponse.json({})),
+      http.post(apiUrl("goal-trainings/session/schedule"), () => HttpResponse.json({})),
+      http.post(apiUrl("activities/record/messages"), () => HttpResponse.json({})),
+      http.post(apiUrl("training-replies/read"), () => HttpResponse.json({})),
+    )
     await expect(mutate()).rejects.toBeInstanceOf(ZodError)
   })
 
@@ -46,36 +48,41 @@ describe("mutation response validation", () => {
       position: 0,
       isArchived: false,
     }
-    vi.mocked(api.patch).mockReturnValue({ json: () => Promise.resolve(session) } as never)
+    server.use(http.patch(apiUrl("goal-trainings/session"), () => HttpResponse.json(session)))
     await expect(updateSession("session", { title: "New title" })).resolves.toEqual(session)
   })
 
   it("trims a reply and parses its date and nullable author", async () => {
-    vi.mocked(api.post).mockReturnValue({
-      json: () =>
-        Promise.resolve({
+    const onSend = vi.fn()
+    server.use(
+      http.post(apiUrl("activities/record/messages"), async ({ request }) => {
+        onSend(await request.json())
+        return HttpResponse.json({
           id: "message",
           workoutLogId: "record",
           text: "Reply",
           createdAt: "2026-12-05T10:00:00Z",
           author: { id: null, name: "Deleted user" },
-        }),
-    } as never)
+        })
+      }),
+    )
     const message = await sendTrainingMessage("record", "  Reply  ")
-    expect(api.post).toHaveBeenCalledWith("activities/record/messages", { json: { text: "Reply" } })
+    expect(onSend).toHaveBeenCalledWith({ text: "Reply" })
     expect(message.createdAt).toEqual(new Date("2026-12-05T10:00:00Z"))
   })
 
   it("acknowledges only the supplied snapshot in batches of at most 500", async () => {
-    vi.mocked(api.post).mockReturnValue({ json: () => Promise.resolve({ ok: true }) } as never)
+    const onAcknowledge = vi.fn()
+    server.use(
+      http.post(apiUrl("training-replies/read"), async ({ request }) => {
+        onAcknowledge(await request.json())
+        return HttpResponse.json({ ok: true })
+      }),
+    )
     const ids = Array.from({ length: 501 }, (_, i) => `receipt-${i}`)
     await markRepliesRead(ids)
-    expect(api.post).toHaveBeenCalledTimes(2)
-    expect(api.post).toHaveBeenNthCalledWith(1, "training-replies/read", {
-      json: { ids: ids.slice(0, 500) },
-    })
-    expect(api.post).toHaveBeenNthCalledWith(2, "training-replies/read", {
-      json: { ids: ["receipt-500"] },
-    })
+    expect(onAcknowledge).toHaveBeenCalledTimes(2)
+    expect(onAcknowledge).toHaveBeenNthCalledWith(1, { ids: ids.slice(0, 500) })
+    expect(onAcknowledge).toHaveBeenNthCalledWith(2, { ids: ["receipt-500"] })
   })
 })

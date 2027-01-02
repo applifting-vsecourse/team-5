@@ -6,6 +6,8 @@ import type * as Sonner from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { routeTree } from "@/routeTree.gen"
+import { defaultAppHandlers } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
@@ -15,7 +17,6 @@ const auth = vi.hoisted(() => ({
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
 }))
-const dogApi = vi.hoisted(() => ({ get: vi.fn() }))
 const toastMock = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -28,22 +29,6 @@ vi.mock("sonner", async (importOriginal) => {
     toast: toastMock,
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: (url: string, options?: { searchParams?: { token?: string } }) => {
-      dogApi.get(url, options)
-      if (url.includes("verify-reset-password-token")) {
-        const token = options?.searchParams?.token
-        const isValid = token === "valid-token"
-        return {
-          json: () => Promise.resolve({ valid: isValid }),
-        }
-      }
-      return { json: () => Promise.resolve([]) }
-    },
-  },
-}))
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {
@@ -106,6 +91,13 @@ beforeEach(() => {
   auth.getSession.mockResolvedValue({ data: null, error: null })
   auth.requestPasswordReset.mockResolvedValue({ data: { status: true }, error: null })
   auth.resetPassword.mockResolvedValue({ data: { status: true }, error: null })
+  server.use(
+    ...defaultAppHandlers(),
+    http.get(apiUrl("auth/verify-reset-password-token"), ({ request }) => {
+      const token = new URL(request.url).searchParams.get("token")
+      return HttpResponse.json({ valid: token === "valid-token" })
+    }),
+  )
 })
 
 afterEach(() => {
