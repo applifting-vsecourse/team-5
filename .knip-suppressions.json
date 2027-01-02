@@ -14,11 +14,6 @@
         "goalTemplateContentSchema": {}
       }
     },
-    "apps/backend/src/modules/dog/repositories/hierarchy.repository.ts": {
-      "exports": {
-        "lockEditableGoal": {}
-      }
-    },
     "apps/backend/src/modules/dog/services/dog-photo.service.ts": {
       "exports": {
         "ALLOWED_DOG_PHOTO_EXTS": {},
