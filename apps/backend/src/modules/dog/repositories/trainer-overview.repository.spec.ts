@@ -142,7 +142,7 @@ describe('trainer overview database regression', () => {
     });
   });
 
-  it('replays the migration chain and creates all eight missing foreign-key indexes', async () => {
+  it('replays the migration chain and creates all missing foreign-key indexes', async () => {
     const { rows } = await db.query<{ indexname: string }>(
       "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
     );
@@ -156,7 +156,28 @@ describe('trainer overview database regression', () => {
         'dog_discipline_disciplineId_idx',
         'training_email_notification_recipientId_idx',
         'training_email_notification_event_actorId_idx',
+        'goal_template_disciplineId_idx',
       ]),
     );
+  });
+
+  it('covers every foreign key with an index whose leading columns match it', async () => {
+    // An index serves a foreign key only when the FK columns are its leading
+    // columns: `(trainerId, disciplineId)` does not cover `disciplineId` alone.
+    const { rows } = await db.query<{ foreignKey: string }>(`
+      SELECT c.conrelid::regclass::text || '.' || c.conname AS "foreignKey"
+      FROM pg_constraint c
+      WHERE c.contype = 'f'
+        AND c.connamespace = 'public'::regnamespace
+        AND NOT EXISTS (
+          SELECT 1
+          FROM pg_index i
+          WHERE i.indrelid = c.conrelid
+            AND (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)]
+              = c.conkey
+        )
+      ORDER BY 1
+    `);
+    expect(rows.map((row) => row.foreignKey)).toEqual([]);
   });
 });
