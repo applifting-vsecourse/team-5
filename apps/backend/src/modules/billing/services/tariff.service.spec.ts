@@ -1,6 +1,5 @@
 import { TrainerActivityRepository } from '@/modules/billing/repositories/trainer-activity.repository';
 import { TariffService } from '@/modules/billing/services/tariff.service';
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { ForbiddenException } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
@@ -29,33 +28,5 @@ describe('TariffService (#392)', () => {
       ForbiddenException,
     );
     expect(repository.countActiveClients).not.toHaveBeenCalled();
-  });
-});
-
-describe('TrainerActivityService (#392)', () => {
-  it('records a trainer’s work for the month it happened in Prague', async () => {
-    const repository = mock<TrainerActivityRepository>();
-    const service = new TrainerActivityService(repository);
-
-    await service.recordWorkOnDog(
-      trainer,
-      'dog-1',
-      new Date('2027-01-31T23:30:00Z'),
-    );
-
-    expect(repository.recordWorkOnDog).toHaveBeenCalledWith(
-      't1',
-      'dog-1',
-      '2027-02',
-    );
-  });
-
-  it('ignores the handler’s own work on their dog', async () => {
-    const repository = mock<TrainerActivityRepository>();
-    const service = new TrainerActivityService(repository);
-
-    await service.recordWorkOnDog(handler, 'dog-1', now);
-
-    expect(repository.recordWorkOnDog).not.toHaveBeenCalled();
   });
 });

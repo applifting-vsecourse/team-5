@@ -20,7 +20,7 @@ Stávající data na počítání nestačí. Úpravy plánu neukládají autora 
 
 Nová tabulka `trainer_client_activity` má jeden řádek na trenéra, klienta a měsíc (`trainerId`, `clientId`, `month` ve formátu `YYYY-MM`, primární klíč v tomto pořadí s `month` uprostřed).
 
-- **Zápis při práci:** Služby psů (`GoalsService`, `GoalTemplatesService`, `PlanBlocksService`, `HierarchyService`, `TrainingsService.scheduleTraining`, `ConversationService.reply`) po úspěšném zápisu volají `TrainerActivityService.recordWorkOnDog`. Ten zapíše řádek jen tehdy, když je pes sdílený s tímto trenérem a trenér není jeho majitel. Opakovaná práce ve stejném měsíci nic nepřidá (`ON CONFLICT DO NOTHING`).
+- **Zápis ve stejné transakci jako práce:** Služby psů (`GoalsService`, `GoalTemplatesService`, `PlanBlocksService`, `HierarchyService`, `TrainingsService.scheduleTraining`, `ConversationService.reply`) sestaví `clientActivity(user, dogId)` a předají ji repozitáři. Ten ji po vlastních zápisech zapíše funkcí `recordClientActivity(tx, activity)` v téže transakci. Když selže práce nebo zápis aktivity, neuloží se nic, a opakovaný pokus proto neuloží práci podruhé. Notifikace odchází až po commitu. Řádek vznikne jen tehdy, když je pes sdílený s tímto trenérem a trenér není jeho majitel. Opakovaná práce ve stejném měsíci nic nepřidá (`ON CONFLICT DO NOTHING`).
 - **Měsíc podle Prahy:** Měsíc se určuje v časové zóně aplikace (`Europe/Prague`), stejně jako kalendářní dny tréninků. Práce v 00:30 1. února se počítá do února.
 - **Počítání:** `GET /api/billing/tariff` spočítá řádky trenéra za aktuální měsíc a vrátí počet, částku i pravidla tarifu (3 zdarma, 49 Kč, strop 1 490 Kč). Pravidla jsou na jednom místě (`modules/billing/domain/tariff.ts`), aby je ceník (#394) nemohl ukázat jinak.
 - **Kaskáda:** Smazáním účtu trenéra nebo klienta se jeho řádky smažou.
@@ -33,7 +33,8 @@ Nová tabulka `trainer_client_activity` má jeden řádek na trenéra, klienta a
 
 ## Důsledky
 
-- **Nová placená akce se musí zapsat.** Kdo přidá akci, která má klienta aktivovat, musí zavolat `TrainerActivityService.recordWorkOnDog` a přidat test. Seznam akcí je v komentáři té služby.
+- **Nová placená akce se musí zapsat.** Kdo přidá akci, která má klienta aktivovat, musí předat `clientActivity` repozitáři, zavolat `recordClientActivity` v jeho transakci a přidat test. Seznam akcí je u typu `ClientActivity` (`modules/billing/domain/client-activity.ts`).
+- **Repozitáře psů znají tabulku tarifu.** Repozitáře modulu psů importují `recordClientActivity` z modulu billing. Je to stejný vzor jako `recordPlanReply`: vedlejší zápis patří do transakce hlavního zápisu a transakci vlastní repozitář.
 - **Smazání účtu mění historii.** Když klient smaže účet, zmizí i jeho řádky a počet za minulé měsíce u trenéra klesne. Pro zobrazení aktuálního měsíce to nevadí. Zaplacené měsíce si proto musí simulovaná platba (#393) uložit s částkou, ne ji počítat znovu.
 - **Ukončení spolupráce počet nesnižuje.** Práce, která v měsíci proběhla, se počítá i po odebrání sdílení psa.
 - **Data před nasazením chybí.** Tabulka začíná prázdná, takže měsíc nasazení počítá jen práci od nasazení.

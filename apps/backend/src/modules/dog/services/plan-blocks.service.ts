@@ -1,4 +1,4 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import {
   CreatePlanBlockData,
   PlanBlock,
@@ -18,7 +18,6 @@ export class PlanBlocksService {
   constructor(
     private readonly planBlockRepository: PlanBlockRepository,
     private readonly goalsService: GoalsService,
-    private readonly activity: TrainerActivityService,
   ) {}
 
   // A block is visible exactly when its goal is; a block of someone else's
@@ -55,7 +54,7 @@ export class PlanBlocksService {
     data: CreatePlanBlockData,
   ): Promise<PlanBlock> {
     const goal = await this.goalsService.getGoal(user, goalId);
-    const created = await this.planBlockRepository.createBlock(
+    return this.planBlockRepository.createBlock(
       {
         goalId,
         title: data.title.trim(),
@@ -68,9 +67,8 @@ export class PlanBlocksService {
         parentId: data.parentId,
       },
       user.id,
+      clientActivity(user, goal.dogId),
     );
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return created;
   }
 
   async updateBlock(
@@ -79,7 +77,7 @@ export class PlanBlocksService {
     data: UpdatePlanBlockData,
   ): Promise<PlanBlock> {
     const { dogId } = await this.getAccessibleBlock(user, blockId);
-    const updated = await this.planBlockRepository.updateBlock(
+    return this.planBlockRepository.updateBlock(
       blockId,
       {
         title: data.title?.trim(),
@@ -90,15 +88,18 @@ export class PlanBlocksService {
         criterion: optionalText(data.criterion),
       },
       user.id,
+      clientActivity(user, dogId),
     );
-    await this.activity.recordWorkOnDog(user, dogId);
-    return updated;
   }
 
   async deleteBlock(user: Identity, blockId: string): Promise<void> {
     const { block, dogId } = await this.getAccessibleBlock(user, blockId);
-    await this.planBlockRepository.deleteBlock(blockId, block.goalId, user.id);
-    await this.activity.recordWorkOnDog(user, dogId);
+    await this.planBlockRepository.deleteBlock(
+      blockId,
+      block.goalId,
+      user.id,
+      clientActivity(user, dogId),
+    );
   }
 
   // Sibling-group order is validated in the repository (#67), same as
@@ -109,12 +110,11 @@ export class PlanBlocksService {
     blockIds: string[],
   ): Promise<PlanBlock[]> {
     const goal = await this.goalsService.getGoal(user, goalId);
-    const blocks = await this.planBlockRepository.reorderBlocks(
+    return this.planBlockRepository.reorderBlocks(
       goalId,
       blockIds,
       user.id,
+      clientActivity(user, goal.dogId),
     );
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return blocks;
   }
 }

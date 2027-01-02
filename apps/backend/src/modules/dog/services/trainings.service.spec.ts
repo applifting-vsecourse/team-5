@@ -1,4 +1,3 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { Dog } from '@/modules/dog/domain/dog';
 import { Goal } from '@/modules/dog/domain/goal';
 import {
@@ -66,7 +65,6 @@ const setup = (): {
   service: TrainingsService;
   repository: MockProxy<ScheduledTrainingRepository>;
   dogAccessService: MockProxy<DogAccessService>;
-  activity: MockProxy<TrainerActivityService>;
 } => {
   const repository = mock<ScheduledTrainingRepository>();
   const goalsService = mock<GoalsService>();
@@ -95,35 +93,27 @@ const setup = (): {
         } as unknown as Dog)
       : Promise.reject(new NotFoundException()),
   );
-  const activity = mock<TrainerActivityService>();
   const service = new TrainingsService(
     repository,
     goalsService,
     dogAccessService,
-    activity,
   );
-  return { service, repository, dogAccessService, activity };
+  return { service, repository, dogAccessService };
 };
 
 describe('TrainingsService', () => {
   describe('scheduleTraining', () => {
-    it("records scheduling on the goal's dog for the tariff (#392)", async () => {
-      const { service, repository, activity } = setup();
+    it("writes scheduling on the goal's dog in the same call (#392)", async () => {
+      const { service, repository } = setup();
       repository.createPlannedTraining.mockResolvedValue(aTraining());
+      const trainer = { id: 'u1', role: 'trainer' } as Identity;
 
-      await service.scheduleTraining(owner, 'g1', '2026-10-22', now);
+      await service.scheduleTraining(trainer, 'g1', '2026-10-22', now);
 
-      expect(activity.recordWorkOnDog).toHaveBeenCalledWith(owner, 'd1', now);
-    });
-
-    it('records nothing when the day is already taken', async () => {
-      const { service, repository, activity } = setup();
-      repository.createPlannedTraining.mockResolvedValue(null);
-
-      await expect(
-        service.scheduleTraining(owner, 'g1', '2026-10-22', now),
-      ).rejects.toThrow();
-      expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
+      expect(repository.createPlannedTraining).toHaveBeenCalledWith(
+        expect.anything(),
+        { trainerId: 'u1', dogId: 'd1', month: '2026-10' },
+      );
     });
 
     it('plans the training for the chosen day', async () => {
@@ -134,12 +124,15 @@ describe('TrainingsService', () => {
         service.scheduleTraining(owner, 'g1', '2026-10-22', now),
       ).resolves.toEqual(aTraining());
 
-      expect(repository.createPlannedTraining).toHaveBeenCalledWith({
-        goalId: 'g1',
-        dogId: 'd1',
-        createdById: 'u1',
-        date: new Date('2026-10-22T00:00:00.000Z'),
-      });
+      expect(repository.createPlannedTraining).toHaveBeenCalledWith(
+        {
+          goalId: 'g1',
+          dogId: 'd1',
+          createdById: 'u1',
+          date: new Date('2026-10-22T00:00:00.000Z'),
+        },
+        undefined,
+      );
     });
 
     it('allows today', async () => {

@@ -5,6 +5,8 @@ import {
   PlanBlock,
   Prisma,
 } from '@/generated/prisma/client';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import {
   DisciplineMembership,
   DogPlan,
@@ -212,6 +214,7 @@ export class HierarchyRepository {
     goalId: string,
     title: string,
     insertAt?: number,
+    activity?: ClientActivity,
   ): Promise<GoalTraining> {
     return this.prisma.$transaction(async (tx) => {
       await lockEditableGoal(tx, goalId);
@@ -230,6 +233,7 @@ export class HierarchyRepository {
           data: { position: index },
         });
       }
+      await recordClientActivity(tx, activity);
       return created;
     });
   }
@@ -239,6 +243,7 @@ export class HierarchyRepository {
     goalId: string,
     data: { title?: string; isArchived?: boolean },
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<GoalTraining> {
     return this.prisma.$transaction(async (tx) => {
       await lockEditableGoal(tx, goalId);
@@ -254,17 +259,24 @@ export class HierarchyRepository {
         throw new ConflictException('Restore the training before editing it');
       }
       await recordPlanReply(tx, id, actorId);
-      return tx.goalTraining.update({ where: { id }, data });
+      const updated = await tx.goalTraining.update({ where: { id }, data });
+      await recordClientActivity(tx, activity);
+      return updated;
     });
   }
 
-  reorderTrainings(goalId: string, ids: string[]): Promise<GoalTraining[]> {
+  reorderTrainings(
+    goalId: string,
+    ids: string[],
+    activity?: ClientActivity,
+  ): Promise<GoalTraining[]> {
     return this.prisma.$transaction(async (tx) => {
       await lockEditableGoal(tx, goalId);
       const current = await tx.goalTraining.findMany({ where: { goalId } });
       validateOrder(current, ids);
       for (const [position, id] of ids.entries())
         await tx.goalTraining.update({ where: { id }, data: { position } });
+      await recordClientActivity(tx, activity);
       return tx.goalTraining.findMany({
         where: { goalId },
         orderBy: [...planOrder],
@@ -284,6 +296,7 @@ export class HierarchyRepository {
       parentId?: string;
     },
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<PlanBlock> {
     return this.prisma.$transaction(async (tx) => {
       await resolveTraining(tx, goalId, trainingId);
@@ -320,6 +333,7 @@ export class HierarchyRepository {
           data: { position: index },
         });
       await recordPlanReply(tx, trainingId, actorId);
+      await recordClientActivity(tx, activity);
       return created;
     });
   }
@@ -330,6 +344,7 @@ export class HierarchyRepository {
     trainingId: string,
     ids: string[],
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<PlanBlock[]> {
     return this.prisma.$transaction(async (tx) => {
       await resolveTraining(tx, goalId, trainingId);
@@ -349,6 +364,7 @@ export class HierarchyRepository {
       for (const [position, id] of ids.entries())
         await tx.planBlock.update({ where: { id }, data: { position } });
       await recordPlanReply(tx, trainingId, actorId);
+      await recordClientActivity(tx, activity);
       return displayOrder(
         await tx.planBlock.findMany({
           where: { trainingId },
