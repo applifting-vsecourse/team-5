@@ -126,7 +126,27 @@ Pro rozhodnutí s PO a ověření u 3–5 trenérů v pilotu tým navrhuje **pso
 
 ---
 
-## 5. Otevřené otázky k ověření v pilotu a s PO
+## 5. Rozhodnutí týmu: zkušební doba a neplacení
+
+Pro zjednodušení startu a jednoznačné chování v pilotu i po nasazení platební brány přijal tým ve Sprintu 6 následující politiku:
+
+### Zkušební doba (trial)
+
+- **Časově omezenou zkušební dobu (14/30 dní) vědomě nezavádíme.**
+- Nahrazuje ji **trvalý free tier — první 3 aktivní klienti měsíčně zdarma** bez nutnosti zadávat platební kartu.
+- **Důvod:** Nulové tření a žádný časový tlak v pilotu — trenér si může aplikaci libovolně dlouho vyzkoušet a začne platit přirozeně až od 4. aktivního klienta, kdy mu TrainLoop prokazatelně šetří práci.
+
+### Co se stane, když trenér nezaplatí _(neuhrazený měsíc / zamítnutá platba)_
+
+- **Den 1–14 (grace period):** Trenér dostane e-mailové upozornění a banner v sekci **Účet** s možností platbu zopakovat; plná funkčnost aplikace zůstává bez přerušení.
+- **Po 14 dnech bez úhrady:** Trenérovy úpravy u sdílených psů nad rámec free tieru (4.+ aktivní klient) se přepnou do **read-only režimu** — nelze upravovat plány ani zakládat nové cíle pro další klienty.
+- **Ochrana psovoda (zásadní princip):** Spolupráce se nikdy automaticky netrhá a **psovod nikdy nepřijde o přístup ke svým psům, plánům, deníku ani historii tréninků** (psovod neplatí a nesmí být poškozen).
+- **Obnovení:** Po doplacení dlužného měsíce se plný přístup okamžitě odemkne.
+- **Stav v MVP (Sprint 6):** Simulovaná platba ukládá pokusy (úspěšné i zamítnuté), posílá e-maily a umožňuje opakování; automatické zamykání po 14 dnech se nasadí spolu se skutečnou platební bránou (Stripe) po pilotu.
+
+---
+
+## 6. Otevřené otázky k ověření v pilotu a s PO
 
 Před zafixováním ceníku a implementací platební brány potřebujeme z pilotu (3–5 trenérů po dobu 2–3 měsíců) získat odpovědi na těchto 6 otázek. S PO navíc rozhodnout, zda se FB2 otevírá pro variantu B.
 
