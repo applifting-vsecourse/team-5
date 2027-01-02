@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
-export const onboardingStepIdSchema = z.enum([
+const onboardingStepIdSchema = z.enum([
   "dog",
   "trainer",
   "goal",
@@ -15,14 +15,14 @@ export const onboardingStepIdSchema = z.enum([
   "clientTraining",
 ])
 
-export const onboardingSchema = z.object({
+const onboardingSchema = z.object({
   steps: z.array(z.object({ id: onboardingStepIdSchema, isDone: z.boolean() })),
 })
 
 export type OnboardingStepId = z.infer<typeof onboardingStepIdSchema>
 export type OnboardingProgress = z.infer<typeof onboardingSchema>
 
-export const onboardingKeys = {
+const onboardingKeys = {
   all: () => ["onboarding"] as const,
 }
 

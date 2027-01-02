@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
+import { isTrainer } from "@/lib/roles"
 
 import { GettingStartedChecklist } from "@/features/auth/components/GettingStartedChecklist"
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -13,9 +14,7 @@ export const Route = createFileRoute("/_ProtectedPages/dashboard")({
 
 export function DashboardPage() {
   const { user, isPending } = useSession()
-  const isTrainer = user?.role === "trainer" || user?.role === "admin"
-
-  if (isTrainer) {
+  if (isTrainer(user)) {
     return (
       <>
         <Seo title="Přehled" />

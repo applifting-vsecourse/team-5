@@ -7,6 +7,7 @@ import { EditorIcon } from "@/components/EditorIcon"
 import { QueryState } from "@/components/QueryState"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { useMarkRecordHandled } from "@/hooks/useMarkRecordHandled"
 import {
   ANSWER_LABELS,
   conversationQueryOptions,
@@ -15,7 +16,6 @@ import {
   type ConversationDetail,
 } from "@/lib/conversations"
 import { dogColorClass } from "@/lib/dogColors"
-import { useMarkRecordHandled } from "@/lib/useMarkRecordHandled"
 import { cn } from "@/lib/utils"
 
 import { ReadReplyReceipt } from "@/features/dog/components/ReadReplyReceipt"
