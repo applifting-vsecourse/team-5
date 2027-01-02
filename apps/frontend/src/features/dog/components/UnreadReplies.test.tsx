@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { RecordUnreadBadge, UnreadNavDot, UnreadReplyList } from "@/components/UnreadReplies"
-import { api } from "@/lib/api-client"
 import { conversationKeys } from "@/lib/conversationKeys"
 import { collapseUnreadReplies, type UnreadReply } from "@/lib/trainingReplies"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { ReadReplyReceipt } from "./ReadReplyReceipt"
 
@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }))
 
-vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+const onAcknowledge = vi.fn()
 const reply: UnreadReply = {
   id: "receipt-1",
   kind: "MESSAGE",
@@ -45,8 +45,13 @@ function wrap(ui: React.ReactNode, replies = [reply]) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.get).mockReturnValue({ json: () => Promise.resolve([]) } as never)
-  vi.mocked(api.post).mockReturnValue({ json: () => Promise.resolve({ ok: true }) } as never)
+  server.use(
+    http.get(apiUrl("training-replies"), () => HttpResponse.json([])),
+    http.post(apiUrl("training-replies/read"), async ({ request }) => {
+      onAcknowledge(await request.json())
+      return HttpResponse.json({ ok: true })
+    }),
+  )
 })
 describe("collapseUnreadReplies", () => {
   it("keeps one row for the same plan changed on several days", () => {
@@ -149,21 +154,24 @@ describe("unread training replies", () => {
   it("acknowledges the displayed snapshot without consuming a late reply", async () => {
     const { client } = wrap(<ReadReplyReceipt ids={["snapshot"]} />)
     client.setQueryData(conversationKeys.unreadReplies(), [reply, { ...reply, id: "late" }])
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("training-replies/read", {
-        json: { ids: ["snapshot"] },
-      }),
-    )
-    expect(api.post).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onAcknowledge).toHaveBeenCalledWith({ ids: ["snapshot"] }))
+    expect(onAcknowledge).toHaveBeenCalledTimes(1)
   })
   it("preserves unread data after failure and offers an explicit retry", async () => {
-    vi.mocked(api.post).mockReturnValueOnce({
-      json: () => Promise.reject(new Error("offline")),
-    } as never)
+    server.use(
+      http.post(
+        apiUrl("training-replies/read"),
+        async ({ request }) => {
+          onAcknowledge(await request.json())
+          return HttpResponse.error()
+        },
+        { once: true },
+      ),
+    )
     const { client } = wrap(<ReadReplyReceipt ids={[reply.id]} />)
     await screen.findByRole("alert")
     expect(client.getQueryData(conversationKeys.unreadReplies())).toEqual([reply])
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(onAcknowledge).toHaveBeenCalledTimes(2))
   })
 })

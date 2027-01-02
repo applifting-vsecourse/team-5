@@ -9,6 +9,8 @@ const dogListItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.number(),
+  /** Active disciplines; ending a discipline removes its name (#95). */
+  disciplines: z.array(z.string()).default([]),
 })
 
 export type DogListItem = z.infer<typeof dogListItemSchema>

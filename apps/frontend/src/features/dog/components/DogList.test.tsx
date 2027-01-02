@@ -2,7 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type * as Router from "@tanstack/react-router"
 import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { emptyDogMetrics } from "@/test/appHandlers"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Dog } from "@/features/dog/api/dogSchemas"
 
@@ -36,6 +39,14 @@ vi.mock("@tanstack/react-router", async () => {
       )
     },
   }
+})
+
+beforeEach(() => {
+  server.use(
+    http.get(apiUrl("dogs/:dogId/metrics"), () => HttpResponse.json(emptyDogMetrics)),
+    http.get(apiUrl("dogs/:dogId/goals"), () => HttpResponse.json([])),
+    http.get(apiUrl("dogs/:dogId/trainings"), () => HttpResponse.json([])),
+  )
 })
 
 const aDog = (overrides: Partial<Dog> = {}): Dog => ({

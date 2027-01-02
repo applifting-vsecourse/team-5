@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Invitation } from "@/features/client/api/clientSchemas"
 import type { TrainerDashboard } from "@/features/client/api/trainerOverview"
@@ -43,14 +43,6 @@ vi.mock("@tanstack/react-router", async () => {
     },
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
 
 vi.mock("./InviteClientDialog", () => ({
   InviteClientDialog: () => null,
@@ -130,13 +122,8 @@ const invitations: Invitation[] = [
   },
 ]
 
-function respond(routes: Record<string, () => Promise<unknown>>) {
-  vi.mocked(api.get).mockImplementation((url: unknown) => {
-    const path = String(url)
-    const handler = routes[path]
-    if (!handler) throw new Error(`Unexpected path ${path}`)
-    return { json: handler } as unknown as ReturnType<typeof api.get>
-  })
+function respond(routes: Record<string, () => Response>) {
+  server.use(...Object.entries(routes).map(([path, resolver]) => http.get(apiUrl(path), resolver)))
 }
 
 function createWrapper() {
@@ -151,9 +138,9 @@ function createWrapper() {
 describe("TrainerOverview", () => {
   beforeEach(() => {
     respond({
-      "overview/trainer": () => Promise.resolve(overview),
-      "clients/invitations": () => Promise.resolve(invitations),
-      updates: () => Promise.resolve([]),
+      "overview/trainer": () => HttpResponse.json(overview),
+      "clients/invitations": () => HttpResponse.json(invitations),
+      updates: () => HttpResponse.json([]),
     })
   })
 
@@ -177,11 +164,11 @@ describe("TrainerOverview", () => {
   it("opens the dog panel from the activity heatmap row", async () => {
     const user = userEvent.setup()
     respond({
-      "overview/trainer": () => Promise.resolve(overview),
-      "clients/invitations": () => Promise.resolve(invitations),
-      updates: () => Promise.resolve([]),
+      "overview/trainer": () => HttpResponse.json(overview),
+      "clients/invitations": () => HttpResponse.json(invitations),
+      updates: () => HttpResponse.json([]),
       "dogs/d-1/metrics": () =>
-        Promise.resolve({
+        HttpResponse.json({
           timeZone: "Europe/Prague",
           asOf: "2026-10-28",
           weeklyTarget: 4,
@@ -206,7 +193,7 @@ describe("TrainerOverview", () => {
           ],
         }),
       history: () =>
-        Promise.resolve({
+        HttpResponse.json({
           items: [
             {
               id: "a-1",
@@ -233,7 +220,7 @@ describe("TrainerOverview", () => {
           },
         }),
       "dogs/d-1/goals": () =>
-        Promise.resolve([
+        HttpResponse.json([
           {
             id: "g-1",
             dogId: "d-1",
@@ -248,6 +235,7 @@ describe("TrainerOverview", () => {
             updatedAt: "2026-10-01T10:00:00Z",
           },
         ]),
+      "dogs/d-1/plan": () => HttpResponse.json([]),
     })
 
     render(<TrainerOverview />, { wrapper: createWrapper() })
@@ -272,11 +260,11 @@ describe("TrainerOverview", () => {
       },
     }
     respond({
-      "overview/trainer": () => Promise.resolve(multiDogOverview),
-      "clients/invitations": () => Promise.resolve(invitations),
-      updates: () => Promise.resolve([]),
+      "overview/trainer": () => HttpResponse.json(multiDogOverview),
+      "clients/invitations": () => HttpResponse.json(invitations),
+      updates: () => HttpResponse.json([]),
       "dogs/d-1/metrics": () =>
-        Promise.resolve({
+        HttpResponse.json({
           timeZone: "Europe/Prague",
           asOf: "2026-10-28",
           weeklyTarget: 4,
@@ -289,7 +277,7 @@ describe("TrainerOverview", () => {
           weeks: [],
         }),
       "dogs/d-2/metrics": () =>
-        Promise.resolve({
+        HttpResponse.json({
           timeZone: "Europe/Prague",
           asOf: "2026-10-28",
           weeklyTarget: 4,
@@ -302,7 +290,7 @@ describe("TrainerOverview", () => {
           weeks: [],
         }),
       history: () =>
-        Promise.resolve({
+        HttpResponse.json({
           items: [],
           total: 0,
           page: 1,
@@ -315,9 +303,10 @@ describe("TrainerOverview", () => {
             successRate: null,
           },
         }),
-      "dogs/d-1/goals": () => Promise.resolve([]),
+      "dogs/d-1/goals": () => HttpResponse.json([]),
+      "dogs/d-1/plan": () => HttpResponse.json([]),
       "dogs/d-2/goals": () =>
-        Promise.resolve([
+        HttpResponse.json([
           {
             id: "g-2",
             dogId: "d-2",
@@ -332,6 +321,7 @@ describe("TrainerOverview", () => {
             updatedAt: "2026-10-01T10:00:00Z",
           },
         ]),
+      "dogs/d-2/plan": () => HttpResponse.json([]),
     })
 
     render(<TrainerOverview />, { wrapper: createWrapper() })
@@ -378,15 +368,15 @@ describe("TrainerOverview", () => {
   it("shows an empty state when the trainer has no clients", async () => {
     respond({
       "overview/trainer": () =>
-        Promise.resolve({
+        HttpResponse.json({
           ...overview,
           clients: [],
           attention: [],
           activityMatrix: { days: overview.activityMatrix.days, rows: [] },
           metrics: { ...overview.metrics, unreadNotes: 0, activeClients: 0 },
         }),
-      "clients/invitations": () => Promise.resolve([]),
-      updates: () => Promise.resolve([]),
+      "clients/invitations": () => HttpResponse.json([]),
+      updates: () => HttpResponse.json([]),
     })
 
     render(<TrainerOverview />, { wrapper: createWrapper() })
@@ -399,9 +389,9 @@ describe("TrainerOverview", () => {
 
   it("keeps the shortcuts when the overview fails to load", async () => {
     respond({
-      "overview/trainer": () => Promise.reject(new Error("network")),
-      "clients/invitations": () => Promise.resolve([]),
-      updates: () => Promise.resolve([]),
+      "overview/trainer": () => HttpResponse.error(),
+      "clients/invitations": () => HttpResponse.json([]),
+      updates: () => HttpResponse.json([]),
     })
 
     render(<TrainerOverview />, { wrapper: createWrapper() })
@@ -415,9 +405,9 @@ describe("TrainerOverview", () => {
 
   it("keeps the overview when invitations fail, without inventing zero", async () => {
     respond({
-      "overview/trainer": () => Promise.resolve(overview),
-      "clients/invitations": () => Promise.reject(new Error("down")),
-      updates: () => Promise.resolve([]),
+      "overview/trainer": () => HttpResponse.json(overview),
+      "clients/invitations": () => HttpResponse.error(),
+      updates: () => HttpResponse.json([]),
     })
 
     render(<TrainerOverview />, { wrapper: createWrapper() })

@@ -1,7 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { createMigratedPglite } from '@/shared/testing/migrated-pglite';
 import { PGlite } from '@electric-sql/pglite';
 import { mockDeep } from 'jest-mock-extended';
 import { TrainerOverviewRepository } from './trainer-overview.repository';
@@ -74,15 +73,7 @@ describe('TrainerOverviewRepository', () => {
 describe('trainer overview database regression', () => {
   let db: PGlite;
   beforeAll(async () => {
-    db = new PGlite();
-    const migrations = join(process.cwd(), 'prisma/migrations');
-    for (const name of (await readdir(migrations))
-      .filter((name) => /^\d/.test(name))
-      .sort()) {
-      await db.exec(
-        await readFile(join(migrations, name, 'migration.sql'), 'utf8'),
-      );
-    }
+    db = await createMigratedPglite();
     await db.exec(`
       INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
       VALUES ('owner', 'Owner', 'owner@test.cz', true, now(), now()),
@@ -142,7 +133,7 @@ describe('trainer overview database regression', () => {
     });
   });
 
-  it('replays the migration chain and creates all eight missing foreign-key indexes', async () => {
+  it('replays the migration chain and creates all missing foreign-key indexes', async () => {
     const { rows } = await db.query<{ indexname: string }>(
       "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
     );
@@ -156,7 +147,28 @@ describe('trainer overview database regression', () => {
         'dog_discipline_disciplineId_idx',
         'training_email_notification_recipientId_idx',
         'training_email_notification_event_actorId_idx',
+        'goal_template_disciplineId_idx',
       ]),
     );
+  });
+
+  it('covers every foreign key with an index whose leading columns match it', async () => {
+    // An index serves a foreign key only when the FK columns are its leading
+    // columns: `(trainerId, disciplineId)` does not cover `disciplineId` alone.
+    const { rows } = await db.query<{ foreignKey: string }>(`
+      SELECT c.conrelid::regclass::text || '.' || c.conname AS "foreignKey"
+      FROM pg_constraint c
+      WHERE c.contype = 'f'
+        AND c.connamespace = 'public'::regnamespace
+        AND NOT EXISTS (
+          SELECT 1
+          FROM pg_index i
+          WHERE i.indrelid = c.conrelid
+            AND (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)]
+              = c.conkey
+        )
+      ORDER BY 1
+    `);
+    expect(rows.map((row) => row.foreignKey)).toEqual([]);
   });
 });

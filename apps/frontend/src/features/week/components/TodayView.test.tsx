@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { addCalendarDays } from "@/lib/calendarDate"
 import { conversationKeys } from "@/lib/conversationKeys"
 import { dogsListSummaryKey } from "@/lib/dogsListQueryOptions"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { weekKeys, type WeekTraining } from "@/features/week/api/weekQueryOptions"
 
@@ -102,6 +103,7 @@ const renderToday = (trainings: WeekTraining[]) => {
 describe("TodayView", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    server.use(http.get(apiUrl("training-replies"), () => HttpResponse.json([])))
   })
 
   it("shows the owner summary independently of the dog in the hero", () => {
