@@ -6,6 +6,7 @@ import { ChevronLeft } from "lucide-react"
 import { QueryState } from "@/components/QueryState"
 import { Seo } from "@/components/Seo"
 import { Skeleton } from "@/components/ui/skeleton"
+import { isTrainer } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { dogDetailQueryOptions } from "@/features/dog/api/dogsQueryOptions"
@@ -37,8 +38,9 @@ function DogDetailPage() {
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
   const { user } = useSession()
 
+  const isTrainerUser = isTrainer(user)
   const isNotFound = dogQuery.error instanceof HTTPError && dogQuery.error.response.status === 404
-  const isAccessLost = user?.role === "trainer" && isNotFound
+  const isAccessLost = isTrainerUser && isNotFound
   const notFoundMessage = isAccessLost
     ? "K tomuto psovi už nemáte přístup"
     : "Tento pes neexistuje nebo k němu nemáte přístup."
@@ -57,14 +59,12 @@ function DogDetailPage() {
         <div className="mx-auto w-full max-w-2xl px-4 py-6 md:py-8">
           <nav aria-label="Navigace zpět">
             <Link
-              to={user?.role === "trainer" ? "/clients" : "/dogs"}
+              to={isTrainerUser ? "/clients" : "/dogs"}
               className="group mb-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              aria-label={
-                user?.role === "trainer" ? "Zpět na seznam klientů" : "Zpět na seznam psů"
-              }
+              aria-label={isTrainerUser ? "Zpět na seznam klientů" : "Zpět na seznam psů"}
             >
               <ChevronLeft className="size-5 transition-transform group-hover:-translate-x-0.5" />
-              <span>{user?.role === "trainer" ? "Klienti" : "Psi"}</span>
+              <span>{isTrainerUser ? "Klienti" : "Psi"}</span>
             </Link>
           </nav>
           <QueryState

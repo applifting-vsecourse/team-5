@@ -6,6 +6,7 @@ import { Check, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
+import { isTrainer } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 import { isStepDone, onboardingQueryOptions } from "@/features/auth/api/onboardingQueryOptions"
@@ -22,12 +23,12 @@ import { checklistSteps } from "@/features/auth/lib/onboarding-steps"
 export function GettingStartedChecklist() {
   const { user } = useSession()
   const isVisible = Boolean(user?.onboardingCompleted && !user.onboardingChecklistHidden)
-  const isTrainer = user?.role === "trainer" || user?.role === "admin"
+  const isTrainerUser = isTrainer(user)
   const progress = useQuery({ ...onboardingQueryOptions(), enabled: isVisible })
   const hide = useHideOnboardingChecklist()
 
   const trainerAnswer = user ? readTrainerAnswer(user.id) : null
-  const steps = checklistSteps(isTrainer).filter(
+  const steps = checklistSteps(isTrainerUser).filter(
     (step) =>
       step.id !== "trainer" ||
       isStepDone(progress.data, "trainer") ||
@@ -83,7 +84,7 @@ export function GettingStartedChecklist() {
             Základ máš hotový
           </h2>
           <p className="text-sm leading-relaxed">
-            {isTrainer
+            {isTrainerUser
               ? "Klient trénuje podle tvého plánu. Jeho záznamy najdeš v Přehledu a v Historii."
               : "Pes, cíl i první trénink jsou za tebou. Teď už jen trénovat podle plánu."}
           </p>
