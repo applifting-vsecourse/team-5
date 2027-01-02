@@ -1,4 +1,5 @@
 ﻿import { Prisma, PrismaClient, UserRole } from '@/generated/prisma/client';
+import { monthInAppZone } from '@/modules/billing/domain/tariff';
 import {
   fromCalendarDate,
   todayInAppZone,
@@ -155,6 +156,19 @@ export async function seedDemoDatabase(
         },
         create: { trainerId: secondTrainer, clientId: owners[0] },
         update: {},
+      });
+      // Tariff (#392): Marek worked with all 10 clients this month, so Účet
+      // shows a paid month (7 × 49 = 343 Kč, the ceník's example), while Jana
+      // with 1 active client stays free.
+      const month = monthInAppZone(now);
+      await tx.trainerClientActivity.createMany({
+        data: [
+          ...owners
+            .slice(0, 10)
+            .map((clientId) => ({ trainerId: trainer, clientId, month })),
+          { trainerId: secondTrainer, clientId: owners[0], month },
+        ],
+        skipDuplicates: true,
       });
 
       for (const [i, name] of dogNames.entries()) {

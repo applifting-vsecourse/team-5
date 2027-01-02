@@ -75,6 +75,18 @@ test(
         'demo trainers have no own dogs',
       );
       assert.ok(first[6] > 800, 'large enough history for pagination');
+      // Tariff (#392): the seed month is November in Prague.
+      assert.deepEqual(
+        await Promise.all(
+          ['demo-user-trainer', 'demo-user-trainer-2'].map((trainerId) =>
+            prisma.trainerClientActivity.count({
+              where: { trainerId, month: '2026-11' },
+            }),
+          ),
+        ),
+        [10, 1],
+        'demo trainers have 10 and 1 active clients this month',
+      );
       const auth = betterAuth({
         ...betterAuthCoreConfig,
         database: prismaAdapter(prisma, { provider: 'postgresql' }),
