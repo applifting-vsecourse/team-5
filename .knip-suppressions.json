@@ -215,12 +215,6 @@
         "setDisciplineInputSchema": {}
       }
     },
-    "apps/frontend/src/features/dog/api/trainingEditor.ts": {
-      "exports": {
-        "planGoalSchema": {},
-        "planSchema": {}
-      }
-    },
     "apps/frontend/src/features/dog/components/CreateDogDialog.tsx": {
       "exports": {
         "AVAILABLE_DISCIPLINES": {}

@@ -5,6 +5,10 @@ import type { CalendarDate } from "@/lib/calendarDate"
 // not in features/week, because feature folders may not import each other.
 export const weekKeys = {
   all: ["week"] as const,
-  week: (weekStart: CalendarDate) => [...weekKeys.all, "week", weekStart] as const,
-  range: (from: CalendarDate, to: CalendarDate) => [...weekKeys.all, "range", from, to] as const,
+  weeks: () => [...weekKeys.all, "week"] as const,
+  week: (weekStart: CalendarDate) => [...weekKeys.weeks(), weekStart] as const,
+  weekMetrics: (weekStart: CalendarDate) => [...weekKeys.all, "metrics", weekStart] as const,
+  ranges: () => [...weekKeys.all, "range"] as const,
+  range: (from: CalendarDate, to: CalendarDate) => [...weekKeys.ranges(), from, to] as const,
+  ownerMetrics: () => [...weekKeys.all, "owner-metrics"] as const,
 }

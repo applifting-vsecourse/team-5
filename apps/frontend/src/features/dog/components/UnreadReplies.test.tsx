@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { RecordUnreadBadge, UnreadNavDot, UnreadReplyList } from "@/components/UnreadReplies"
+import { conversationKeys } from "@/lib/conversationKeys"
 import { collapseUnreadReplies, type UnreadReply } from "@/lib/trainingReplies"
 import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
@@ -39,7 +40,7 @@ function wrap(ui: React.ReactNode, replies = [reply]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
   })
-  client.setQueryData(["unread-training-replies"], replies)
+  client.setQueryData(conversationKeys.unreadReplies(), replies)
   return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) }
 }
 beforeEach(() => {
@@ -152,7 +153,7 @@ describe("unread training replies", () => {
   })
   it("acknowledges the displayed snapshot without consuming a late reply", async () => {
     const { client } = wrap(<ReadReplyReceipt ids={["snapshot"]} />)
-    client.setQueryData(["unread-training-replies"], [reply, { ...reply, id: "late" }])
+    client.setQueryData(conversationKeys.unreadReplies(), [reply, { ...reply, id: "late" }])
     await waitFor(() => expect(onAcknowledge).toHaveBeenCalledWith({ ids: ["snapshot"] }))
     expect(onAcknowledge).toHaveBeenCalledTimes(1)
   })
@@ -169,7 +170,7 @@ describe("unread training replies", () => {
     )
     const { client } = wrap(<ReadReplyReceipt ids={[reply.id]} />)
     await screen.findByRole("alert")
-    expect(client.getQueryData(["unread-training-replies"])).toEqual([reply])
+    expect(client.getQueryData(conversationKeys.unreadReplies())).toEqual([reply])
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     await waitFor(() => expect(onAcknowledge).toHaveBeenCalledTimes(2))
   })
