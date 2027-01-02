@@ -35,6 +35,27 @@ export const monthInAppZone = (now: Date = new Date()): string =>
     month: '2-digit',
   }).format(now);
 
+// Public price list for the ceník (#394). The example trainer has 10 active
+// clients (sprint 6 brief); its amount is computed, never written by hand.
+const EXAMPLE_ACTIVE_CLIENTS = 10;
+
+export type TariffPricing = {
+  freeActiveClients: number;
+  pricePerActiveClientCzk: number;
+  monthlyCapCzk: number;
+  example: { activeClients: number; amountCzk: number };
+};
+
+export const tariffPricing = (): TariffPricing => ({
+  freeActiveClients: FREE_ACTIVE_CLIENTS,
+  pricePerActiveClientCzk: PRICE_PER_ACTIVE_CLIENT_CZK,
+  monthlyCapCzk: MONTHLY_CAP_CZK,
+  example: {
+    activeClients: EXAMPLE_ACTIVE_CLIENTS,
+    amountCzk: monthlyAmountCzk(EXAMPLE_ACTIVE_CLIENTS),
+  },
+});
+
 export const toTrainerTariff = (
   month: string,
   activeClients: number,
