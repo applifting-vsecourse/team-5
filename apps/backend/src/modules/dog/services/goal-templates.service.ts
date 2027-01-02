@@ -1,4 +1,4 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import { Goal } from '@/modules/dog/domain/goal';
 import {
   GoalTemplateContent,
@@ -31,7 +31,6 @@ export class GoalTemplatesService {
     private readonly goals: GoalsService,
     private readonly dogAccess: DogAccessService,
     private readonly templates: GoalTemplateRepository,
-    private readonly activity: TrainerActivityService,
   ) {}
 
   async listOwn(
@@ -178,15 +177,16 @@ export class GoalTemplatesService {
         'This dog has no active discipline matching the template',
       );
     }
-    const goal = await this.templates.copyOntoDog({
-      dogId,
-      createdById: user.id,
-      title: template.title,
-      disciplineName,
-      content: template.content,
-    });
-    await this.activity.recordWorkOnDog(user, dogId);
-    return goal;
+    return this.templates.copyOntoDog(
+      {
+        dogId,
+        createdById: user.id,
+        title: template.title,
+        disciplineName,
+        content: template.content,
+      },
+      clientActivity(user, dogId),
+    );
   }
 
   private assertTrainer(user: Identity): void {

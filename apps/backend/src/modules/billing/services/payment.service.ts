@@ -4,6 +4,7 @@ import {
   getTrainerPaymentSubject,
   TrainerPaymentEmail,
 } from '@/core/email/templates/trainer-payment';
+import { isTrainerRole } from '@/modules/billing/domain/client-activity';
 import {
   MonthStatement,
   PaymentAttempt,
@@ -13,7 +14,6 @@ import {
 import { monthInAppZone, previousMonth } from '@/modules/billing/domain/tariff';
 import { TrainerActivityRepository } from '@/modules/billing/repositories/trainer-activity.repository';
 import { TrainerPaymentRepository } from '@/modules/billing/repositories/trainer-payment.repository';
-import { isTrainerRole } from '@/modules/billing/services/trainer-activity.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { Config } from '@/shared/config/config.service';
 import {

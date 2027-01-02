@@ -1,4 +1,3 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
 import { HierarchyRepository } from '@/modules/dog/repositories/hierarchy.repository';
 import { DogAccessService } from '@/modules/dog/services/dog-access.service';
 import { GoalsService } from '@/modules/dog/services/goals.service';
@@ -14,7 +13,6 @@ function setup(): {
   access: MockProxy<DogAccessService>;
   goals: MockProxy<GoalsService>;
   trainings: MockProxy<TrainingsService>;
-  activity: MockProxy<TrainerActivityService>;
 } {
   const repository = mock<HierarchyRepository>();
   const access = mock<DogAccessService>();
@@ -22,15 +20,8 @@ function setup(): {
   const trainings = mock<TrainingsService>();
   // Reaching a goal means it exists; tests of a revoked share override this.
   goals.getGoal.mockResolvedValue({ id: 'g1', dogId: 'd1' } as never);
-  const activity = mock<TrainerActivityService>();
-  const service = new HierarchyService(
-    repository,
-    access,
-    goals,
-    trainings,
-    activity,
-  );
-  return { repository, access, goals, trainings, activity, service };
+  const service = new HierarchyService(repository, access, goals, trainings);
+  return { repository, access, goals, trainings, service };
 }
 const user = { id: 'u1' } as Identity;
 const training = {
@@ -82,12 +73,9 @@ describe('hierarchy access and scheduling', () => {
   });
 
   it('schedules the selected concrete training within its actual goal', async () => {
-    const { service, repository, trainings, activity } = setup();
+    const { service, repository, trainings } = setup();
     repository.getTraining.mockResolvedValue(training);
     await service.schedule(user, 't1', '2026-11-07');
-    // TrainingsService.scheduleTraining records the work; counting it here
-    // as well would be harmless but redundant.
-    expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
     expect(trainings.scheduleTraining).toHaveBeenCalledWith(
       user,
       'g1',
@@ -99,29 +87,22 @@ describe('hierarchy access and scheduling', () => {
 });
 
 describe('HierarchyService tariff activity (#392)', () => {
-  it("records plan work on the goal's dog for trainings and their steps", async () => {
-    const { service, repository, activity } = setup();
+  it("writes plan work on the goal's dog with trainings and their steps", async () => {
+    const { service, repository } = setup();
     repository.getTraining.mockResolvedValue(training);
+    const trainer = { id: 'u1', role: 'trainer' } as Identity;
+    const activity = expect.objectContaining({ trainerId: 'u1', dogId: 'd1' });
 
-    await service.createTraining(user, 'g1', { title: 'Pozice' });
-    await service.updateTraining(user, 't1', { title: 'Pozice 2' });
-    await service.reorderTrainings(user, 'g1', ['t1']);
-    await service.createStep(user, 't1', { title: 'Sedni' });
-    await service.reorderSteps(user, 't1', []);
+    await service.createTraining(trainer, 'g1', { title: 'Pozice' });
+    await service.updateTraining(trainer, 't1', { title: 'Pozice 2' });
+    await service.reorderTrainings(trainer, 'g1', ['t1']);
+    await service.createStep(trainer, 't1', { title: 'Sedni' });
+    await service.reorderSteps(trainer, 't1', []);
 
-    expect(activity.recordWorkOnDog).toHaveBeenCalledTimes(5);
-    for (const call of activity.recordWorkOnDog.mock.calls) {
-      expect(call).toEqual([user, 'd1']);
-    }
-  });
-
-  it('records nothing when the goal is not accessible', async () => {
-    const { service, goals, activity } = setup();
-    goals.getGoal.mockRejectedValue(new NotFoundException());
-
-    await expect(
-      service.createTraining(user, 'g1', { title: 'Pozice' }),
-    ).rejects.toThrow(NotFoundException);
-    expect(activity.recordWorkOnDog).not.toHaveBeenCalled();
+    expect(repository.createTraining.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.updateTraining.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.reorderTrainings.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.createStep.mock.calls[0]?.at(-1)).toEqual(activity);
+    expect(repository.reorderSteps.mock.calls[0]?.at(-1)).toEqual(activity);
   });
 });

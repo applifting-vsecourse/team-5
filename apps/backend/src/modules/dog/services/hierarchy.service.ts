@@ -1,4 +1,4 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import {
   CreateGoalTrainingData,
   Discipline,
@@ -27,7 +27,6 @@ export class HierarchyService {
     private readonly dogAccess: DogAccessService,
     private readonly goals: GoalsService,
     private readonly trainings: TrainingsService,
-    private readonly activity: TrainerActivityService,
   ) {}
 
   listDisciplines(): Promise<Discipline[]> {
@@ -75,13 +74,12 @@ export class HierarchyService {
     data: CreateGoalTrainingData,
   ): Promise<GoalTraining> {
     const goal = await this.goals.getGoal(user, goalId);
-    const created = await this.repository.createTraining(
+    return this.repository.createTraining(
       goalId,
       data.title.trim(),
       data.insertAt,
+      clientActivity(user, goal.dogId),
     );
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return created;
   }
 
   async updateTraining(
@@ -90,7 +88,7 @@ export class HierarchyService {
     data: UpdateGoalTrainingData,
   ): Promise<GoalTraining> {
     const { training, dogId } = await this.getAccessibleTraining(user, id);
-    const updated = await this.repository.updateTraining(
+    return this.repository.updateTraining(
       id,
       training.goalId,
       {
@@ -98,9 +96,8 @@ export class HierarchyService {
         title: data.title?.trim(),
       },
       user.id,
+      clientActivity(user, dogId),
     );
-    await this.activity.recordWorkOnDog(user, dogId);
-    return updated;
   }
 
   async reorderTrainings(
@@ -109,9 +106,11 @@ export class HierarchyService {
     ids: string[],
   ): Promise<GoalTraining[]> {
     const goal = await this.goals.getGoal(user, goalId);
-    const trainings = await this.repository.reorderTrainings(goalId, ids);
-    await this.activity.recordWorkOnDog(user, goal.dogId);
-    return trainings;
+    return this.repository.reorderTrainings(
+      goalId,
+      ids,
+      clientActivity(user, goal.dogId),
+    );
   }
 
   async createStep(
@@ -120,14 +119,13 @@ export class HierarchyService {
     data: CreatePlanBlockData,
   ): Promise<PlanBlock> {
     const { training, dogId } = await this.getAccessibleTraining(user, id);
-    const step = await this.repository.createStep(
+    return this.repository.createStep(
       training.goalId,
       id,
       data,
       user.id,
+      clientActivity(user, dogId),
     );
-    await this.activity.recordWorkOnDog(user, dogId);
-    return step;
   }
 
   async reorderSteps(
@@ -136,14 +134,13 @@ export class HierarchyService {
     ids: string[],
   ): Promise<PlanBlock[]> {
     const { training, dogId } = await this.getAccessibleTraining(user, id);
-    const steps = await this.repository.reorderSteps(
+    return this.repository.reorderSteps(
       training.goalId,
       id,
       ids,
       user.id,
+      clientActivity(user, dogId),
     );
-    await this.activity.recordWorkOnDog(user, dogId);
-    return steps;
   }
 
   async schedule(

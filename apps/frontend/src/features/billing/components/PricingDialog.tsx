@@ -33,7 +33,7 @@ export function PricingDialog() {
             pracuje.
           </DialogDescription>
         </DialogHeader>
-        <PricingCards onError="retry" />
+        <PricingCards />
       </DialogContent>
     </Dialog>
   )

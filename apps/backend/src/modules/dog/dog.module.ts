@@ -1,6 +1,5 @@
 import { MailModule } from '@/core/email/mail.module';
 import { PrismaModule } from '@/core/prisma/prisma.module';
-import { BillingModule } from '@/modules/billing/billing.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Config } from '@/shared/config/config.service';
 import { ConfigModule } from '@applifting-io/nestjs-decorated-config';
@@ -59,7 +58,6 @@ import { TrainingsService } from './services/trainings.service';
     AuthModule,
     PrismaModule,
     MailModule,
-    BillingModule,
     ConfigModule.forRootAsync(Config, { validate: true }),
   ],
   controllers: [
