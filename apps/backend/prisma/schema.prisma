@@ -225,6 +225,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([dogId, disciplineId])
   @@index([createdById])
   @@map("training_goal")
 }
@@ -358,6 +359,7 @@ model GoalTemplate {
   updatedAt    DateTime   @default(now()) @updatedAt
 
   @@index([trainerId, disciplineId])
+  @@index([disciplineId])
   @@map("goal_template")
 }
 
