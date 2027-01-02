@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
+
 import { InboxView } from "./InboxView"
 
 vi.mock("@tanstack/react-router", () => ({
@@ -32,22 +34,13 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }))
 
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-  },
-}))
-
 describe("InboxView", () => {
   it("renders empty state when there are no messages", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
 
-    const { api } = await import("@/lib/api-client")
-    vi.mocked(api.get).mockReturnValue({
-      json: () => Promise.resolve([]),
-    } as unknown as ReturnType<typeof api.get>)
+    server.use(http.get(apiUrl("updates"), () => HttpResponse.json([])))
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -66,10 +59,9 @@ describe("InboxView", () => {
       defaultOptions: { queries: { retry: false } },
     })
 
-    const { api } = await import("@/lib/api-client")
-    vi.mocked(api.get).mockReturnValue({
-      json: () =>
-        Promise.resolve([
+    server.use(
+      http.get(apiUrl("updates"), () =>
+        HttpResponse.json([
           {
             id: "msg-1",
             workoutLogId: "log-1",
@@ -83,7 +75,8 @@ describe("InboxView", () => {
             },
           },
         ]),
-    } as unknown as ReturnType<typeof api.get>)
+      ),
+    )
 
     render(
       <QueryClientProvider client={queryClient}>
