@@ -26,10 +26,24 @@ import {
 
 export type PaymentOutcome = 'success' | 'decline';
 
+// The outcome the trainer chose and the statement they confirmed.
+export type PaymentRequest = {
+  outcome: PaymentOutcome;
+  month: string;
+  amountCzk: number;
+  activeClients: number;
+};
+
 export type PaymentResult = {
   status: PaymentAttemptStatus;
   statement: MonthStatement;
+  // Whether the confirmation email was handed to the mail provider. The
+  // attempt is stored either way.
+  emailSent: boolean;
 };
+
+const STALE_STATEMENT =
+  'The statement has changed since it was shown; reload it and confirm again';
 
 // "2026-12" → "prosinec 2026"
 export const monthLabelCs = (month: string): string =>
@@ -77,15 +91,19 @@ export class PaymentService {
 
   async payPreviousMonth(
     user: Identity,
-    outcome: PaymentOutcome,
+    request: PaymentRequest,
     now: Date = new Date(),
   ): Promise<PaymentResult> {
     assertTrainer(user);
     const month = previousMonth(monthInAppZone(now));
+    // The trainer confirmed a statement shown before midnight of the 1st:
+    // that month is no longer the one being billed.
+    if (request.month !== month) throw new ConflictException(STALE_STATEMENT);
     const result = await this.payments.recordAttempt(
       user.id,
       month,
-      outcome === 'success' ? 'SUCCEEDED' : 'DECLINED',
+      request.outcome === 'success' ? 'SUCCEEDED' : 'DECLINED',
+      { amountCzk: request.amountCzk, activeClients: request.activeClients },
     );
     if (result.kind === 'already-paid') {
       throw new ConflictException('The month is already paid');
@@ -93,10 +111,12 @@ export class PaymentService {
     if (result.kind === 'nothing-due') {
       throw new ConflictException('There is nothing to pay for the month');
     }
-    await this.sendConfirmation(user, month, result.attempt);
+    if (result.kind === 'stale') throw new ConflictException(STALE_STATEMENT);
+    const emailSent = await this.sendConfirmation(user, month, result.attempt);
     return {
       status: result.attempt.status,
       statement: await this.getPreviousMonthStatement(user, now),
+      emailSent,
     };
   }
 
@@ -106,7 +126,7 @@ export class PaymentService {
     user: Identity,
     month: string,
     attempt: PaymentAttempt,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const succeeded = attempt.status === 'SUCCEEDED';
     const monthLabel = monthLabelCs(month);
     try {
@@ -123,11 +143,13 @@ export class PaymentService {
         getTrainerPaymentSubject({ succeeded, monthLabel }),
         html,
       );
+      return true;
     } catch (error) {
       this.logger.error(
         `Failed to send payment email to trainer ${user.id} for ${month}`,
         error instanceof Error ? error.stack : String(error),
       );
+      return false;
     }
   }
 }

@@ -57,10 +57,17 @@ export class PaymentResponseDto {
   @ApiProperty({ type: StatementResponseDto })
   statement!: StatementResponseDto;
 
+  @ApiProperty({
+    description:
+      'Whether the confirmation email was handed to the mail provider',
+  })
+  emailSent!: boolean;
+
   static fromDomain(result: PaymentResult): PaymentResponseDto {
     return {
       status: result.status,
       statement: StatementResponseDto.fromDomain(result.statement),
+      emailSent: result.emailSent,
     };
   }
 }

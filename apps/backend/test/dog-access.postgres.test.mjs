@@ -804,6 +804,14 @@ describe('trainer tariff: active clients (#392)', () => {
 });
 
 describe('simulated payment of the last month (#393)', () => {
+  // What the trainer confirms: the outcome and the statement they were shown.
+  const confirm = (outcome, statement) => ({
+    outcome,
+    month: statement.month,
+    amountCzk: statement.amountCzk,
+    activeClients: statement.activeClients,
+  });
+
   test('stores every attempt, pays a month once and keeps the paid amount', async () => {
     const payer = await createUser('trainer');
     const clients = await Promise.all(
@@ -824,15 +832,19 @@ describe('simulated payment of the last month (#393)', () => {
     assert.equal(due.amountCzk, 98);
     assert.equal(due.status, 'DUE');
 
-    const declined = await payments.payPreviousMonth(payer, 'decline', now);
+    const declined = await payments.payPreviousMonth(
+      payer,
+      confirm('decline', due),
+      now,
+    );
     assert.equal(declined.status, 'DECLINED');
     assert.equal(declined.statement.status, 'DUE');
     assert.ok(declined.statement.lastDeclinedAt);
 
     // Two clicks at once: exactly one succeeds, the other sees it paid.
     const results = await Promise.allSettled([
-      payments.payPreviousMonth(payer, 'success', now),
-      payments.payPreviousMonth(payer, 'success', now),
+      payments.payPreviousMonth(payer, confirm('success', due), now),
+      payments.payPreviousMonth(payer, confirm('success', due), now),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(
@@ -869,12 +881,113 @@ describe('simulated payment of the last month (#393)', () => {
   test('a free month has nothing to pay', async () => {
     const freeTrainer = await createUser('trainer');
     const now = new Date('2027-03-10T12:00:00Z');
-    const statement = await payments.getPreviousMonthStatement(freeTrainer, now);
+    const statement = await payments.getPreviousMonthStatement(
+      freeTrainer,
+      now,
+    );
     assert.equal(statement.status, 'NOTHING_DUE');
-    await rejectsWith(409, payments.payPreviousMonth(freeTrainer, 'success', now));
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(
+        freeTrainer,
+        confirm('success', statement),
+        now,
+      ),
+    );
     assert.equal(
-      await prisma.trainerPayment.count({ where: { trainerId: freeTrainer.id } }),
+      await prisma.trainerPayment.count({
+        where: { trainerId: freeTrainer.id },
+      }),
       0,
     );
+  });
+
+  // Review of #397: the POST is bound to the statement the trainer saw.
+  test('refuses a statement from before midnight on the 1st, storing and emailing nothing', async () => {
+    const payer = await createUser('trainer');
+    const clients = await Promise.all(
+      Array.from({ length: 5 }, () => createUser('user')),
+    );
+    const activity = (month, count) =>
+      clients.slice(0, count).map((client) => ({
+        trainerId: payer.id,
+        clientId: client.id,
+        month,
+      }));
+    // December: 4 clients, 49 Kč. January: 5 clients, 98 Kč.
+    await prisma.trainerClientActivity.createMany({
+      data: [...activity('2026-12', 4), ...activity('2027-01', 5)],
+    });
+    // 23:59:59 on 31 January in Prague, then two seconds later.
+    const shownAt = new Date('2027-01-31T22:59:59Z');
+    const confirmedAt = new Date('2027-01-31T23:00:01Z');
+
+    const shown = await payments.getPreviousMonthStatement(payer, shownAt);
+    assert.equal(shown.month, '2026-12');
+    assert.equal(shown.amountCzk, 49);
+
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(payer, confirm('success', shown), confirmedAt),
+    );
+    assert.equal(
+      await prisma.trainerPayment.count({ where: { trainerId: payer.id } }),
+      0,
+    );
+    assert.equal(sentEmails.filter((e) => e.to === payer.email).length, 0);
+
+    // The refreshed statement is January, and confirming that one pays it.
+    const refreshed = await payments.getPreviousMonthStatement(
+      payer,
+      confirmedAt,
+    );
+    assert.equal(refreshed.month, '2027-01');
+    assert.equal(refreshed.amountCzk, 98);
+    const paid = await payments.payPreviousMonth(
+      payer,
+      confirm('success', refreshed),
+      confirmedAt,
+    );
+    assert.equal(paid.statement.month, '2027-01');
+    assert.equal(paid.statement.status, 'PAID');
+  });
+
+  test('refuses when a deleted client changed the amount after it was shown', async () => {
+    const payer = await createUser('trainer');
+    const clients = await Promise.all(
+      Array.from({ length: 5 }, () => createUser('user')),
+    );
+    const now = new Date('2027-03-10T12:00:00Z');
+    await prisma.trainerClientActivity.createMany({
+      data: clients.map((client) => ({
+        trainerId: payer.id,
+        clientId: client.id,
+        month: '2027-02',
+      })),
+    });
+    const shown = await payments.getPreviousMonthStatement(payer, now);
+    assert.equal(shown.amountCzk, 98);
+
+    // The client deletes their account: their activity goes with it.
+    await prisma.user.delete({ where: { id: clients[4].id } });
+
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(payer, confirm('success', shown), now),
+    );
+    assert.equal(
+      await prisma.trainerPayment.count({ where: { trainerId: payer.id } }),
+      0,
+    );
+    assert.equal(sentEmails.filter((e) => e.to === payer.email).length, 0);
+
+    const refreshed = await payments.getPreviousMonthStatement(payer, now);
+    assert.deepEqual([refreshed.activeClients, refreshed.amountCzk], [4, 49]);
+    const paid = await payments.payPreviousMonth(
+      payer,
+      confirm('success', refreshed),
+      now,
+    );
+    assert.equal(paid.statement.amountCzk, 49);
   });
 });
