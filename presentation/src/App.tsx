@@ -80,7 +80,7 @@ const PRINT_ENTRIES: PrintEntry[] = [
   { key: 'cover', meta: SLIDES[0], step: 1, indexLabel: '01 / 04' },
   { key: 'product-lc', meta: SLIDES[1], step: 0, indexLabel: '02a / 04' },
   { key: 'product-disc', meta: SLIDES[1], step: 1, indexLabel: '02b / 04' },
-  { key: 'live-demo', meta: SLIDES[2], step: 2, indexLabel: '03 / 04' },
+  { key: 'live-demo', meta: SLIDES[2], step: 0, indexLabel: '03 / 04' },
   { key: 'closing', meta: SLIDES[3], step: 1, indexLabel: '04 / 04' },
   { key: 'appendix', meta: APPENDIX_SLIDE, step: 0, indexLabel: 'PŘÍLOHA' },
 ];

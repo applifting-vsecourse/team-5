@@ -458,17 +458,24 @@ body,
 }
 
 .cover-kpi-val {
-  font-size: 38px;
+  font-size: 36px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.08;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cover-kpi-val--compact {
+  font-size: 27px;
+  letter-spacing: -0.025em;
 }
 
 .cover-kpi-unit {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: #d6e4df;
+  white-space: nowrap;
 }
 
 .cover-kpi-desc {
@@ -986,14 +993,14 @@ body,
   background: var(--tl-card);
   color: var(--tl-muted);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 10.8px;
   font-weight: 700;
-  padding: 4px 9px;
+  padding: 4px 7.5px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }

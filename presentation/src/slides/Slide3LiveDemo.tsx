@@ -50,14 +50,21 @@ export function Slide3LiveDemo({
   );
   const [route, setRoute] = useState<string>(activeStep.route);
   const [reloadKey, setReloadKey] = useState(0);
+  const [qrOpen, setQrOpen] = useState<boolean>(Boolean(activeStep.showQr));
   const [qrTargetEnv, setQrTargetEnv] = useState<EnvId>('staging');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Sync route & recommended viewport when presenter advances clicker step
+  // Sync route, recommended viewport & default QR visibility when presenter advances clicker step
   useEffect(() => {
     setRoute(activeStep.route);
     setViewport(activeStep.recommendedViewport);
-  }, [activeStep.id, activeStep.route, activeStep.recommendedViewport]);
+    setQrOpen(Boolean(activeStep.showQr));
+  }, [
+    activeStep.id,
+    activeStep.route,
+    activeStep.recommendedViewport,
+    activeStep.showQr,
+  ]);
 
   // Measure preview stage so both 390×844 phone & 1180×740 desktop fit perfectly
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -80,7 +87,7 @@ export function Slide3LiveDemo({
   const fullUrl = `${currentBase}${route}`;
   const qrInviteUrl = `${ENVIRONMENTS[qrTargetEnv].baseUrl}/invite?code=${INVITE_CODE}`;
 
-  const showQrPanel = Boolean(activeStep.showQr);
+  const showQrPanel = qrOpen;
 
   // Compute clean scale factor without any clipping
   const mobileAvailH = Math.max(260, stageSize.h - 46);
@@ -173,6 +180,18 @@ export function Slide3LiveDemo({
             <div className="studio-actions">
               <button
                 type="button"
+                className={`studio-pill-btn ${qrOpen ? 'is-active' : ''}`}
+                style={{
+                  border: qrOpen ? 'none' : '1px solid var(--tl-border)',
+                  padding: '5px 8px',
+                }}
+                onClick={() => setQrOpen((v) => !v)}
+                title="Zobrazit / skrýt QR kód pro publikum"
+              >
+                <QrCode size={13} /> QR
+              </button>
+              <button
+                type="button"
                 className="studio-icon-btn"
                 onClick={() => setReloadKey((k) => k + 1)}
                 title="Znovu načíst iframe"
@@ -186,7 +205,7 @@ export function Slide3LiveDemo({
                 target="_blank"
                 rel="noreferrer"
               >
-                Otevřít v novém okně <ExternalLink size={12} />
+                Nové okno <ExternalLink size={12} />
               </a>
             </div>
           </div>
@@ -199,9 +218,10 @@ export function Slide3LiveDemo({
                 type="button"
                 className={`route-chip ${route === item.path ? 'is-active' : ''}`}
                 onClick={() => setRoute(item.path)}
+                title={item.path}
               >
                 <span>{item.label}</span>
-                <code>{item.path}</code>
+                <code>{item.shortPath}</code>
               </button>
             ))}
           </div>
@@ -384,7 +404,7 @@ export function Slide3LiveDemo({
         {/* RIGHT: INTERACTIVE PRESENTER JOURNEY GUIDE + CREDENTIALS */}
         <aside className="studio-right" aria-label="Průvodce živým demem">
           <div className="guide-header">
-            <h2 className="guide-title">Průchod aplikací (7:30)</h2>
+            <h2 className="guide-title">Spolupráce živě (7:30)</h2>
             <span className="chrome-time-pill">
               Krok {activeStep.id + 1} / {WALKTHROUGH_STEPS.length}
             </span>
@@ -402,6 +422,7 @@ export function Slide3LiveDemo({
                     onSelectStep?.(item.id);
                     setRoute(item.route);
                     setViewport(item.recommendedViewport);
+                    setQrOpen(Boolean(item.showQr));
                   }}
                 >
                   <div className="guide-step-top">

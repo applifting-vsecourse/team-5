@@ -77,9 +77,10 @@ export function Slide1Cover({
             <span className="cover-h1-accent">píše i trenér.</span>
           </h1>
           <p className="cover-lead">
-            Klienti si z ústního zadání zapamatují jen část a zpětná vazba mizí
-            ve WhatsAppu. TrainLoop drží plán krok po kroku u psa na cvičáku — a
-            trenérovi umožňuje podporu mezi lekcemi férově zpoplatnit.
+            Klienti si z ústního zadání na lekci zapamatují jen část a videa i
+            rady mizí ve WhatsAppu. TrainLoop spojuje trenéra a psovoda kolem
+            jednoho psa: plán krok po kroku, průchod na cvičáku a zpětná vazba
+            přímo u tréninku.
           </p>
         </div>
 
@@ -104,10 +105,10 @@ export function Slide1Cover({
               style={{ background: 'var(--tl-hero-positive)' }}
             />
             <div>
-              <strong>Trenér mezi lekcemi (49 Kč / aktivní klient)</strong>
+              <strong>Trenér mezi lekcemi</strong>
               <span>
-                Upraví kroky v plánu a odpoví ve vlákně bez chaosu ve WhatsAppu.
-                Platí jen za klienty, se kterými ten měsíc pracoval.
+                Rozepíše cíl na kroky s kritériem, naplánuje týden a reaguje ve
+                vlákně u konkrétního záznamu místo chaosu ve WhatsAppu.
               </span>
             </div>
           </div>
@@ -171,7 +172,7 @@ export function Slide1Cover({
               <div className="cover-kpi-eyebrow">{kpi.eyebrow}</div>
               <div className="cover-kpi-val-row">
                 <span
-                  className="cover-kpi-val"
+                  className={`cover-kpi-val ${kpi.compactValue ? 'cover-kpi-val--compact' : ''}`}
                   style={{ color: kpi.accentColor }}
                 >
                   {kpi.value}
