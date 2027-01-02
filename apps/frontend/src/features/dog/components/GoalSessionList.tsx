@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
+import { sessionSummary } from "@/features/dog/lib/sessionSummary"
 
 export function GoalSessionList({
   sessions,
@@ -58,20 +59,7 @@ export function GoalSessionList({
       ) : (
         <ol className="space-y-3">
           {sessions.map((session, index) => {
-            const planned = (session.scheduledTrainings ?? []).filter(
-              (item) => item.status === "PLANNED",
-            )
-            const completedCount =
-              (session.scheduledTrainings ?? []).filter((item) => item.status === "COMPLETED")
-                .length + (session.workoutLogs?.length ?? 0)
-            const plannedDates = planned.slice(0, 2).map((item) =>
-              item.date.toLocaleDateString("cs-CZ", {
-                weekday: "short",
-                day: "numeric",
-                month: "numeric",
-              }),
-            )
-            const extraPlanned = planned.length - plannedDates.length
+            const { completedCount, plannedDates, extraPlanned } = sessionSummary(session)
             const activePosition = activeIndices.indexOf(index)
             const moveSession = (direction: -1 | 1) => {
               const targetIndex = activeIndices[activePosition + direction]

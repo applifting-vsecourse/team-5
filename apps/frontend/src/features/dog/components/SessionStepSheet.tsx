@@ -110,10 +110,7 @@ export function SessionStepSheet({ editor }: { editor: ReturnType<typeof useSess
               variant="ghost"
               className="text-destructive"
               disabled={isBusy}
-              onClick={() => {
-                setDeleting(step)
-                setStep(null)
-              }}
+              onClick={() => setDeleting(step)}
             >
               Odebrat krok…
             </Button>

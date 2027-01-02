@@ -253,84 +253,9 @@
         "DOG_RING_CLASSES": {}
       }
     },
-    "apps/frontend/src/features/dog/components/SessionEditorDialogs.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionEditorDialogs.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SessionEditorHeader.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionEditorHeader.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SessionEditorPanel.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionEditorPanel.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SessionRenameSheet.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionRenameSheet.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SessionStepSheet.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionStepSheet.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SessionSteps.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SessionSteps.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/SortableStepRow.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/SortableStepRow.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/StaticStepRow.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/StaticStepRow.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/StepForm.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/StepForm.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/StepRow.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/StepRow.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/components/StepRowView.tsx": {
-      "files": {
-        "apps/frontend/src/features/dog/components/StepRowView.tsx": {}
-      }
-    },
     "apps/frontend/src/features/dog/components/TrainingConversationDialog.tsx": {
       "files": {
         "apps/frontend/src/features/dog/components/TrainingConversationDialog.tsx": {}
-      }
-    },
-    "apps/frontend/src/features/dog/hooks/useInsertStepTemplates.ts": {
-      "files": {
-        "apps/frontend/src/features/dog/hooks/useInsertStepTemplates.ts": {}
-      }
-    },
-    "apps/frontend/src/features/dog/hooks/useSessionEditor.ts": {
-      "files": {
-        "apps/frontend/src/features/dog/hooks/useSessionEditor.ts": {}
-      }
-    },
-    "apps/frontend/src/features/dog/lib/sessionEditorTypes.ts": {
-      "files": {
-        "apps/frontend/src/features/dog/lib/sessionEditorTypes.ts": {}
-      }
-    },
-    "apps/frontend/src/features/dog/lib/sessionSummary.ts": {
-      "files": {
-        "apps/frontend/src/features/dog/lib/sessionSummary.ts": {}
       }
     },
     "apps/frontend/src/features/training/api/trainingSchemas.ts": {
