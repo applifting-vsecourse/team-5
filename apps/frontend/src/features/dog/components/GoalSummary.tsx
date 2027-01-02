@@ -17,7 +17,9 @@ export function GoalSummary({ editor }: { editor: ReturnType<typeof useGoalEdito
             ? "Splněný cíl"
             : goal.status === "ARCHIVED"
               ? "Archiv"
-              : "Aktivní cíl"}
+              : goal.status === "PAUSED"
+                ? "Pozastavený cíl"
+                : "Aktivní cíl"}
         </StatusChip>
         <div className="flex flex-wrap gap-2">
           {isTrainer && (
