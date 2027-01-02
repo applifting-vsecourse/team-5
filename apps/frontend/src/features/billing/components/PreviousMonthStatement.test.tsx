@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { HTTPError } from "ky"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { PreviousMonthStatement } from "./PreviousMonthStatement"
 
@@ -26,22 +27,23 @@ const due: Statement = {
   paidAt: null,
   lastDeclinedAt: null,
 }
+const paid: Statement = { ...due, status: "PAID", paidAt: "2027-01-02T09:00:00.000Z" }
 
-let mockStatement: Statement
-const post = vi.fn()
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: (path: string) => ({
-      json: () =>
-        path === "billing/statement"
-          ? Promise.resolve(mockStatement)
-          : Promise.reject(new Error(`unexpected ${path}`)),
+const serveStatement = (statement: Statement) =>
+  server.use(http.get(apiUrl("billing/statement"), () => HttpResponse.json(statement)))
+
+// Records what the dialog posts and answers with `respond`.
+const servePayment = (respond: (body: unknown) => Response | Promise<Response>) => {
+  const bodies: unknown[] = []
+  server.use(
+    http.post(apiUrl("billing/payments"), async ({ request }) => {
+      const body: unknown = await request.json()
+      bodies.push(body)
+      return respond(body)
     }),
-    post: (path: string, options: unknown) => ({
-      json: () => post(path, options) as Promise<unknown>,
-    }),
-  },
-}))
+  )
+  return bodies
+}
 
 beforeEach(() => {
   // Radix RadioGroup measures its items.
@@ -57,22 +59,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 // The dialog's submit button, not the trigger behind it.
-const submitButton = () => screen.getAllByRole("button", { name: "Zaplatit 294 Kč" }).at(-1)!
+const submitButton = (name = "Zaplatit 294 Kč") => screen.getAllByRole("button", { name }).at(-1)!
 
 function renderStatement() {
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
       <PreviousMonthStatement />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 describe("PreviousMonthStatement (#393)", () => {
   beforeEach(() => {
-    mockStatement = due
-    post.mockReset()
+    serveStatement(due)
     toast.success.mockReset()
     toast.error.mockReset()
   })
@@ -86,8 +87,9 @@ describe("PreviousMonthStatement (#393)", () => {
   })
 
   it("pays the month when the trainer lets the payment go through", async () => {
-    const paid = { ...due, status: "PAID", paidAt: "2027-01-02T09:00:00.000Z" }
-    post.mockResolvedValue({ status: "SUCCEEDED", statement: paid })
+    const bodies = servePayment(() =>
+      HttpResponse.json({ status: "SUCCEEDED", statement: paid, emailSent: true }),
+    )
     renderStatement()
     await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
 
@@ -95,7 +97,10 @@ describe("PreviousMonthStatement (#393)", () => {
     expect(dialog).toHaveTextContent("žádné peníze se nestrhnou")
     await userEvent.click(submitButton())
 
-    expect(post).toHaveBeenCalledWith("billing/payments", { json: { outcome: "success" } })
+    // The statement the trainer confirmed goes along with the outcome.
+    expect(bodies).toEqual([
+      { outcome: "success", month: "2026-12", amountCzk: 294, activeClients: 9 },
+    ])
     expect(await screen.findByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledWith("Tarif za prosinec 2026 je zaplacený")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
@@ -103,14 +108,18 @@ describe("PreviousMonthStatement (#393)", () => {
 
   it("keeps the month due after a declined payment and offers to retry", async () => {
     const declined = { ...due, lastDeclinedAt: "2027-01-02T09:00:00.000Z" }
-    post.mockResolvedValue({ status: "DECLINED", statement: declined })
+    const bodies = servePayment(() =>
+      HttpResponse.json({ status: "DECLINED", statement: declined, emailSent: true }),
+    )
     renderStatement()
     await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
     await userEvent.click(await screen.findByRole("radio", { name: /Banka platbu zamítne/ }))
     await userEvent.click(submitButton())
 
-    expect(post).toHaveBeenCalledWith("billing/payments", { json: { outcome: "decline" } })
-    expect(await screen.findByRole("alert")).toHaveTextContent("Platba byla zamítnuta")
+    expect(bodies).toEqual([expect.objectContaining({ outcome: "decline" })])
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Platba byla zamítnuta. prosinec 2026 zůstává nezaplacený, poslali jsme ti e-mail.",
+    )
     expect(screen.getByRole("dialog")).toBeInTheDocument()
 
     await userEvent.keyboard("{Escape}")
@@ -118,33 +127,105 @@ describe("PreviousMonthStatement (#393)", () => {
     expect(screen.getByRole("button", { name: "Zkusit znovu zaplatit 294 Kč" })).toBeInTheDocument()
   })
 
-  it("tells the trainer when the month was paid meanwhile", async () => {
-    post.mockRejectedValue(
-      new HTTPError(
-        new Response(null, { status: 409 }),
-        new Request("http://test/billing/payments"),
-        {} as never,
-      ),
+  it("does not promise an email about a decline when it could not be sent", async () => {
+    servePayment(() =>
+      HttpResponse.json({
+        status: "DECLINED",
+        statement: { ...due, lastDeclinedAt: "2027-01-02T09:00:00.000Z" },
+        emailSent: false,
+      }),
     )
     renderStatement()
     await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
+    await userEvent.click(await screen.findByRole("radio", { name: /Banka platbu zamítne/ }))
     await userEvent.click(submitButton())
-    await vi.waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        "Měsíc je už zaplacený nebo není co platit. Data jsme obnovili.",
-      )
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Platba byla zamítnuta")
+    expect(alert).toHaveTextContent("Můžeš to zkusit znovu.")
+    expect(alert).not.toHaveTextContent("e-mail")
+  })
+
+  it("asks to confirm again when the statement changed after it was shown", async () => {
+    // Shown before midnight on 31 January, confirmed after it: the server
+    // refuses December and now bills January.
+    const january: Statement = { ...due, month: "2027-01", activeClients: 5, amountCzk: 98 }
+    const bodies = servePayment((body) => {
+      if ((body as { month: string }).month === "2026-12") {
+        serveStatement(january)
+        return HttpResponse.json({ message: "stale" }, { status: 409 })
+      }
+      return HttpResponse.json({
+        status: "SUCCEEDED",
+        statement: { ...january, status: "PAID", paidAt: "2027-02-01T00:00:05.000Z" },
+        emailSent: true,
+      })
     })
+    renderStatement()
+    await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
+    await userEvent.click(submitButton())
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Výpis se mezitím změnil. Teď platíš leden 2027: 98 Kč, 5 aktivních klientů.",
+    )
+    expect(toast.error).toHaveBeenCalledWith(
+      "Výpis se mezitím změnil. Načetli jsme aktuální stav, zkontroluj ho.",
+    )
+    expect(screen.getByRole("dialog", { name: "Zaplatit leden 2027" })).toBeInTheDocument()
+
+    await userEvent.click(submitButton("Zaplatit 98 Kč"))
+
+    expect(bodies.at(-1)).toEqual({
+      outcome: "success",
+      month: "2027-01",
+      amountCzk: 98,
+      activeClients: 5,
+    })
+    expect(await screen.findByText("Zaplaceno 1. 2. 2027")).toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledWith("Tarif za leden 2027 je zaplacený")
+  })
+
+  it("keeps the paid state when an older statement request answers after the payment", async () => {
+    let releaseOldStatement: (() => void) | undefined
+    let calls = 0
+    server.use(
+      http.get(apiUrl("billing/statement"), async () => {
+        calls++
+        if (calls === 2) {
+          // A refetch that was sent before the payment and answers after it.
+          await new Promise<void>((resolve) => {
+            releaseOldStatement = resolve
+          })
+        }
+        return HttpResponse.json(due)
+      }),
+    )
+    servePayment(() => HttpResponse.json({ status: "SUCCEEDED", statement: paid, emailSent: true }))
+    const queryClient = renderStatement()
+    await userEvent.click(await screen.findByRole("button", { name: "Zaplatit 294 Kč" }))
+    void queryClient.invalidateQueries()
+    await vi.waitFor(() => {
+      expect(calls).toBe(2)
+    })
+
+    await userEvent.click(submitButton())
+    expect(await screen.findByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
+
+    releaseOldStatement?.()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Zaplatit/ })).not.toBeInTheDocument()
   })
 
   it("shows a paid month with its date and no payment", async () => {
-    mockStatement = { ...due, status: "PAID", paidAt: "2027-01-02T09:00:00.000Z" }
+    serveStatement(paid)
     renderStatement()
     expect(await screen.findByText("Zaplaceno 2. 1. 2027")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Zaplatit/ })).not.toBeInTheDocument()
   })
 
   it("has nothing to pay for a free month", async () => {
-    mockStatement = { ...due, activeClients: 2, amountCzk: 0, status: "NOTHING_DUE" }
+    serveStatement({ ...due, activeClients: 2, amountCzk: 0, status: "NOTHING_DUE" })
     renderStatement()
     expect(await screen.findByText("Za tento měsíc nic neplatíš.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Zaplatit/ })).not.toBeInTheDocument()

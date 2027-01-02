@@ -20,6 +20,8 @@ export type MonthStatement = z.infer<typeof monthStatementSchema>
 const paymentResultSchema = z.object({
   status: z.enum(["SUCCEEDED", "DECLINED"]),
   statement: monthStatementSchema,
+  /** Whether the confirmation email reached the mail provider. */
+  emailSent: z.boolean(),
 })
 
 export type PaymentResult = z.infer<typeof paymentResultSchema>
@@ -33,6 +35,26 @@ export const statementQueryOptions = () =>
     queryFn: async () => monthStatementSchema.parse(await api.get("billing/statement").json()),
   })
 
-/** Simulated payment of that month: the trainer picks the outcome, no money moves. */
-export const payPreviousMonth = async (outcome: PaymentOutcome): Promise<PaymentResult> =>
-  paymentResultSchema.parse(await api.post("billing/payments", { json: { outcome } }).json())
+export type PaymentRequest = { outcome: PaymentOutcome; statement: MonthStatement }
+
+/**
+ * Simulated payment of that month: the trainer picks the outcome, no money
+ * moves. The statement they confirmed goes along, so the server refuses (409)
+ * to pay a different month or amount than the one on screen.
+ */
+export const payPreviousMonth = async ({
+  outcome,
+  statement,
+}: PaymentRequest): Promise<PaymentResult> =>
+  paymentResultSchema.parse(
+    await api
+      .post("billing/payments", {
+        json: {
+          outcome,
+          month: statement.month,
+          amountCzk: statement.amountCzk,
+          activeClients: statement.activeClients,
+        },
+      })
+      .json(),
+  )

@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { apiErrorStatus } from "@/lib/api-errors"
 import { cn } from "@/lib/utils"
 
 import type { MonthStatement, PaymentOutcome } from "@/features/billing/api/statementQueryOptions"
@@ -34,7 +35,16 @@ const outcomes: { value: PaymentOutcome; label: string; description: string }[] 
 export function PaymentDialog({ statement }: { statement: MonthStatement }) {
   const [isOpen, setIsOpen] = useState(false)
   const [outcome, setOutcome] = useState<PaymentOutcome>("success")
-  const [isDeclined, setIsDeclined] = useState(false)
+  // After a declined attempt: whether the email about it went out.
+  const [declined, setDeclined] = useState<{ isEmailSent: boolean } | null>(null)
+  // After a 409: the statement the trainer had confirmed. Once the refreshed
+  // one differs, they are asked to confirm the new month and amount.
+  const [refused, setRefused] = useState<MonthStatement | null>(null)
+  const hasChanged =
+    refused !== null &&
+    (refused.month !== statement.month ||
+      refused.amountCzk !== statement.amountCzk ||
+      refused.activeClients !== statement.activeClients)
   const idPrefix = useId()
   const pay = usePayPreviousMonth()
   const month = monthLabel(statement.month)
@@ -43,22 +53,35 @@ export function PaymentDialog({ statement }: { statement: MonthStatement }) {
   const onOpenChange = (isNextOpen: boolean) => {
     setIsOpen(isNextOpen)
     if (!isNextOpen) {
-      setIsDeclined(false)
+      setDeclined(null)
+      setRefused(null)
       setOutcome("success")
     }
   }
 
   const submit = () => {
-    pay.mutate(outcome, {
-      onSuccess: (result) => {
-        if (result.status === "SUCCEEDED") {
-          toast.success(`Tarif za ${month} je zaplacený`)
-          onOpenChange(false)
-        } else {
-          setIsDeclined(true)
-        }
+    setRefused(null)
+    pay.mutate(
+      { outcome, statement },
+      {
+        onSuccess: (result) => {
+          if (result.status === "SUCCEEDED") {
+            toast.success(`Tarif za ${monthLabel(result.statement.month)} je zaplacený`)
+            onOpenChange(false)
+          } else {
+            setDeclined({ isEmailSent: result.emailSent })
+          }
+        },
+        onError: (error) => {
+          // The refreshed statement replaces this one; if it is still due, the
+          // dialog stays open with the new month and amount to confirm.
+          if (apiErrorStatus(error) === 409) {
+            setDeclined(null)
+            setRefused(statement)
+          }
+        },
       },
-    })
+    )
   }
 
   return (
@@ -112,13 +135,22 @@ export function PaymentDialog({ statement }: { statement: MonthStatement }) {
             </label>
           ))}
         </RadioGroup>
-        {isDeclined && (
+        {hasChanged && (
           <p
             role="alert"
             className="rounded-item bg-warning px-4 py-3 text-sm font-semibold text-warning-foreground"
           >
-            Platba byla zamítnuta. {month} zůstává nezaplacený, poslali jsme ti e-mail. Můžeš to
-            zkusit znovu.
+            Výpis se mezitím změnil. Teď platíš {month}: {amount},{" "}
+            {activeClientsLabel(statement.activeClients)}. Zkontroluj to a potvrď platbu znovu.
+          </p>
+        )}
+        {declined && (
+          <p
+            role="alert"
+            className="rounded-item bg-warning px-4 py-3 text-sm font-semibold text-warning-foreground"
+          >
+            Platba byla zamítnuta. {month} zůstává nezaplacený
+            {declined.isEmailSent ? ", poslali jsme ti e-mail" : ""}. Můžeš to zkusit znovu.
           </p>
         )}
         <Button
