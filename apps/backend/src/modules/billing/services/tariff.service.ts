@@ -1,10 +1,10 @@
+import { isTrainerRole } from '@/modules/billing/domain/client-activity';
 import {
   monthInAppZone,
   toTrainerTariff,
   TrainerTariff,
 } from '@/modules/billing/domain/tariff';
 import { TrainerActivityRepository } from '@/modules/billing/repositories/trainer-activity.repository';
-import { isTrainerRole } from '@/modules/billing/services/trainer-activity.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 

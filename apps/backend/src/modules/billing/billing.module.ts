@@ -10,7 +10,6 @@ import { TrainerActivityRepository } from './repositories/trainer-activity.repos
 import { TrainerPaymentRepository } from './repositories/trainer-payment.repository';
 import { PaymentService } from './services/payment.service';
 import { TariffService } from './services/tariff.service';
-import { TrainerActivityService } from './services/trainer-activity.service';
 
 @Module({
   imports: [
@@ -21,11 +20,9 @@ import { TrainerActivityService } from './services/trainer-activity.service';
   controllers: [TariffController, PricingController, PaymentController],
   providers: [
     TrainerActivityRepository,
-    TrainerActivityService,
     TariffService,
     TrainerPaymentRepository,
     PaymentService,
   ],
-  exports: [TrainerActivityService],
 })
 export class BillingModule {}

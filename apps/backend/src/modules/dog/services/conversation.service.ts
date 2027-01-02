@@ -1,4 +1,4 @@
-import { TrainerActivityService } from '@/modules/billing/services/trainer-activity.service';
+import { clientActivity } from '@/modules/billing/domain/client-activity';
 import { awaitingReactionSince } from '@/modules/dog/domain/awaiting-reaction';
 import { walkOrder } from '@/modules/dog/domain/step-order';
 import { presentTrainingMessage } from '@/modules/dog/domain/training-message';
@@ -18,7 +18,6 @@ export class ConversationService {
   constructor(
     private readonly repository: ConversationRepository,
     private readonly access: DogAccessService,
-    private readonly activity: TrainerActivityService,
     @Optional() private readonly notifications?: TrainingNotificationService,
   ) {}
 
@@ -124,10 +123,16 @@ export class ConversationService {
   async reply(user: Identity, id: string, text: string) {
     const row = await this.record(user, id);
     const trimmed = text.trim();
-    const created = await this.repository.reply(id, user.id, trimmed);
+    // The reply and the trainer's active client commit together (#392);
+    // the notification goes out only after both are saved.
+    const created = await this.repository.reply(
+      id,
+      user.id,
+      trimmed,
+      clientActivity(user, row.dogId),
+    );
     if (!created) throw new NotFoundException('Training record not found');
     const message = presentTrainingMessage(created);
-    await this.activity.recordWorkOnDog(user, row.dogId);
     await this.notifications?.notifyMessage(id, user.id, trimmed);
     return message;
   }

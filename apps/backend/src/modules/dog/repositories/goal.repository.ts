@@ -1,5 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { GoalStatus } from '@/generated/prisma/client';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import { Goal } from '@/modules/dog/domain/goal';
 import { Injectable } from '@nestjs/common';
 
@@ -29,30 +31,37 @@ export class GoalRepository {
     });
   }
 
-  async createGoal(data: {
-    deadline?: string | null;
-    criterion?: string | null;
-    dogId: string;
-    createdById: string;
-    title: string;
-    discipline?: string | null;
-    principle?: string | null;
-    status?: GoalStatus;
-    order?: number;
-  }): Promise<Goal> {
-    return this.prisma.trainingGoal.create({
-      data: {
-        deadline: data.deadline,
-        criterion: data.criterion ?? null,
-        dogId: data.dogId,
-        createdById: data.createdById,
-        title: data.title,
-        discipline: data.discipline ?? null,
-        principle: data.principle ?? null,
-        status: data.status ?? GoalStatus.ACTIVE,
-        order: data.order ?? 0,
-      },
-      include: withAuthor,
+  async createGoal(
+    data: {
+      deadline?: string | null;
+      criterion?: string | null;
+      dogId: string;
+      createdById: string;
+      title: string;
+      discipline?: string | null;
+      principle?: string | null;
+      status?: GoalStatus;
+      order?: number;
+    },
+    activity?: ClientActivity,
+  ): Promise<Goal> {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.trainingGoal.create({
+        data: {
+          deadline: data.deadline,
+          criterion: data.criterion ?? null,
+          dogId: data.dogId,
+          createdById: data.createdById,
+          title: data.title,
+          discipline: data.discipline ?? null,
+          principle: data.principle ?? null,
+          status: data.status ?? GoalStatus.ACTIVE,
+          order: data.order ?? 0,
+        },
+        include: withAuthor,
+      });
+      await recordClientActivity(tx, activity);
+      return created;
     });
   }
 
@@ -67,6 +76,7 @@ export class GoalRepository {
       status?: GoalStatus;
       order?: number;
     },
+    activity?: ClientActivity,
   ): Promise<Goal> {
     return this.prisma.$transaction(async (tx) => {
       // The update locks the goal row, serializing with training creation.
@@ -92,14 +102,19 @@ export class GoalRepository {
           where: { goalId: id, status: 'PLANNED' },
         });
       }
+      await recordClientActivity(tx, activity);
       return updated;
     });
   }
 
-  async deleteGoal(id: string): Promise<Goal> {
-    return this.prisma.trainingGoal.delete({
-      where: { id },
-      include: withAuthor,
+  async deleteGoal(id: string, activity?: ClientActivity): Promise<Goal> {
+    return this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.trainingGoal.delete({
+        where: { id },
+        include: withAuthor,
+      });
+      await recordClientActivity(tx, activity);
+      return deleted;
     });
   }
 }

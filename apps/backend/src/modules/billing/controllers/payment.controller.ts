@@ -57,18 +57,22 @@ export class PaymentController {
       'Simulated payment of the last finished month; every attempt is stored and emailed (#393)',
   })
   @ApiResponse({ status: 200, type: PaymentResponseDto })
-  @ApiResponse({ status: 400, description: 'Unknown outcome' })
+  @ApiResponse({
+    status: 400,
+    description: 'Unknown outcome or a malformed statement',
+  })
   @ApiResponse({ status: 403, description: 'The user is not a trainer' })
   @ApiResponse({
     status: 409,
-    description: 'The month is already paid or costs nothing',
+    description:
+      'The month is already paid, costs nothing, or the confirmed statement is out of date',
   })
   async pay(
     @User() user: Identity,
     @Body() body: PayRequestDto,
   ): Promise<PaymentResponseDto> {
     return PaymentResponseDto.fromDomain(
-      await this.paymentService.payPreviousMonth(user, body.outcome),
+      await this.paymentService.payPreviousMonth(user, body),
     );
   }
 }

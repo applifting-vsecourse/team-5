@@ -1,5 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import { Goal } from '@/modules/dog/domain/goal';
 import {
   countTemplateContent,
@@ -268,13 +270,16 @@ export class GoalTemplateRepository {
   }
 
   // A new goal with active trainings and steps. No deadline, logs or schedule.
-  async copyOntoDog(data: {
-    dogId: string;
-    createdById: string;
-    title: string;
-    disciplineName: string;
-    content: GoalTemplateContent;
-  }): Promise<Goal> {
+  async copyOntoDog(
+    data: {
+      dogId: string;
+      createdById: string;
+      title: string;
+      disciplineName: string;
+      content: GoalTemplateContent;
+    },
+    activity?: ClientActivity,
+  ): Promise<Goal> {
     return this.prisma.$transaction(async (tx) => {
       const goal = await tx.trainingGoal.create({
         data: {
@@ -328,6 +333,7 @@ export class GoalTemplateRepository {
         }
       }
 
+      await recordClientActivity(tx, activity);
       return goal;
     });
   }

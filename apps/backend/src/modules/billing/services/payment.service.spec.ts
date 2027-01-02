@@ -15,6 +15,9 @@ const handler = new Identity('h1', 'h1@example.test', 'Psovod', 'user');
 // 00:30 on 1 January in Prague: December has just ended there.
 const now = new Date('2026-12-31T23:30:00Z');
 const paidAt = new Date('2027-01-01T08:00:00Z');
+// The statement the trainer saw: December, 9 clients, 294 Kč.
+const confirmed = { month: '2026-12', amountCzk: 294, activeClients: 9 };
+const pay = (outcome: 'success' | 'decline') => ({ outcome, ...confirmed });
 
 const setup = () => {
   const payments = mock<TrainerPaymentRepository>();
@@ -63,16 +66,18 @@ describe('PaymentService (#393)', () => {
       },
     ]);
 
-    const result = await service.payPreviousMonth(trainer, 'success', now);
+    const result = await service.payPreviousMonth(trainer, pay('success'), now);
 
     expect(payments.recordAttempt).toHaveBeenCalledWith(
       't1',
       '2026-12',
       'SUCCEEDED',
+      { amountCzk: 294, activeClients: 9 },
     );
     expect(result).toMatchObject({
       status: 'SUCCEEDED',
       statement: { status: 'PAID', paidAt },
+      emailSent: true,
     });
     expect(email.sendEmail).toHaveBeenCalledWith(
       't1@example.test',
@@ -96,12 +101,13 @@ describe('PaymentService (#393)', () => {
     activity.countActiveClients.mockResolvedValue(9);
     payments.findAttempts.mockResolvedValue([declined]);
 
-    const result = await service.payPreviousMonth(trainer, 'decline', now);
+    const result = await service.payPreviousMonth(trainer, pay('decline'), now);
 
     expect(payments.recordAttempt).toHaveBeenCalledWith(
       't1',
       '2026-12',
       'DECLINED',
+      { amountCzk: 294, activeClients: 9 },
     );
     expect(result).toMatchObject({
       status: 'DECLINED',
@@ -131,8 +137,11 @@ describe('PaymentService (#393)', () => {
     email.sendEmail.mockRejectedValue(new Error('SMTP down'));
 
     await expect(
-      service.payPreviousMonth(trainer, 'success', now),
-    ).resolves.toMatchObject({ statement: { status: 'PAID' } });
+      service.payPreviousMonth(trainer, pay('success'), now),
+    ).resolves.toMatchObject({
+      statement: { status: 'PAID' },
+      emailSent: false,
+    });
   });
 
   it('refuses to pay a month twice', async () => {
@@ -140,7 +149,7 @@ describe('PaymentService (#393)', () => {
     payments.recordAttempt.mockResolvedValue({ kind: 'already-paid' });
 
     await expect(
-      service.payPreviousMonth(trainer, 'success', now),
+      service.payPreviousMonth(trainer, pay('success'), now),
     ).rejects.toThrow(ConflictException);
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
@@ -150,8 +159,30 @@ describe('PaymentService (#393)', () => {
     payments.recordAttempt.mockResolvedValue({ kind: 'nothing-due' });
 
     await expect(
-      service.payPreviousMonth(trainer, 'success', now),
+      service.payPreviousMonth(trainer, pay('success'), now),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('refuses a statement of a month that has rolled over, before storing anything', async () => {
+    const { payments, email, service } = setup();
+    // Shown at 23:59:59 on 31 January (December), confirmed after midnight.
+    const afterMidnight = new Date('2027-01-31T23:00:01Z');
+
+    await expect(
+      service.payPreviousMonth(trainer, pay('success'), afterMidnight),
+    ).rejects.toThrow(ConflictException);
+    expect(payments.recordAttempt).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the amount changed under the lock, and sends no email', async () => {
+    const { payments, email, service } = setup();
+    payments.recordAttempt.mockResolvedValue({ kind: 'stale' });
+
+    await expect(
+      service.payPreviousMonth(trainer, pay('success'), now),
+    ).rejects.toThrow(ConflictException);
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 
   it('refuses a handler', async () => {
@@ -161,7 +192,7 @@ describe('PaymentService (#393)', () => {
       service.getPreviousMonthStatement(handler, now),
     ).rejects.toThrow(ForbiddenException);
     await expect(
-      service.payPreviousMonth(handler, 'success', now),
+      service.payPreviousMonth(handler, pay('success'), now),
     ).rejects.toThrow(ForbiddenException);
     expect(payments.recordAttempt).not.toHaveBeenCalled();
   });

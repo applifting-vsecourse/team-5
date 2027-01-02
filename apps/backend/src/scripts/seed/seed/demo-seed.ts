@@ -165,6 +165,17 @@ export async function seedDemoDatabase(
       // Jana nothing. Their payment attempts are cleared so a reseeded demo
       // always starts with the month unpaid.
       const lastMonth = previousMonth(month);
+      // The fixtures replace the demo trainers' activity with demo clients in
+      // these two months. Without the reset, a reseed a month later would
+      // keep last time's "this month" rows, e.g. a tenth client in a month
+      // that should have nine. Other months and other clients are untouched.
+      await tx.trainerClientActivity.deleteMany({
+        where: {
+          trainerId: { in: [trainer, secondTrainer] },
+          clientId: { in: owners },
+          month: { in: [month, lastMonth] },
+        },
+      });
       await tx.trainerClientActivity.createMany({
         data: [
           ...owners

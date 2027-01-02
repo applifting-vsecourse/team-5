@@ -1,5 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { ClientActivity } from '@/modules/billing/domain/client-activity';
+import { recordClientActivity } from '@/modules/billing/repositories/trainer-activity.repository';
 import { PlanBlock } from '@/modules/dog/domain/plan-block';
 import { displayOrder } from '@/modules/dog/domain/step-order';
 import {
@@ -73,6 +75,7 @@ export class PlanBlockRepository {
       parentId?: string;
     },
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<PlanBlock> {
     return this.prisma.$transaction(async (tx) => {
       const training = await resolveTraining(tx, data.goalId);
@@ -107,6 +110,7 @@ export class PlanBlockRepository {
       await writePositions(tx, ids);
 
       await recordPlanReply(tx, training.id, actorId);
+      await recordClientActivity(tx, activity);
       return { ...created, position: index };
     });
   }
@@ -120,13 +124,14 @@ export class PlanBlockRepository {
       criterion?: string | null;
     },
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<PlanBlock> {
     return this.prisma.$transaction(async (tx) => {
       const block = await tx.planBlock.findUniqueOrThrow({ where: { id } });
       await resolveTraining(tx, block.goalId, block.trainingId);
       await assertTrainingContentEditable(tx, block.trainingId);
       await recordPlanReply(tx, block.trainingId, actorId);
-      return tx.planBlock.update({
+      const updated = await tx.planBlock.update({
         where: { id },
         data: {
           ...(data.title !== undefined && { title: data.title }),
@@ -139,6 +144,8 @@ export class PlanBlockRepository {
           ...(data.criterion !== undefined && { criterion: data.criterion }),
         },
       });
+      await recordClientActivity(tx, activity);
+      return updated;
     });
   }
 
@@ -146,6 +153,7 @@ export class PlanBlockRepository {
     id: string,
     goalId: string,
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const block = await tx.planBlock.findUniqueOrThrow({ where: { id } });
@@ -162,6 +170,7 @@ export class PlanBlockRepository {
         tx,
         remaining.map((sibling) => sibling.id),
       );
+      await recordClientActivity(tx, activity);
     });
   }
 
@@ -170,6 +179,7 @@ export class PlanBlockRepository {
     goalId: string,
     blockIds: string[],
     actorId?: string,
+    activity?: ClientActivity,
   ): Promise<PlanBlock[]> {
     return this.prisma.$transaction(async (tx) => {
       const training = await resolveTraining(tx, goalId);
@@ -199,6 +209,7 @@ export class PlanBlockRepository {
       }
       await writePositions(tx, blockIds);
       await recordPlanReply(tx, training.id, actorId);
+      await recordClientActivity(tx, activity);
       return displayOrder(
         await tx.planBlock.findMany({
           where: { trainingId: training.id },

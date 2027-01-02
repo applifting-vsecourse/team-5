@@ -9,7 +9,6 @@ import { TrainerActivityRepository } from '../dist/modules/billing/repositories/
 import { TrainerPaymentRepository } from '../dist/modules/billing/repositories/trainer-payment.repository.js';
 import { PaymentService } from '../dist/modules/billing/services/payment.service.js';
 import { TariffService } from '../dist/modules/billing/services/tariff.service.js';
-import { TrainerActivityService } from '../dist/modules/billing/services/trainer-activity.service.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
 import { ConversationRepository } from '../dist/modules/dog/repositories/conversation.repository.js';
@@ -44,7 +43,6 @@ const dogRepository = new DogRepository(prisma);
 const dogAccess = new DogAccessService(dogRepository);
 const dogs = new DogsService(dogRepository, dogAccess);
 const activityRepository = new TrainerActivityRepository(prisma);
-const trainerActivity = new TrainerActivityService(activityRepository);
 const tariffs = new TariffService(activityRepository);
 const sentEmails = [];
 const payments = new PaymentService(
@@ -53,21 +51,12 @@ const payments = new PaymentService(
   { sendEmail: async (to, subject) => void sentEmails.push({ to, subject }) },
   { frontendUrl: 'http://localhost:3050' },
 );
-const goals = new GoalsService(
-  new GoalRepository(prisma),
-  dogAccess,
-  trainerActivity,
-);
-const blocks = new PlanBlocksService(
-  new PlanBlockRepository(prisma),
-  goals,
-  trainerActivity,
-);
+const goals = new GoalsService(new GoalRepository(prisma), dogAccess);
+const blocks = new PlanBlocksService(new PlanBlockRepository(prisma), goals);
 const trainings = new TrainingsService(
   new ScheduledTrainingRepository(prisma),
   goals,
   dogAccess,
-  trainerActivity,
 );
 const activities = new ActivitiesService(
   new ActivityRepository(prisma),
@@ -77,7 +66,6 @@ const notes = new DogNotesService(new DogNoteRepository(prisma), dogAccess);
 const conversations = new ConversationService(
   new ConversationRepository(prisma),
   dogAccess,
-  trainerActivity,
 );
 const history = new HistoryRepository(prisma);
 const replies = new TrainingReplyRepository(prisma);
@@ -413,7 +401,6 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
     const conversationsWithNotifications = new ConversationService(
       new ConversationRepository(prisma),
       dogAccess,
-      trainerActivity,
       notifications,
     );
 
@@ -484,7 +471,11 @@ describe('threads, lists, archived dogs and 404 isolation (#295)', () => {
   });
 
   test('completeTraining returns generic 404 without dogId leak for a foreign training', async () => {
-    const scheduled = await trainings.scheduleTraining(owner, goal.id, inDays(5));
+    const scheduled = await trainings.scheduleTraining(
+      owner,
+      goal.id,
+      inDays(5),
+    );
     const missingId = randomUUID();
     const missingErr = await trainings
       .completeTraining(stranger, missingId, {})
@@ -726,11 +717,101 @@ describe('trainer tariff: active clients (#392)', () => {
     );
 
     // The other trainer of this file is unaffected.
-    assert.equal((await tariffs.getCurrentTariff(otherTrainer)).activeClients, 0);
+    assert.equal(
+      (await tariffs.getCurrentTariff(otherTrainer)).activeClients,
+      0,
+    );
+  });
+
+  // A failed activity write must not leave the work saved: a retry would
+  // then save a second copy (review of #395). The trigger fails only this
+  // test's trainer, so other tests writing activity are unaffected.
+  test('a failed activity write keeps neither the work nor the activity, and a retry saves each once', async () => {
+    const failingTrainer = await createUser('trainer');
+    const client = await createUser('user');
+    const clientDog = await prisma.dog.create({
+      data: { name: 'Pes', color: 1, ownerId: client.id },
+    });
+    await prisma.clientConnection.create({
+      data: { trainerId: failingTrainer.id, clientId: client.id },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: clientDog.id, trainerId: failingTrainer.id },
+    });
+    const record = await activities.createActivity(client, clientDog.id, {
+      title: 'Trénink',
+    });
+    const clientGoal = await goals.createGoal(client, clientDog.id, {
+      title: 'Přivolání',
+    });
+    const counts = async () => ({
+      messages: await prisma.trainingMessage.count({
+        where: { workoutLogId: record.id, authorId: failingTrainer.id },
+      }),
+      goals: await prisma.trainingGoal.count({
+        where: { dogId: clientDog.id, createdById: failingTrainer.id },
+      }),
+      planned: await prisma.scheduledTraining.count({
+        where: { goalId: clientGoal.id, createdById: failingTrainer.id },
+      }),
+      activity: await prisma.trainerClientActivity.count({
+        where: { trainerId: failingTrainer.id },
+      }),
+    });
+    const work = () => [
+      () => conversations.reply(failingTrainer, record.id, 'Super'),
+      () => goals.createGoal(failingTrainer, clientDog.id, { title: 'Aport' }),
+      () =>
+        trainings.scheduleTraining(failingTrainer, clientGoal.id, inDays(4)),
+    ];
+
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION fail_activity_392() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."trainerId" = '${failingTrainer.id}' THEN
+          RAISE EXCEPTION 'activity write failed';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER fail_activity_392 BEFORE INSERT ON trainer_client_activity
+      FOR EACH ROW EXECUTE FUNCTION fail_activity_392()`);
+    try {
+      for (const attempt of work()) {
+        await assert.rejects(attempt(), /activity write failed/);
+      }
+      assert.deepEqual(await counts(), {
+        messages: 0,
+        goals: 0,
+        planned: 0,
+        activity: 0,
+      });
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER fail_activity_392 ON trainer_client_activity',
+      );
+      await prisma.$executeRawUnsafe('DROP FUNCTION fail_activity_392()');
+    }
+
+    for (const attempt of work()) await attempt();
+    assert.deepEqual(await counts(), {
+      messages: 1,
+      goals: 1,
+      planned: 1,
+      activity: 1,
+    });
   });
 });
 
 describe('simulated payment of the last month (#393)', () => {
+  // What the trainer confirms: the outcome and the statement they were shown.
+  const confirm = (outcome, statement) => ({
+    outcome,
+    month: statement.month,
+    amountCzk: statement.amountCzk,
+    activeClients: statement.activeClients,
+  });
+
   test('stores every attempt, pays a month once and keeps the paid amount', async () => {
     const payer = await createUser('trainer');
     const clients = await Promise.all(
@@ -751,15 +832,19 @@ describe('simulated payment of the last month (#393)', () => {
     assert.equal(due.amountCzk, 98);
     assert.equal(due.status, 'DUE');
 
-    const declined = await payments.payPreviousMonth(payer, 'decline', now);
+    const declined = await payments.payPreviousMonth(
+      payer,
+      confirm('decline', due),
+      now,
+    );
     assert.equal(declined.status, 'DECLINED');
     assert.equal(declined.statement.status, 'DUE');
     assert.ok(declined.statement.lastDeclinedAt);
 
     // Two clicks at once: exactly one succeeds, the other sees it paid.
     const results = await Promise.allSettled([
-      payments.payPreviousMonth(payer, 'success', now),
-      payments.payPreviousMonth(payer, 'success', now),
+      payments.payPreviousMonth(payer, confirm('success', due), now),
+      payments.payPreviousMonth(payer, confirm('success', due), now),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(
@@ -796,12 +881,113 @@ describe('simulated payment of the last month (#393)', () => {
   test('a free month has nothing to pay', async () => {
     const freeTrainer = await createUser('trainer');
     const now = new Date('2027-03-10T12:00:00Z');
-    const statement = await payments.getPreviousMonthStatement(freeTrainer, now);
+    const statement = await payments.getPreviousMonthStatement(
+      freeTrainer,
+      now,
+    );
     assert.equal(statement.status, 'NOTHING_DUE');
-    await rejectsWith(409, payments.payPreviousMonth(freeTrainer, 'success', now));
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(
+        freeTrainer,
+        confirm('success', statement),
+        now,
+      ),
+    );
     assert.equal(
-      await prisma.trainerPayment.count({ where: { trainerId: freeTrainer.id } }),
+      await prisma.trainerPayment.count({
+        where: { trainerId: freeTrainer.id },
+      }),
       0,
     );
+  });
+
+  // Review of #397: the POST is bound to the statement the trainer saw.
+  test('refuses a statement from before midnight on the 1st, storing and emailing nothing', async () => {
+    const payer = await createUser('trainer');
+    const clients = await Promise.all(
+      Array.from({ length: 5 }, () => createUser('user')),
+    );
+    const activity = (month, count) =>
+      clients.slice(0, count).map((client) => ({
+        trainerId: payer.id,
+        clientId: client.id,
+        month,
+      }));
+    // December: 4 clients, 49 Kč. January: 5 clients, 98 Kč.
+    await prisma.trainerClientActivity.createMany({
+      data: [...activity('2026-12', 4), ...activity('2027-01', 5)],
+    });
+    // 23:59:59 on 31 January in Prague, then two seconds later.
+    const shownAt = new Date('2027-01-31T22:59:59Z');
+    const confirmedAt = new Date('2027-01-31T23:00:01Z');
+
+    const shown = await payments.getPreviousMonthStatement(payer, shownAt);
+    assert.equal(shown.month, '2026-12');
+    assert.equal(shown.amountCzk, 49);
+
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(payer, confirm('success', shown), confirmedAt),
+    );
+    assert.equal(
+      await prisma.trainerPayment.count({ where: { trainerId: payer.id } }),
+      0,
+    );
+    assert.equal(sentEmails.filter((e) => e.to === payer.email).length, 0);
+
+    // The refreshed statement is January, and confirming that one pays it.
+    const refreshed = await payments.getPreviousMonthStatement(
+      payer,
+      confirmedAt,
+    );
+    assert.equal(refreshed.month, '2027-01');
+    assert.equal(refreshed.amountCzk, 98);
+    const paid = await payments.payPreviousMonth(
+      payer,
+      confirm('success', refreshed),
+      confirmedAt,
+    );
+    assert.equal(paid.statement.month, '2027-01');
+    assert.equal(paid.statement.status, 'PAID');
+  });
+
+  test('refuses when a deleted client changed the amount after it was shown', async () => {
+    const payer = await createUser('trainer');
+    const clients = await Promise.all(
+      Array.from({ length: 5 }, () => createUser('user')),
+    );
+    const now = new Date('2027-03-10T12:00:00Z');
+    await prisma.trainerClientActivity.createMany({
+      data: clients.map((client) => ({
+        trainerId: payer.id,
+        clientId: client.id,
+        month: '2027-02',
+      })),
+    });
+    const shown = await payments.getPreviousMonthStatement(payer, now);
+    assert.equal(shown.amountCzk, 98);
+
+    // The client deletes their account: their activity goes with it.
+    await prisma.user.delete({ where: { id: clients[4].id } });
+
+    await rejectsWith(
+      409,
+      payments.payPreviousMonth(payer, confirm('success', shown), now),
+    );
+    assert.equal(
+      await prisma.trainerPayment.count({ where: { trainerId: payer.id } }),
+      0,
+    );
+    assert.equal(sentEmails.filter((e) => e.to === payer.email).length, 0);
+
+    const refreshed = await payments.getPreviousMonthStatement(payer, now);
+    assert.deepEqual([refreshed.activeClients, refreshed.amountCzk], [4, 49]);
+    const paid = await payments.payPreviousMonth(
+      payer,
+      confirm('success', refreshed),
+      now,
+    );
+    assert.equal(paid.statement.amountCzk, 49);
   });
 });
