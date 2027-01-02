@@ -9,6 +9,7 @@ import { dogKeys } from "@/lib/dogKeys"
 import { dogsListSummaryKey, type DogListItem } from "@/lib/dogsListQueryOptions"
 import type * as ScheduleModule from "@/lib/scheduleGoalTraining"
 import { scheduleGoalTraining } from "@/lib/scheduleGoalTraining"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { moveTraining } from "@/features/week/api/moveTraining"
 import { skipTraining, undoSkip } from "@/features/week/api/skipTraining"
@@ -131,6 +132,14 @@ describe("WeekView", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = scrollIntoView
     scrollIntoView.mockClear()
+    server.use(
+      http.get(apiUrl("training-replies"), () => HttpResponse.json([])),
+      http.get(apiUrl("trainings"), () => HttpResponse.json([])),
+      http.get(apiUrl("overview/week-metrics"), () =>
+        HttpResponse.json({ weeklyTarget: 6, weeklyTrainedDays: 3 }),
+      ),
+      http.get(apiUrl("goals/:goalId/trainings"), () => HttpResponse.json([])),
+    )
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: false })),

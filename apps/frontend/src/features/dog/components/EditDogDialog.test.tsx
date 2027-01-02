@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dogKeys } from "@/lib/dogKeys"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Dog } from "@/features/dog/api/dogSchemas"
 import { setDogDiscipline } from "@/features/dog/api/setDogDiscipline"
@@ -38,6 +39,7 @@ const createWrapper = (initialPlan?: unknown[]) => {
   })
   if (initialPlan) {
     queryClient.setQueryData([...dogKeys.detail("dog-1"), "plan"], initialPlan)
+    server.use(http.get(apiUrl("dogs/dog-1/plan"), () => HttpResponse.json(initialPlan)))
   }
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -53,6 +55,7 @@ describe("EditDogDialog", () => {
     revokeObjectURLMock.mockClear()
     window.URL.createObjectURL = createObjectURLMock
     window.URL.revokeObjectURL = revokeObjectURLMock
+    server.use(http.get(apiUrl("dogs/dog-1/plan"), () => HttpResponse.json([])))
   })
 
   it("pre-fills dog profile values and shows photo remove button", () => {
