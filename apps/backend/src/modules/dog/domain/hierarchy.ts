@@ -1,6 +1,45 @@
 import { Dog } from '@/modules/dog/domain/dog';
-import { TrainingGoal } from '@/modules/dog/domain/goal';
+import { GoalStatus, TrainingGoal } from '@/modules/dog/domain/goal';
 import { PlanBlock } from '@/modules/dog/domain/plan-block';
+
+type GoalEditabilityContext = {
+  status: GoalStatus;
+  dog: { isArchived: boolean };
+  disciplineEntity?: { isArchived: boolean } | null;
+};
+
+type ScheduleAgainContext = {
+  goalId: string | null;
+  trainingId: string | null;
+  dog: { isArchived: boolean };
+  goal?: {
+    status: GoalStatus;
+    disciplineEntity?: { isArchived: boolean } | null;
+  } | null;
+  training?: { isArchived: boolean } | null;
+};
+
+export function isGoalEditable(goal: GoalEditabilityContext): boolean {
+  return (
+    goal.status === GoalStatus.ACTIVE &&
+    !goal.dog.isArchived &&
+    goal.disciplineEntity?.isArchived === false
+  );
+}
+
+export function canScheduleTrainingAgain(
+  context: ScheduleAgainContext,
+): boolean {
+  if (!context.goalId || !context.trainingId) return false;
+  if (!context.goal || !context.training) return false;
+  return (
+    isGoalEditable({
+      status: context.goal.status,
+      dog: context.dog,
+      disciplineEntity: context.goal.disciplineEntity,
+    }) && !context.training.isArchived
+  );
+}
 
 export type Discipline = {
   id: string;

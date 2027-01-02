@@ -96,7 +96,7 @@ describe('HTTP security headers and global rate limit', () => {
       'strict-origin-when-cross-origin',
     );
     expect(response.headers.get('cross-origin-resource-policy')).toBe(
-      'cross-origin',
+      'same-site',
     );
     expect(response.headers.get('cross-origin-opener-policy')).toBe(
       'same-origin-allow-popups',
