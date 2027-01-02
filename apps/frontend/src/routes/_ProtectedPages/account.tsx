@@ -10,6 +10,7 @@ import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { toastApiError } from "@/lib/api-errors"
+import { canUseGoalTemplates, hasTrainerRole, isTrainer, roleLabel } from "@/lib/roles"
 import { OnboardingGuide } from "@/routes/-onboarding/OnboardingGuide"
 
 import { authAccountsQueryOptions } from "@/features/auth/api/authAccountsQueryOptions"
@@ -30,13 +31,13 @@ export function AccountPage() {
   const { user } = useSession()
   const signOut = useSignOut()
   const [isGuideOpen, setGuideOpen] = useState(false)
-  const isTrainer = user?.role === "trainer" || user?.role === "admin"
+  const isTrainerUser = isTrainer(user)
   const accounts = useQuery({ ...authAccountsQueryOptions(), enabled: Boolean(user) })
   const hasPassword = accounts.data
     ? accounts.data.some((account) => account.providerId === "credential")
     : true
   const isOAuthOnly = Boolean(accounts.data && accounts.data.length > 0 && !hasPassword)
-  const dogs = useQuery({ ...dogsQueryOptions(), enabled: Boolean(user) && !isTrainer })
+  const dogs = useQuery({ ...dogsQueryOptions(), enabled: Boolean(user) && !isTrainerUser })
   const ownedDogs = (dogs.data ?? []).filter((dog) => dog.ownerId === user?.id)
   const trainers = [
     ...new Map(
@@ -62,12 +63,8 @@ export function AccountPage() {
                   <h2 className="text-lg font-extrabold break-words">{user.name}</h2>
                   <p className="text-xs break-all text-muted-foreground">{user.email}</p>
                   <p className="mt-1 inline-flex rounded-full bg-accent px-2 py-1 text-xs font-semibold text-primary">
-                    {user.role === "trainer"
-                      ? "Trenér"
-                      : user.role === "admin"
-                        ? "Administrátor"
-                        : "Psovod"}
-                    {!isTrainer && dogs.isSuccess
+                    {roleLabel(user)}
+                    {!isTrainerUser && dogs.isSuccess
                       ? ` · ${ownedDogs.length} ${ownedDogs.length === 1 ? "pes" : ownedDogs.length >= 2 && ownedDogs.length <= 4 ? "psi" : "psů"}`
                       : ""}
                   </p>
@@ -78,9 +75,9 @@ export function AccountPage() {
                 name={user.name}
               />
             </section>
-            {isTrainer && <TrainerProfileForm />}
-            {isTrainer && <TrainerTariffSection />}
-            {!isTrainer && (
+            {isTrainerUser && <TrainerProfileForm />}
+            {isTrainerUser && <TrainerTariffSection />}
+            {!isTrainerUser && (
               <section
                 className="space-y-3"
                 aria-labelledby="account-connections"
@@ -144,7 +141,7 @@ export function AccountPage() {
               </section>
             )}
 
-            {user.role === "trainer" && (
+            {canUseGoalTemplates(user) && (
               <Link
                 to="/templates"
                 className="flex min-h-11 items-center rounded-card border border-border bg-card px-4 font-bold md:hidden"
@@ -155,10 +152,10 @@ export function AccountPage() {
 
             <EmailNotificationsToggle
               isEnabled={user.emailNotificationsEnabled ?? true}
-              isTrainer={isTrainer}
+              isTrainer={isTrainerUser}
             />
 
-            {!isTrainer && (
+            {!isTrainerUser && (
               <section
                 className="space-y-2 rounded-card border border-border bg-card p-4"
                 aria-labelledby="account-reminders"
@@ -193,7 +190,7 @@ export function AccountPage() {
               </Button>
               <OnboardingGuide
                 isOpen={isGuideOpen}
-                isTrainer={isTrainer}
+                isTrainer={isTrainerUser}
                 user={user}
                 onClose={() => setGuideOpen(false)}
               />
@@ -237,7 +234,7 @@ export function AccountPage() {
                   {signOut.isPending ? "Odhlašuji…" : "Odhlásit se"}
                 </Button>
                 <DeleteAccountDialog
-                  isTrainer={user.role === "trainer"}
+                  isTrainer={hasTrainerRole(user)}
                   hasPassword={!isOAuthOnly}
                   email={user.email}
                 />

@@ -1,4 +1,4 @@
-export const INVALID_CREDENTIALS_MESSAGE = "Nesprávný e-mail nebo heslo."
+const INVALID_CREDENTIALS_MESSAGE = "Nesprávný e-mail nebo heslo."
 export const SIGN_IN_FAILED_MESSAGE = "Přihlášení se nezdařilo. Zkuste to prosím znovu."
 
 export class SignInError extends Error {}
