@@ -6,7 +6,7 @@ import {
 import { monthlyAmountCzk } from '@/modules/billing/domain/tariff';
 import { Injectable } from '@nestjs/common';
 
-export type RecordAttemptResult =
+type RecordAttemptResult =
   | { kind: 'recorded'; attempt: PaymentAttempt }
   | { kind: 'already-paid' }
   | { kind: 'nothing-due' }

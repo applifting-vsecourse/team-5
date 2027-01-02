@@ -17,7 +17,8 @@ Platba je jen simulovaná. Peníze se nestrhnou a výsledek (úspěch, nebo zam�
 - **Zaplacená částka se nemění.** Jakmile má měsíc úspěšný pokus, výpis ukazuje uloženou částku a počet klientů, ne nový přepočet. Pozdější změna aktivity (ADR 0009: smazání účtu klienta) zaplacený měsíc nezmění.
 - **Dvakrát zaplatit nejde.** Pokus běží v transakci se zámkem řádku trenéra (`SELECT … FOR UPDATE`). Když už měsíc úspěšný pokus má, nebo stojí 0 Kč, odpověď je 409 a nic se neuloží.
 - **Platí se jen potvrzený výpis.** Když se měsíc mezi zobrazením a potvrzením přehoupne (potvrzení po půlnoci 1. dne), nebo se pod zámkem spočítá jiná částka či počet klientů (klient mezitím smazal účet), odpověď je 409 dřív, než se pokus uloží nebo odejde e-mail. Aplikace pak načte nový výpis a nechá trenéra potvrdit znovu.
-- **E-mail po každém pokusu.** Úspěch pošle potvrzení, zamítnutí upozornění s odkazem do Účtu. Selhání e-mailu se zaloguje a platbu nezruší. Odpověď říká v `emailSent`, jestli e-mail odešel, aby aplikace neslibovala e-mail, který nepřijde.
+- **E-mail po každém pokusu.** Úspěch pošle potvrzení, zamítnutí upozornění s odkazem do Účtu. Selhání e-mailu se zaloguje a platbu nezruší. Odpověď říká v `emailSent`, jestli e-mail odešel, aby aplikace neslibovala e-mail, který nepřijde. E-mail se odesílá před odpovědí, ale čeká se na něj nejvýš 5 s; pak platba odpoví s `emailSent: false` (e-mail může i tak dorazit později).
+- **Nejvýš 5 pokusů za minutu.** Každý zamítnutý pokus uloží řádek a pošle e-mail, takže `POST /api/billing/payments` má vlastní limit (`@Throttle`), aby nešlo vyčerpat kvótu e-mailů.
 
 ## Zvažované možnosti
 

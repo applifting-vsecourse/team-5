@@ -24,6 +24,7 @@ export class TariffController {
       "The signed-in trainer's active clients and amount this month (#392)",
   })
   @ApiResponse({ status: 200, type: TariffResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'The user is not a trainer' })
   async getTariff(@User() user: Identity): Promise<TariffResponseDto> {
     return TariffResponseDto.fromDomain(

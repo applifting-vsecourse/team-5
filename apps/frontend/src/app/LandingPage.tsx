@@ -131,6 +131,13 @@ export function LandingPage() {
                 </Button>
               }
             />
+            {/* On desktop the ceník starts below the fold: point to it (#394). */}
+            <Button
+              asChild
+              variant="link"
+            >
+              <a href="#cenik">Kolik to stojí? Ceník</a>
+            </Button>
           </div>
         </section>
       </div>
