@@ -160,4 +160,24 @@ describe('trainer overview database regression', () => {
       ]),
     );
   });
+
+  it('covers every foreign key with an index whose leading columns match it', async () => {
+    // An index serves a foreign key only when the FK columns are its leading
+    // columns: `(trainerId, disciplineId)` does not cover `disciplineId` alone.
+    const { rows } = await db.query<{ foreignKey: string }>(`
+      SELECT c.conrelid::regclass::text || '.' || c.conname AS "foreignKey"
+      FROM pg_constraint c
+      WHERE c.contype = 'f'
+        AND c.connamespace = 'public'::regnamespace
+        AND NOT EXISTS (
+          SELECT 1
+          FROM pg_index i
+          WHERE i.indrelid = c.conrelid
+            AND (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)]
+              = c.conkey
+        )
+      ORDER BY 1
+    `);
+    expect(rows.map((row) => row.foreignKey)).toEqual([]);
+  });
 });

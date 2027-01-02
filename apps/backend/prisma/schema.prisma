@@ -225,6 +225,7 @@ model TrainingGoal {
 
   @@index([dogId, status])
   @@index([dogId, order])
+  @@index([dogId, disciplineId])
   @@index([createdById])
   @@map("training_goal")
 }
