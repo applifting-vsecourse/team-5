@@ -13,7 +13,7 @@ export const emptyDogMetrics = {
   weeks: [],
 }
 
-export const emptyTrainerOverview = {
+const emptyTrainerOverview = {
   metrics: {
     activeClients: 0,
     newClientsThisMonth: 0,
