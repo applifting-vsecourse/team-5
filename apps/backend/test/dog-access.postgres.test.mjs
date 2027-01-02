@@ -5,7 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
-import { TrainerActivityRepository } from '../dist/modules/billing/repositories/trainer-activity.repository.js';
+import {
+  recordClientActivity,
+  TrainerActivityRepository,
+} from '../dist/modules/billing/repositories/trainer-activity.repository.js';
 import { TariffService } from '../dist/modules/billing/services/tariff.service.js';
 import { ClientRepository } from '../dist/modules/client/repositories/client.repository.js';
 import { ActivityRepository } from '../dist/modules/dog/repositories/activity.repository.js';
@@ -710,6 +713,65 @@ describe('trainer tariff: active clients (#392)', () => {
     // The other trainer of this file is unaffected.
     assert.equal(
       (await tariffs.getCurrentTariff(otherTrainer)).activeClients,
+      0,
+    );
+  });
+
+  // Review of #395 (MartinIndra02).
+  test('one handler with two shared dogs is one client, and ending the collaboration keeps the month', async () => {
+    const trainerOfTwo = await createUser('trainer');
+    const handler = await createUser('user');
+    await prisma.clientConnection.create({
+      data: { trainerId: trainerOfTwo.id, clientId: handler.id },
+    });
+    const sharedDog = async (name) => {
+      const created = await prisma.dog.create({
+        data: { name, color: 1, ownerId: handler.id },
+      });
+      await prisma.dogShare.create({
+        data: { dogId: created.id, trainerId: trainerOfTwo.id },
+      });
+      return created;
+    };
+    const rex = await sharedDog('Rex');
+    const bella = await sharedDog('Bella');
+    const activeClients = async () =>
+      (await tariffs.getCurrentTariff(trainerOfTwo)).activeClients;
+
+    await goals.createGoal(trainerOfTwo, rex.id, { title: 'Přivolání' });
+    await goals.createGoal(trainerOfTwo, bella.id, { title: 'Aport' });
+    assert.equal(await activeClients(), 1);
+
+    await dogs.endSharing(handler, rex.id, trainerOfTwo.id);
+    assert.equal(await activeClients(), 1, 'unsharing one dog keeps the month');
+    assert.equal(
+      await new ClientRepository(prisma).endCollaboration(
+        handler.id,
+        trainerOfTwo.id,
+      ),
+      true,
+    );
+    assert.equal(await activeClients(), 1, 'ending the collaboration keeps it');
+  });
+
+  test('work recorded on an archived dog counts for nobody, whatever the caller', async () => {
+    const archiveTrainer = await createUser('trainer');
+    const handler = await createUser('user');
+    const archived = await prisma.dog.create({
+      data: { name: 'Stařík', color: 1, ownerId: handler.id, isArchived: true },
+    });
+    await prisma.dogShare.create({
+      data: { dogId: archived.id, trainerId: archiveTrainer.id },
+    });
+    await recordClientActivity(prisma, {
+      trainerId: archiveTrainer.id,
+      dogId: archived.id,
+      month: '2027-01',
+    });
+    assert.equal(
+      await prisma.trainerClientActivity.count({
+        where: { trainerId: archiveTrainer.id },
+      }),
       0,
     );
   });

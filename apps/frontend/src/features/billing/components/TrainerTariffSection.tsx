@@ -47,7 +47,7 @@ export function TrainerTariffSection() {
   const breakdown = tariff.data ? amountBreakdown(tariff.data) : null
   return (
     <section
-      className="space-y-3 rounded-card border border-border bg-card p-4"
+      className="space-y-3 rounded-card border border-border bg-card p-4 text-card-foreground"
       aria-labelledby="account-tariff"
     >
       <h2
