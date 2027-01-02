@@ -19,6 +19,7 @@ import { EmailNotificationsToggle } from "@/features/auth/components/EmailNotifi
 import { TrainingRemindersToggle } from "@/features/auth/components/TrainingRemindersToggle"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
+import { TrainerTariffSection } from "@/features/billing/components/TrainerTariffSection"
 import { ConnectTrainerDialog } from "@/features/client/components/ConnectTrainerDialog"
 import { dogsQueryOptions } from "@/features/dog/api/dogsQueryOptions"
 import { CreateDogDialog } from "@/features/dog/components/CreateDogDialog"
@@ -76,6 +77,7 @@ export function AccountPage() {
                 name={user.name}
               />
             </section>
+            {isTrainer && <TrainerTariffSection />}
             {!isTrainer && (
               <section
                 className="space-y-3"
