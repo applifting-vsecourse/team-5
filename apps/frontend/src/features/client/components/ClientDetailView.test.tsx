@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api } from "@/lib/api-client"
+import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import type { Client } from "@/features/client/api/clientSchemas"
 
@@ -41,12 +41,6 @@ vi.mock("@tanstack/react-router", async () => {
     },
   }
 })
-
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-  },
-}))
 
 const aClient: Client = {
   id: "c-123",
@@ -121,13 +115,12 @@ const emptyOverview = {
   activityMatrix: { days: [] as string[], rows: [] },
 }
 
-function respond(routes: Record<string, () => Promise<unknown>>) {
-  vi.mocked(api.get).mockImplementation((url: unknown) => {
-    const path = String(url)
-    const handler = routes[path]
-    if (!handler) throw new Error(`Unexpected path ${path}`)
-    return { json: handler } as unknown as ReturnType<typeof api.get>
-  })
+function respond(routes: Record<string, unknown>) {
+  server.use(
+    ...Object.entries(routes).map(([path, payload]) =>
+      http.get(apiUrl(path), () => HttpResponse.json(payload as never)),
+    ),
+  )
 }
 
 const createWrapper = () => {
@@ -146,61 +139,59 @@ describe("ClientDetailView", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     respond({
-      "overview/trainer": () =>
-        Promise.resolve({
-          ...emptyOverview,
-          metrics: { ...emptyOverview.metrics, activeClients: 1, unreadNotes: 1 },
-          attention: [
-            {
-              id: "att-1",
-              kind: "reply",
-              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
-              client: { id: "c-123", name: "Jan Novák" },
-              label: "Nová zpráva",
-              activityId: "act-99",
-              goalId: null,
-            },
-          ],
-        }),
-      "dogs/dog-rex-1/metrics": () => Promise.resolve(metrics),
-      "dogs/dog-baryk-1/metrics": () => Promise.resolve({ ...metrics, successRate: 60 }),
-      "dogs/dog-rex-1/goals": () =>
-        Promise.resolve([
+      "overview/trainer": {
+        ...emptyOverview,
+        metrics: { ...emptyOverview.metrics, activeClients: 1, unreadNotes: 1 },
+        attention: [
           {
-            id: "goal-1",
-            dogId: "dog-rex-1",
-            createdBy: { id: "u-1", name: "Trenér" },
-            title: "Přivolání na píšťalku",
-            status: "ACTIVE",
-            discipline: "Poslušnost",
-            principle: null,
-            criterion: "3× spolehlivě",
-            deadline: null,
-            order: 0,
-            createdAt: "2026-10-01T10:00:00Z",
-            updatedAt: "2026-10-01T10:00:00Z",
+            id: "att-1",
+            kind: "reply",
+            dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+            client: { id: "c-123", name: "Jan Novák" },
+            label: "Nová zpráva",
+            activityId: "act-99",
+            goalId: null,
           },
-        ]),
-      "clients/c-123/notes": () => Promise.resolve([]),
-      history: () =>
-        Promise.resolve({
-          ...emptyHistory,
-          items: [
-            {
-              id: "act-99",
-              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
-              title: "Trénink přivolání",
-              status: "COMPLETED",
-              completedAt: "2026-11-06T10:00:00Z",
-              successRate: 80,
-              note: null,
-              plannedDurationMinutes: 20,
-              messageCount: 1,
-              lastMessage: null,
-            },
-          ],
-          total: 1,
-        }),
+        ],
+      },
+      "dogs/dog-rex-1/metrics": metrics,
+      "dogs/dog-baryk-1/metrics": { ...metrics, successRate: 60 },
+      "dogs/dog-rex-1/goals": [
+        {
+          id: "goal-1",
+          dogId: "dog-rex-1",
+          createdBy: { id: "u-1", name: "Trenér" },
+          title: "Přivolání na píšťalku",
+          status: "ACTIVE",
+          discipline: "Poslušnost",
+          principle: null,
+          criterion: "3× spolehlivě",
+          deadline: null,
+          order: 0,
+          createdAt: "2026-10-01T10:00:00Z",
+          updatedAt: "2026-10-01T10:00:00Z",
+        },
+      ],
+      "clients/c-123/notes": [],
+      "training-replies": [],
+      history: {
+        ...emptyHistory,
+        items: [
+          {
+            id: "act-99",
+            dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+            title: "Trénink přivolání",
+            status: "COMPLETED",
+            completedAt: "2026-11-06T10:00:00Z",
+            successRate: 80,
+            note: null,
+            plannedDurationMinutes: 20,
+            messageCount: 1,
+            lastMessage: null,
+          },
+        ],
+        total: 1,
+      },
     })
   })
 
@@ -237,9 +228,10 @@ describe("ClientDetailView", () => {
 
   it("renders empty state when client shares no dogs", () => {
     respond({
-      "overview/trainer": () => Promise.resolve(emptyOverview),
-      "clients/c-123/notes": () => Promise.resolve([]),
-      history: () => Promise.resolve(emptyHistory),
+      "overview/trainer": emptyOverview,
+      "clients/c-123/notes": [],
+      "training-replies": [],
+      history: emptyHistory,
     })
     const clientWithoutDogs: Client = {
       ...aClient,
@@ -254,49 +246,49 @@ describe("ClientDetailView", () => {
   it("offers quick Naplánovat znovu only on active goal-linked recent records", async () => {
     const user = userEvent.setup()
     respond({
-      "overview/trainer": () => Promise.resolve(emptyOverview),
-      "dogs/dog-rex-1/metrics": () => Promise.resolve(metrics),
-      "dogs/dog-baryk-1/metrics": () => Promise.resolve(metrics),
-      "dogs/dog-rex-1/goals": () => Promise.resolve([]),
-      "clients/c-123/notes": () => Promise.resolve([]),
-      "goals/goal-1/trainings": () => Promise.resolve([]),
-      history: () =>
-        Promise.resolve({
-          ...emptyHistory,
-          items: [
-            {
-              id: "act-active",
-              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
-              goalId: "goal-1",
-              trainingId: "gt-1",
-              canScheduleAgain: true,
-              title: "Trénink přivolání",
-              status: "COMPLETED",
-              completedAt: "2026-11-06T10:00:00Z",
-              successRate: 80,
-              note: null,
-              plannedDurationMinutes: 20,
-              messageCount: 0,
-              lastMessage: null,
-            },
-            {
-              id: "act-archived",
-              dog: { id: "dog-rex-1", name: "Rex", color: 1 },
-              goalId: "goal-2",
-              trainingId: "gt-2",
-              canScheduleAgain: false,
-              title: "Archivovaný trénink",
-              status: "COMPLETED",
-              completedAt: "2026-11-05T10:00:00Z",
-              successRate: 70,
-              note: null,
-              plannedDurationMinutes: 15,
-              messageCount: 0,
-              lastMessage: null,
-            },
-          ],
-          total: 2,
-        }),
+      "overview/trainer": emptyOverview,
+      "dogs/dog-rex-1/metrics": metrics,
+      "dogs/dog-baryk-1/metrics": metrics,
+      "dogs/dog-rex-1/goals": [],
+      "clients/c-123/notes": [],
+      "training-replies": [],
+      "goals/goal-1/trainings": [],
+      history: {
+        ...emptyHistory,
+        items: [
+          {
+            id: "act-active",
+            dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+            goalId: "goal-1",
+            trainingId: "gt-1",
+            canScheduleAgain: true,
+            title: "Trénink přivolání",
+            status: "COMPLETED",
+            completedAt: "2026-11-06T10:00:00Z",
+            successRate: 80,
+            note: null,
+            plannedDurationMinutes: 20,
+            messageCount: 0,
+            lastMessage: null,
+          },
+          {
+            id: "act-archived",
+            dog: { id: "dog-rex-1", name: "Rex", color: 1 },
+            goalId: "goal-2",
+            trainingId: "gt-2",
+            canScheduleAgain: false,
+            title: "Archivovaný trénink",
+            status: "COMPLETED",
+            completedAt: "2026-11-05T10:00:00Z",
+            successRate: 70,
+            note: null,
+            plannedDurationMinutes: 15,
+            messageCount: 0,
+            lastMessage: null,
+          },
+        ],
+        total: 2,
+      },
     })
 
     render(<ClientDetailView client={aClient} />, { wrapper: createWrapper() })
