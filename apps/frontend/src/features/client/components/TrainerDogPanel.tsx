@@ -7,12 +7,12 @@ import { ScheduleAgainDialog } from "@/components/ScheduleAgainDialog"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { dogColorClass } from "@/lib/dogColors"
+import { dogGoalsQueryOptions } from "@/lib/dogGoals"
 import { dogMetricsQueryOptions } from "@/lib/dogMetrics"
+import { dogPlanQueryOptions } from "@/lib/dogPlan"
+import { goalTrainingProgress } from "@/lib/goalTrainingProgress"
 import { dogHistoryFirstPageQueryOptions } from "@/lib/history"
 import { cn } from "@/lib/utils"
-
-import { clientDogGoalsQueryOptions } from "@/features/client/api/clientDogGoals"
-import { clientDogPlanProgressQueryOptions } from "@/features/client/api/clientDogPlanProgress"
 
 type DogRef = { id: string; name: string; color: number }
 
@@ -37,9 +37,15 @@ export function TrainerDogPanel({
   const [isRescheduleOpen, setRescheduleOpen] = useState(false)
   const metrics = useQuery(dogMetricsQueryOptions(dog.id))
   const history = useQuery(dogHistoryFirstPageQueryOptions(dog.id))
-  const goals = useQuery(clientDogGoalsQueryOptions(dog.id))
-  // Progress bars as on the dog profile (Figma 128:1560).
-  const progressByGoal = useQuery(clientDogPlanProgressQueryOptions(dog.id)).data
+  const goals = useQuery(dogGoalsQueryOptions(dog.id))
+  // Progress bars as on the dog profile (Figma 128:1560), derived from the shared plan cache.
+  const progressByGoal = useQuery({
+    ...dogPlanQueryOptions(dog.id),
+    select: (plan) =>
+      new Map(
+        plan.flatMap((group) => group.goals).map((goal) => [goal.id, goalTrainingProgress(goal)]),
+      ),
+  }).data
   const activeGoals = (goals.data ?? []).filter((goal) => goal.status === "ACTIVE").slice(0, 2)
   const lastRecord = (history.data?.items ?? []).find((item) => item.status === "COMPLETED")
   const weeks = (metrics.data?.weeks ?? []).slice(-8)

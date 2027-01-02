@@ -85,33 +85,30 @@ vi.mock("./EditorSheet", () => ({
   }) => (isOpen ? <section data-dirty={String(Boolean(isDirty))}>{children}</section> : null),
 }))
 
-function mount(returnToActivityId?: string) {
+function mount(returnToActivityId?: string, status = "ACTIVE") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(dogKeys.detail("dog"), { id: "dog", name: "Rex", disciplines: [] })
   client.setQueryData(dogKeys.goal("goal"), {
     id: "goal",
     dogId: "dog",
     title: "Přivolání",
-    status: "ACTIVE",
+    status,
     updatedAt: new Date(),
   })
-  client.setQueryData(
-    [...dogKeys.detail("dog"), "plan"],
-    [
-      {
-        isArchived: false,
-        goals: [
-          {
-            id: "goal",
-            sessions: [
-              { id: "archived", title: "Archiv", isArchived: true, steps: [] },
-              { id: "session", title: "V parku", isArchived: false, steps: [] },
-            ],
-          },
-        ],
-      },
-    ],
-  )
+  client.setQueryData(dogKeys.plan("dog"), [
+    {
+      isArchived: false,
+      goals: [
+        {
+          id: "goal",
+          sessions: [
+            { id: "archived", title: "Archiv", isArchived: true, steps: [] },
+            { id: "session", title: "V parku", isArchived: false, steps: [] },
+          ],
+        },
+      ],
+    },
+  ])
   // Keep this test focused on saving and navigation rather than network refresh.
   vi.spyOn(client, "invalidateQueries").mockResolvedValue()
   return render(
@@ -203,23 +200,20 @@ describe("save and schedule goal", () => {
       status: "ACTIVE",
       updatedAt: new Date(),
     })
-    client.setQueryData(
-      [...dogKeys.detail("dog"), "plan"],
-      [
-        {
-          isArchived: false,
-          goals: [
-            {
-              id: "goal",
-              sessions: [
-                { id: "s1", title: "V parku", isArchived: false, steps: [] },
-                { id: "s2", title: "Nový trénink", isArchived: false, steps: [] },
-              ],
-            },
-          ],
-        },
-      ],
-    )
+    client.setQueryData(dogKeys.plan("dog"), [
+      {
+        isArchived: false,
+        goals: [
+          {
+            id: "goal",
+            sessions: [
+              { id: "s1", title: "V parku", isArchived: false, steps: [] },
+              { id: "s2", title: "Nový trénink", isArchived: false, steps: [] },
+            ],
+          },
+        ],
+      },
+    ])
     render(
       <QueryClientProvider client={client}>
         <EditGoalPage
@@ -232,6 +226,13 @@ describe("save and schedule goal", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Odstranit trénink…" }))
     await user.click(screen.getByRole("button", { name: "Odstranit trénink" }))
     await waitFor(() => expect(onArchive).toHaveBeenCalledWith({ isArchived: true }))
+  })
+  it("shows a paused goal read-only, like the backend that refuses its edits (#351)", async () => {
+    mount(undefined, "PAUSED")
+    expect(await screen.findByText("Pozastavený cíl")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Upravit cíl" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Archivovat cíl" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Vrátit mezi aktivní" })).toBeInTheDocument()
   })
   it("hides the goal principle box when no principle is filled", () => {
     mount()
@@ -264,20 +265,17 @@ describe("save and schedule goal", () => {
       status: "ACTIVE",
       updatedAt: new Date(),
     })
-    client.setQueryData(
-      [...dogKeys.detail("dog"), "plan"],
-      [
-        {
-          isArchived: false,
-          goals: [
-            {
-              id: "goal",
-              sessions: [{ id: "session", title: "V parku", isArchived: false, steps: [] }],
-            },
-          ],
-        },
-      ],
-    )
+    client.setQueryData(dogKeys.plan("dog"), [
+      {
+        isArchived: false,
+        goals: [
+          {
+            id: "goal",
+            sessions: [{ id: "session", title: "V parku", isArchived: false, steps: [] }],
+          },
+        ],
+      },
+    ])
     const { rerender } = render(
       <QueryClientProvider client={client}>
         <EditGoalPage
