@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Camera, Check, Plus, Trash2, X } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 
+import { PesAvatar } from "@/components/PesAvatar"
 import { StatusChip } from "@/components/StatusChip"
 import { Button } from "@/components/ui/button"
 import { DialogFooter } from "@/components/ui/dialog"
@@ -23,8 +24,6 @@ import { cn } from "@/lib/utils"
 
 import { dogFormSchema, type DogFormValues } from "@/features/dog/api/dogSchemas"
 
-import { PesAvatar } from "./PesAvatar"
-
 const DOG_COLORS = [
   { value: 1, label: "Barva 1", className: "bg-dog-1" },
   { value: 2, label: "Barva 2", className: "bg-dog-2" },
@@ -35,7 +34,6 @@ const DOG_COLORS = [
 ] as const
 
 export const DEFAULT_DISCIPLINES = ["Canicross", "Nosework", "Poslušnost"] as const
-export const AVAILABLE_DISCIPLINES = DEFAULT_DISCIPLINES
 
 const DOG_FIELDS = ["name", "breed", "birthDate", "weightKg"] as const
 

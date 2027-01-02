@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const clientDogSchema = z.object({
+const clientDogSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.number().int().min(1).max(6),

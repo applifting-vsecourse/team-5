@@ -10,7 +10,7 @@ import {
   unreadRepliesOptions,
 } from "@/lib/trainingReplies"
 
-export function UnreadBadge() {
+function UnreadBadge() {
   return (
     <span className="inline-flex w-fit items-center gap-1 rounded-full bg-info px-2.5 py-1 text-xs font-bold text-info-foreground">
       <MessageCircle
