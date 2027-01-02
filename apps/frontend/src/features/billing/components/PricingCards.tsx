@@ -54,12 +54,11 @@ export function PricingCards() {
                 Nejvýš {formatCzk(pricing.data.monthlyCapCzk)} za měsíc, ať máš klientů kolik chceš.
               </li>
               <li className="text-muted-foreground">
-                Aktivní klient je psovod, se kterým trenér v daném měsíci v aplikaci aspoň jednou
-                pracoval.
+                Aktivní klient je psovod, se kterým v daném měsíci v aplikaci aspoň jednou pracuješ.
               </li>
             </ul>
             <p className="rounded-item bg-muted p-3 text-sm font-semibold">
-              Příklad: trenér s {pricing.data.example.activeClients} aktivními klienty zaplatí{" "}
+              Příklad: s {pricing.data.example.activeClients} aktivními klienty zaplatíš{" "}
               {formatCzk(pricing.data.example.amountCzk)} za měsíc.
             </p>
           </article>

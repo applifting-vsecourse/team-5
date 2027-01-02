@@ -34,6 +34,15 @@ describe('toMonthStatement (#393)', () => {
     });
   });
 
+  it('forgets a declined attempt once the month has become free', () => {
+    // A client deleted their account after the decline: 3 clients are free.
+    expect(
+      toMonthStatement('2026-12', 3, [
+        attempt('DECLINED', '2027-01-02T09:00:00Z'),
+      ]),
+    ).toMatchObject({ status: 'NOTHING_DUE', lastDeclinedAt: null });
+  });
+
   it('stays due after declined attempts and reports the latest one', () => {
     const statement = toMonthStatement('2026-12', 9, [
       attempt('DECLINED', '2027-01-02T09:00:00Z'),

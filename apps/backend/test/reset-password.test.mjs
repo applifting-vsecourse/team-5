@@ -125,7 +125,9 @@ test('verifies reset-password token validity', async () => {
   assert.equal(emptyCheck.status, 200);
   assert.deepEqual(await emptyCheck.json(), { valid: false });
 
-  const randomCheck = await get('verify-reset-password-token?token=nonexistent');
+  const randomCheck = await get(
+    'verify-reset-password-token?token=nonexistent',
+  );
   assert.equal(randomCheck.status, 200);
   assert.deepEqual(await randomCheck.json(), { valid: false });
 
@@ -190,4 +192,3 @@ test('resets password, creates session cookie, and invalidates token', async () 
   });
   assert.equal(newLogin.status, 200);
 });
-

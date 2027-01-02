@@ -23,6 +23,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('billing')
 @Controller('billing')
@@ -43,6 +44,7 @@ export class PaymentController {
     summary: 'The last finished month: amount and whether it is paid (#393)',
   })
   @ApiResponse({ status: 200, type: StatementResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'The user is not a trainer' })
   async getStatement(@User() user: Identity): Promise<StatementResponseDto> {
     return StatementResponseDto.fromDomain(
@@ -52,6 +54,9 @@ export class PaymentController {
 
   @Post('payments')
   @HttpCode(200)
+  // Every declined attempt stores a row and sends an email: cap the attempts
+  // so the endpoint cannot be used to burn the mail quota.
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({
     summary:
       'Simulated payment of the last finished month; every attempt is stored and emailed (#393)',
@@ -61,7 +66,9 @@ export class PaymentController {
     status: 400,
     description: 'Unknown outcome or a malformed statement',
   })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'The user is not a trainer' })
+  @ApiResponse({ status: 429, description: 'Too many payment attempts' })
   @ApiResponse({
     status: 409,
     description:

@@ -53,9 +53,11 @@ describe("PricingSection (#394)", () => {
     expect(screen.getByText("49 Kč")).toBeInTheDocument()
     expect(screen.getByText("První 3 aktivní klienti zdarma.")).toBeInTheDocument()
     expect(screen.getByText(/Nejvýš 1 490 Kč za měsíc/)).toBeInTheDocument()
-    expect(screen.getByText(/Aktivní klient je psovod, se kterým trenér/)).toBeInTheDocument()
     expect(
-      screen.getByText("Příklad: trenér s 10 aktivními klienty zaplatí 343 Kč za měsíc."),
+      screen.getByText(/Aktivní klient je psovod, se kterým v daném měsíci/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("Příklad: s 10 aktivními klienty zaplatíš 343 Kč za měsíc."),
     ).toBeInTheDocument()
   })
 
@@ -68,7 +70,7 @@ describe("PricingSection (#394)", () => {
     })
     renderSection()
     expect(await screen.findByText("59 Kč")).toBeInTheDocument()
-    expect(screen.getByText(/zaplatí 295 Kč za měsíc/)).toBeInTheDocument()
+    expect(screen.getByText(/zaplatíš 295 Kč za měsíc/)).toBeInTheDocument()
   })
 
   it("keeps the ceník on the page during an outage, with a retry that loads it", async () => {
@@ -80,7 +82,7 @@ describe("PricingSection (#394)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
 
     expect(
-      await screen.findByText("Příklad: trenér s 10 aktivními klienty zaplatí 343 Kč za měsíc."),
+      await screen.findByText("Příklad: s 10 aktivními klienty zaplatíš 343 Kč za měsíc."),
     ).toBeInTheDocument()
   })
 })

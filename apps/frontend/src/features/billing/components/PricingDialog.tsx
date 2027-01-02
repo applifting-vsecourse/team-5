@@ -25,7 +25,7 @@ export function PricingDialog() {
           Zobrazit ceník
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-auto bottom-0 max-h-[95svh] max-w-full translate-y-0 gap-4 overflow-y-auto rounded-t-sheet rounded-b-none px-gutter pt-6 pb-8 md:top-1/2 md:bottom-auto md:max-w-2xl md:-translate-y-1/2 md:rounded-sheet">
+      <DialogContent className="top-auto bottom-0 max-h-[95svh] max-w-full translate-y-0 gap-4 overflow-y-auto rounded-t-sheet rounded-b-none px-gutter pt-6 pb-8 sm:max-w-full md:top-1/2 md:bottom-auto md:max-w-2xl md:-translate-y-1/2 md:rounded-sheet">
         <DialogHeader>
           <DialogTitle className="text-section font-extrabold">Ceník</DialogTitle>
           <DialogDescription>

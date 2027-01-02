@@ -47,6 +47,7 @@ describe("TrainerPricingSummary (#394)", () => {
     const summary = await screen.findByRole("region", { name: "Ceník pro trenéry" })
     expect(summary).toHaveTextContent("3 aktivní klienti zdarma, každý další 49 Kč měsíčně")
     expect(summary).toHaveTextContent("nejvýš 1 490 Kč")
+    expect(summary).toHaveTextContent("se kterým v daném měsíci v aplikaci aspoň jednou pracuješ")
     expect(summary).toHaveTextContent("Např. s 10 aktivními klienty zaplatíš 343 Kč za měsíc.")
   })
 

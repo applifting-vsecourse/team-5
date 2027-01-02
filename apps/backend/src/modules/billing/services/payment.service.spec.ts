@@ -144,6 +144,59 @@ describe('PaymentService (#393)', () => {
     });
   });
 
+  it('answers without the email when the mail provider hangs', async () => {
+    jest.useFakeTimers();
+    try {
+      const { payments, activity, email, service } = setup();
+      const succeeded = {
+        status: 'SUCCEEDED' as const,
+        amountCzk: 294,
+        activeClients: 9,
+        createdAt: paidAt,
+      };
+      payments.recordAttempt.mockResolvedValue({
+        kind: 'recorded',
+        attempt: succeeded,
+      });
+      activity.countActiveClients.mockResolvedValue(9);
+      payments.findAttempts.mockResolvedValue([succeeded]);
+      email.sendEmail.mockReturnValue(new Promise(() => {}));
+
+      const result = service.payPreviousMonth(trainer, pay('success'), now);
+      await jest.advanceTimersByTimeAsync(5_000);
+
+      await expect(result).resolves.toMatchObject({
+        statement: { status: 'PAID' },
+        emailSent: false,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('greets a trainer without a name by their email', async () => {
+    const { payments, activity, email, service } = setup();
+    const declined = {
+      status: 'DECLINED' as const,
+      amountCzk: 294,
+      activeClients: 9,
+      createdAt: paidAt,
+    };
+    payments.recordAttempt.mockResolvedValue({
+      kind: 'recorded',
+      attempt: declined,
+    });
+    activity.countActiveClients.mockResolvedValue(9);
+    payments.findAttempts.mockResolvedValue([declined]);
+    const unnamed = new Identity('t2', 't2@example.test', '  ', 'trainer');
+
+    await service.payPreviousMonth(unnamed, pay('decline'), now);
+
+    const html = email.sendEmail.mock.calls[0]?.[2] ?? '';
+    expect(html).toContain('t2@example.test');
+    expect(html).not.toMatch(/Dobrý den,(\s|<!-- -->)*,/);
+  });
+
   it('refuses to pay a month twice', async () => {
     const { payments, email, service } = setup();
     payments.recordAttempt.mockResolvedValue({ kind: 'already-paid' });

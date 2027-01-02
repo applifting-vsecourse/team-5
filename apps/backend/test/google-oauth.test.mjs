@@ -67,7 +67,10 @@ test('buildSocialProviders enables Google only when both client ID and secret ar
     undefined,
   );
   assert.equal(
-    buildSocialProviders({ googleClientId: '  ', googleClientSecret: 'secret' }),
+    buildSocialProviders({
+      googleClientId: '  ',
+      googleClientSecret: 'secret',
+    }),
     undefined,
   );
   assert.deepEqual(

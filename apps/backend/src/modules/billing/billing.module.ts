@@ -1,3 +1,4 @@
+import { MailModule } from '@/core/email/mail.module';
 import { PrismaModule } from '@/core/prisma/prisma.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Config } from '@/shared/config/config.service';
@@ -15,6 +16,8 @@ import { TariffService } from './services/tariff.service';
   imports: [
     AuthModule,
     PrismaModule,
+    // Global already; imported so the module states that it sends email.
+    MailModule,
     ConfigModule.forRootAsync(Config, { validate: true }),
   ],
   controllers: [TariffController, PricingController, PaymentController],

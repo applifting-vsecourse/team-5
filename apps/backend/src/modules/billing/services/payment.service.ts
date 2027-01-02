@@ -24,7 +24,7 @@ import {
   Logger,
 } from '@nestjs/common';
 
-export type PaymentOutcome = 'success' | 'decline';
+type PaymentOutcome = 'success' | 'decline';
 
 // The outcome the trainer chose and the statement they confirmed.
 export type PaymentRequest = {
@@ -41,6 +41,10 @@ export type PaymentResult = {
   // attempt is stored either way.
   emailSent: boolean;
 };
+
+// The confirmation is sent before the response, so a slow mail provider must
+// not hold the trainer's request: after this the payment answers without it.
+const EMAIL_HANDOFF_TIMEOUT_MS = 5_000;
 
 const STALE_STATEMENT =
   'The statement has changed since it was shown; reload it and confirm again';
@@ -132,17 +136,31 @@ export class PaymentService {
     try {
       const html = await renderEmail(TrainerPaymentEmail, {
         succeeded,
-        recipientName: user.name ?? user.email,
+        recipientName: user.name?.trim() || user.email,
         monthLabel,
         activeClients: attempt.activeClients,
         amountLabel: formatCzk(attempt.amountCzk),
         accountUrl: `${this.config.frontendUrl}/account`,
       });
-      await this.emailService.sendEmail(
-        user.email,
-        getTrainerPaymentSubject({ succeeded, monthLabel }),
-        html,
-      );
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Mail provider did not answer in time')),
+          EMAIL_HANDOFF_TIMEOUT_MS,
+        );
+      });
+      try {
+        await Promise.race([
+          this.emailService.sendEmail(
+            user.email,
+            getTrainerPaymentSubject({ succeeded, monthLabel }),
+            html,
+          ),
+          timeout,
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
       return true;
     } catch (error) {
       this.logger.error(
