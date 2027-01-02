@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { apiUrl, http, HttpResponse, server } from "@/test/msw"
@@ -35,6 +36,16 @@ function renderSection() {
 describe("TrainerTariffSection (#392)", () => {
   beforeEach(() => {
     serveTariff(tariff(10, 343))
+    server.use(
+      http.get(apiUrl("billing/pricing"), () =>
+        HttpResponse.json({
+          freeActiveClients: 3,
+          pricePerActiveClientCzk: 49,
+          monthlyCapCzk: 1490,
+          example: { activeClients: 10, amountCzk: 343 },
+        }),
+      ),
+    )
   })
 
   it("shows the month, the active clients and the amount", async () => {
@@ -71,5 +82,22 @@ describe("TrainerTariffSection (#392)", () => {
     renderSection()
     expect(await screen.findByText("Tarif se nepodařilo načíst")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /znovu/i })).toBeInTheDocument()
+  })
+
+  it("opens the full ceník from the card (#394)", async () => {
+    renderSection()
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit ceník" }))
+    const dialog = await screen.findByRole("dialog", { name: "Ceník" })
+    expect(dialog).toHaveTextContent("Psovod")
+    expect(
+      await screen.findByText("Příklad: s 10 aktivními klienty zaplatíš 343 Kč za měsíc."),
+    ).toBeInTheDocument()
+  })
+
+  it("still offers the ceník when the trainer's own tariff cannot be loaded", async () => {
+    serveTariff(null)
+    renderSection()
+    expect(await screen.findByText("Tarif se nepodařilo načíst")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zobrazit ceník" })).toBeInTheDocument()
   })
 })

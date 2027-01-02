@@ -1,6 +1,7 @@
 import {
   monthInAppZone,
   monthlyAmountCzk,
+  tariffPricing,
   toTrainerTariff,
 } from '@/modules/billing/domain/tariff';
 
@@ -25,6 +26,15 @@ describe('trainer tariff (#392)', () => {
       freeActiveClients: 3,
       pricePerActiveClientCzk: 49,
       monthlyCapCzk: 1490,
+    });
+  });
+
+  it('publishes the price list with the 10-client example for the ceník (#394)', () => {
+    expect(tariffPricing()).toEqual({
+      freeActiveClients: 3,
+      pricePerActiveClientCzk: 49,
+      monthlyCapCzk: 1490,
+      example: { activeClients: 10, amountCzk: 343 },
     });
   });
 

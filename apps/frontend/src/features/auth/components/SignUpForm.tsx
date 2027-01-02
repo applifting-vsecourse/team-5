@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { Loader2 } from "lucide-react"
@@ -52,6 +52,8 @@ type SignUpFormProps = {
   onStepChange?: (step: number) => void
   onSubmit: (values: SignUpInput) => void | Promise<void>
   onGoogleSignIn?: (isTrainer: boolean) => void | Promise<void>
+  /** Shown under the Trenér choice while it is selected (#394). */
+  trainerPricing?: ReactNode
 }
 
 export function SignUpForm({
@@ -63,6 +65,7 @@ export function SignUpForm({
   onGoogleSignIn,
   isInvitation,
   onStepChange,
+  trainerPricing,
 }: SignUpFormProps) {
   const [step, setStep] = useState(1)
   const form = useForm<SignUpInput>({
@@ -207,6 +210,7 @@ export function SignUpForm({
                   </label>
                 ))}
             </RadioGroup>
+            {isTrainer && !isInvitation ? trainerPricing : null}
             <Button
               type="submit"
               size="lg"

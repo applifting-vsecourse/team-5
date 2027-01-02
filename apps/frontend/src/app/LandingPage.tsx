@@ -6,6 +6,8 @@ import { InviteCodeDialog } from "@/components/InviteCodeDialog"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 
+import { PricingSection } from "@/features/billing/components/PricingSection"
+
 export function LandingPage() {
   return (
     <main className="public-flow min-h-svh bg-background">
@@ -129,9 +131,17 @@ export function LandingPage() {
                 </Button>
               }
             />
+            {/* On desktop the ceník starts below the fold: point to it (#394). */}
+            <Button
+              asChild
+              variant="link"
+            >
+              <a href="#cenik">Kolik to stojí? Ceník</a>
+            </Button>
           </div>
         </section>
       </div>
+      <PricingSection />
     </main>
   )
 }
