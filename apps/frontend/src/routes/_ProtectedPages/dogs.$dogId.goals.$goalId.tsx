@@ -6,6 +6,7 @@ import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { EditGoalPage } from "@/features/dog/components/GoalEditorPage"
+import { SaveGoalTemplateButton } from "@/features/goal-templates/components/SaveGoalTemplateDialog"
 
 type GoalSearch = {
   // Set by "Uložit a naplánovat": open the day picker once the page loads (#71).
@@ -48,7 +49,17 @@ function EditGoalRoute() {
         goalId={goalId}
         returnToActivityId={search.zaznam}
         currentUserId={user?.id}
-        isTrainer={canUseGoalTemplates(user)}
+        renderSaveTemplate={
+          canUseGoalTemplates(user)
+            ? (goal) => (
+                <SaveGoalTemplateButton
+                  goalId={goal.id}
+                  goalTitle={goal.title}
+                  discipline={goal.discipline}
+                />
+              )
+            : undefined
+        }
         isNewTrainingRequested={search.novyTrenink === true}
         onNewTrainingRequestHandled={() =>
           void navigate({

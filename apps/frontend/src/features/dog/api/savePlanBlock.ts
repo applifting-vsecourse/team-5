@@ -1,6 +1,5 @@
 import { api } from "@/lib/api-client"
-
-import { planBlockSchema, type ExerciseFormValues, type PlanBlock } from "./dogSchemas"
+import { planBlockSchema, type ExerciseFormValues, type PlanBlock } from "@/lib/goalSchemas"
 
 // Where a new exercise goes: an index in the plan, or the end when missing.
 export type NewExercise = ExerciseFormValues & { insertAt?: number }

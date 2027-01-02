@@ -3,9 +3,9 @@ import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
 import { dogKeys } from "@/lib/dogKeys"
+import type { DogGoal } from "@/lib/goalSchemas"
 import { weekKeys } from "@/lib/weekKeys"
 
-import type { DogGoal } from "@/features/dog/api/dogSchemas"
 import {
   reorderSessions,
   updateGoalStatus,

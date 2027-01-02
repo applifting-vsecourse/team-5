@@ -92,7 +92,10 @@ export function EditGoalPage(props: EditGoalPageProps) {
                 onReturn={returnToRecord}
               />
             )}
-            <GoalSummary editor={editor} />
+            <GoalSummary
+              editor={editor}
+              saveTemplateAction={props.renderSaveTemplate?.(goal)}
+            />
             <GoalSessionList
               sessions={sessions}
               isReadOnly={isReadOnly}

@@ -4,15 +4,15 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { DogGoal, SessionCommands } from "@/lib/goalSchemas"
 import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
-import type { Dog, DogGoal } from "@/features/dog/api/dogSchemas"
+import type { Dog } from "@/features/dog/api/dogSchemas"
 import type { TrainingSession } from "@/features/dog/api/trainingEditor"
 
-import type { SessionCommands } from "./sessionCommands"
 import { SessionEditor } from "./SessionEditor"
 
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
     isDirty,

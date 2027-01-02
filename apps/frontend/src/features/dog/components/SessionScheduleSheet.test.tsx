@@ -9,7 +9,7 @@ import { apiUrl, http, HttpResponse, server } from "@/test/msw"
 
 import { localDay, SessionScheduleSheet } from "./SessionScheduleSheet"
 
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock("@/components/ui/calendar", () => ({

@@ -1,8 +1,8 @@
+import { EditorSheet } from "@/components/EditorSheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import type { useSessionEditor } from "@/features/dog/hooks/useSessionEditor"
 
 export function SessionRenameSheet({ editor }: { editor: ReturnType<typeof useSessionEditor> }) {

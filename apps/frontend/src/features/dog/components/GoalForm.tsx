@@ -29,13 +29,13 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { setApiFieldErrors } from "@/lib/api-errors"
-
-import { goalFormSchema, type GoalFormValues } from "@/features/dog/api/dogSchemas"
 import {
   countPhrase,
+  goalFormSchema,
   sameDiscipline,
+  type GoalFormValues,
   type GoalTemplateSummary,
-} from "@/features/dog/api/goalTemplates"
+} from "@/lib/goalSchemas"
 
 type GoalFormProps = {
   submitLabel?: string

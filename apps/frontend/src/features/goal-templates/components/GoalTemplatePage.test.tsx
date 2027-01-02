@@ -1,10 +1,12 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import * as goalTemplatesApi from "@/features/dog/api/goalTemplates"
+import type { GoalFormValues } from "@/lib/goalSchemas"
+
+import * as goalTemplatesApi from "@/features/goal-templates/api/goalTemplates"
 
 import { GoalTemplatePage } from "./GoalTemplatePage"
 
@@ -33,8 +35,10 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }))
 
-vi.mock("@/features/dog/api/goalTemplates", async () => {
-  const actual = await vi.importActual<typeof goalTemplatesApi>("@/features/dog/api/goalTemplates")
+vi.mock("@/features/goal-templates/api/goalTemplates", async () => {
+  const actual = await vi.importActual<typeof goalTemplatesApi>(
+    "@/features/goal-templates/api/goalTemplates",
+  )
   return {
     ...actual,
     updateGoalTemplate: vi.fn(),
@@ -42,7 +46,7 @@ vi.mock("@/features/dog/api/goalTemplates", async () => {
   }
 })
 
-vi.mock("./EditorSheet", () => ({
+vi.mock("@/components/EditorSheet", () => ({
   EditorSheet: ({
     isOpen,
     isDirty,
@@ -85,6 +89,45 @@ const detail: goalTemplatesApi.GoalTemplateDetail = {
   },
 }
 
+function TestGoalForm({
+  defaultValues,
+  onDirtyChange,
+  onSubmit,
+}: {
+  defaultValues: GoalFormValues
+  onDirtyChange: (isDirty: boolean) => void
+  onSubmit: (values: GoalFormValues) => Promise<void>
+}) {
+  const [title, setTitle] = useState(defaultValues.title)
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onSubmit({ ...defaultValues, title })
+      }}
+    >
+      <label htmlFor="test-goal-title">Název cíle</label>
+      <input
+        id="test-goal-title"
+        value={title}
+        onChange={(event) => {
+          setTitle(event.target.value)
+          onDirtyChange(event.target.value !== defaultValues.title)
+        }}
+      />
+      <button type="submit">Uložit změny</button>
+    </form>
+  )
+}
+
+function TestSessionEditor() {
+  return <div>SessionEditor</div>
+}
+
+function TestSessionList({ sessions }: { sessions: { title: string }[] }) {
+  return <div>{sessions.map((s) => s.title).join(", ")}</div>
+}
+
 function mount() {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -111,7 +154,12 @@ function mount() {
   vi.spyOn(client, "invalidateQueries").mockResolvedValue()
   return render(
     <QueryClientProvider client={client}>
-      <GoalTemplatePage templateId="tpl-1" />
+      <GoalTemplatePage
+        templateId="tpl-1"
+        SessionEditorSlot={TestSessionEditor}
+        SessionListSlot={TestSessionList}
+        GoalFormSlot={TestGoalForm}
+      />
     </QueryClientProvider>,
   )
 }

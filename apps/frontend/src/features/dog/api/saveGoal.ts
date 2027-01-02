@@ -1,6 +1,5 @@
 import { api } from "@/lib/api-client"
-
-import { dogGoalSchema, type DogGoal, type GoalFormValues } from "./dogSchemas"
+import { dogGoalSchema, type DogGoal, type GoalFormValues } from "@/lib/goalSchemas"
 
 // The API stores an empty discipline or principle as "none", so the form
 // values go over as they are.

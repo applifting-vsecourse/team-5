@@ -3,9 +3,8 @@ import { type Control, type UseFormSetValue } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import type { ExerciseFormValues } from "@/lib/goalSchemas"
 import { cn } from "@/lib/utils"
-
-import type { ExerciseFormValues } from "@/features/dog/api/dogSchemas"
 
 const DURATION_PRESETS = [2, 5, 10, 15] as const
 

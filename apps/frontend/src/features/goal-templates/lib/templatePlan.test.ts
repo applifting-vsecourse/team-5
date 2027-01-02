@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { GoalTemplateContent } from "@/features/dog/api/goalTemplates"
+import type { GoalTemplateContent } from "@/features/goal-templates/api/goalTemplates"
 
 import {
   addTemplateStep,

@@ -3,19 +3,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { toastApiError } from "@/lib/api-errors"
+import { isTemplatableDiscipline, type GoalFormValues } from "@/lib/goalSchemas"
 
-import type { GoalFormValues } from "@/features/dog/api/dogSchemas"
 import {
   deleteGoalTemplate,
-  isTemplatableDiscipline,
   type GoalTemplateContent,
   type GoalTemplateDetail,
-} from "@/features/dog/api/goalTemplates"
+} from "@/features/goal-templates/api/goalTemplates"
 import {
   addTemplateTraining,
   archiveTemplateTraining,
   reorderTemplateTrainings,
-} from "@/features/dog/components/templatePlan"
+} from "@/features/goal-templates/lib/templatePlan"
 
 export function useGoalTemplateMutations({
   templateId,

@@ -1,6 +1,6 @@
-import type { ExerciseFormValues, PlanBlock } from "@/features/dog/api/dogSchemas"
-import type { GoalTemplateContent } from "@/features/dog/api/goalTemplates"
-import type { TrainingSession } from "@/features/dog/api/trainingEditor"
+import type { ExerciseFormValues, PlanBlock, TrainingSession } from "@/lib/goalSchemas"
+
+import type { GoalTemplateContent } from "@/features/goal-templates/api/goalTemplates"
 
 type Content = GoalTemplateContent
 type Training = Content["trainings"][number]

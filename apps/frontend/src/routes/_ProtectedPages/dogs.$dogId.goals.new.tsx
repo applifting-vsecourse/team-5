@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
@@ -5,6 +6,8 @@ import { canUseGoalTemplates } from "@/lib/roles"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { NewGoalPage } from "@/features/dog/components/GoalEditorPage"
+import { dogGoalTemplatesQueryOptions } from "@/features/goal-templates/api/goalTemplates"
+import { useCreateGoalFromTemplate } from "@/features/goal-templates/hooks/useGoalTemplates"
 
 export const Route = createFileRoute("/_ProtectedPages/dogs/$dogId/goals/new")({
   component: NewGoalRoute,
@@ -13,6 +16,12 @@ export const Route = createFileRoute("/_ProtectedPages/dogs/$dogId/goals/new")({
 function NewGoalRoute() {
   const { dogId } = Route.useParams()
   const { user } = useSession()
+  const canUseTemplates = canUseGoalTemplates(user)
+  const templatesQuery = useQuery({
+    ...dogGoalTemplatesQueryOptions(dogId),
+    enabled: canUseTemplates,
+  })
+  const applyTemplate = useCreateGoalFromTemplate(dogId)
 
   return (
     <>
@@ -20,7 +29,14 @@ function NewGoalRoute() {
       <NewGoalPage
         dogId={dogId}
         currentUserId={user?.id}
-        isTrainer={canUseGoalTemplates(user)}
+        templates={canUseTemplates ? templatesQuery.data : undefined}
+        onApplyTemplate={
+          canUseTemplates
+            ? (templateId, onSuccess) =>
+                applyTemplate.mutate(templateId, { onSuccess: (goal) => onSuccess(goal.id) })
+            : undefined
+        }
+        isApplyingTemplate={applyTemplate.isPending}
       />
     </>
   )

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { Seo } from "@/components/Seo"
 
-import { GoalTemplateLibrary } from "@/features/dog/components/GoalTemplateLibrary"
+import { GoalTemplateLibrary } from "@/features/goal-templates/components/GoalTemplateLibrary"
 
 export const Route = createFileRoute("/_ProtectedPages/templates/")({
   component: TemplatesIndex,

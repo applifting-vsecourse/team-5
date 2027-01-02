@@ -1,6 +1,7 @@
-import { type Dog, type DogGoal, type PlanBlock } from "@/features/dog/api/dogSchemas"
+import type { DogGoal, PlanBlock, SessionCommands } from "@/lib/goalSchemas"
+
+import { type Dog } from "@/features/dog/api/dogSchemas"
 import { type TrainingSession } from "@/features/dog/api/trainingEditor"
-import type { SessionCommands } from "@/features/dog/components/sessionCommands"
 
 export type StepRowProps = {
   step: PlanBlock

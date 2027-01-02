@@ -2,39 +2,37 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
+import { EditorSheet } from "@/components/EditorSheet"
 import { QueryState } from "@/components/QueryState"
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog"
 import { useUnsavedChangesBlocker } from "@/hooks/useUnsavedChangesBlocker"
+import type { GoalTemplateSummary } from "@/lib/goalSchemas"
 
 import { dogDetailQueryOptions } from "@/features/dog/api/dogsQueryOptions"
-import { dogGoalTemplatesQueryOptions } from "@/features/dog/api/goalTemplates"
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
 import { GoalForm } from "@/features/dog/components/GoalForm"
 import { useAddDogDiscipline } from "@/features/dog/hooks/useAddDogDiscipline"
 import { useCreateGoal } from "@/features/dog/hooks/useCreateGoal"
-import { useCreateGoalFromTemplate } from "@/features/dog/hooks/useGoalTemplates"
 
 import { GoalShell } from "./GoalShell"
 
 export function NewGoalPage({
   dogId,
   currentUserId,
-  isTrainer = false,
+  templates,
+  onApplyTemplate,
+  isApplyingTemplate = false,
 }: {
   dogId: string
   currentUserId?: string | null
-  isTrainer?: boolean
+  templates?: GoalTemplateSummary[]
+  onApplyTemplate?: (templateId: string, onSuccess: (goalId: string) => void) => void
+  isApplyingTemplate?: boolean
 }) {
   const dogQuery = useQuery(dogDetailQueryOptions(dogId))
-  const templatesQuery = useQuery({
-    ...dogGoalTemplatesQueryOptions(dogId),
-    enabled: isTrainer,
-  })
   const create = useCreateGoal(dogId)
-  const applyTemplate = useCreateGoalFromTemplate(dogId)
   const navigate = useNavigate()
   const [isFormDirty, setFormDirty] = useState(false)
-  const hasUnsavedChanges = isFormDirty && !create.isPending && !applyTemplate.isPending
+  const hasUnsavedChanges = isFormDirty && !create.isPending && !isApplyingTemplate
   const blocker = useUnsavedChangesBlocker(hasUnsavedChanges)
   const openGoal = (goalId: string) => {
     blocker.allowNextNavigation()
@@ -63,7 +61,7 @@ export function NewGoalPage({
           isOpen={Boolean(dogQuery.data)}
           isDirty={hasUnsavedChanges}
           onOpenChange={(isOpen) => {
-            if (!isOpen && !create.isPending && !applyTemplate.isPending) {
+            if (!isOpen && !create.isPending && !isApplyingTemplate) {
               blocker.allowNextNavigation()
               setFormDirty(false)
               void navigate({ to: "/dogs/$dogId/goals", params: { dogId } })
@@ -76,14 +74,13 @@ export function NewGoalPage({
             disciplines={dogQuery.data?.disciplines ?? []}
             isPending={create.isPending}
             isDisciplineFirst
-            templates={isTrainer ? templatesQuery.data : undefined}
+            templates={templates}
             onApplyTemplate={
-              isTrainer
-                ? (templateId) =>
-                    applyTemplate.mutate(templateId, { onSuccess: (goal) => openGoal(goal.id) })
+              onApplyTemplate
+                ? (templateId) => onApplyTemplate(templateId, (goalId) => openGoal(goalId))
                 : undefined
             }
-            isApplyingTemplate={applyTemplate.isPending}
+            isApplyingTemplate={isApplyingTemplate}
             onDirtyChange={setFormDirty}
             submitLabel="Vytvořit cíl"
             onAddDiscipline={isOwner ? addDiscipline : undefined}

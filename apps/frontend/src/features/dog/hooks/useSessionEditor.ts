@@ -8,7 +8,8 @@ import {
 } from "@dnd-kit/core"
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
 
-import { type PlanBlock } from "@/features/dog/api/dogSchemas"
+import { type PlanBlock } from "@/lib/goalSchemas"
+
 import { useInsertStepTemplates } from "@/features/dog/hooks/useInsertStepTemplates"
 import { useSessionEditorMutations } from "@/features/dog/hooks/useSessionEditorMutations"
 import type { SessionEditorProps } from "@/features/dog/lib/sessionEditorTypes"

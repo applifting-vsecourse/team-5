@@ -1,4 +1,5 @@
-import { EditorSheet } from "@/features/dog/components/EditorSheet"
+import { EditorSheet } from "@/components/EditorSheet"
+
 import { GoalForm } from "@/features/dog/components/GoalForm"
 import type { useGoalEditor } from "@/features/dog/hooks/useGoalEditor"
 

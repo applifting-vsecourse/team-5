@@ -2,13 +2,8 @@ import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
-export {
-  dogPlanQueryOptions,
-  sessionSchema,
-  type DogPlan,
-  type PlanGoal,
-  type TrainingSession,
-} from "@/lib/dogPlan"
+export { dogPlanQueryOptions, type DogPlan, type PlanGoal } from "@/lib/dogPlan"
+export { type TrainingSession } from "@/lib/goalSchemas"
 
 export async function createSession(goalId: string, title: string) {
   return z

@@ -85,37 +85,6 @@ export const dogFormSchema = z.object({
 
 export type DogFormValues = z.infer<typeof dogFormSchema>
 
-export { dogGoalSchema, type DogGoal } from "@/lib/dogGoals"
-
-// Limits match the API (goal.dto.ts). An empty discipline means "none".
-export const goalFormSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "Název cíle je povinný")
-    .max(100, "Název cíle může mít nejvýš 100 znaků"),
-  discipline: z.string().max(60),
-  criterion: z.string().trim().max(1000, "Kritérium může mít nejvýš 1000 znaků").optional(),
-  deadline: z.union([z.iso.date("Zadejte platné datum"), z.literal("")]).optional(),
-  principle: z.string().trim().max(2000, "Princip může mít nejvýš 2000 znaků"),
-})
-
-export type GoalFormValues = z.infer<typeof goalFormSchema>
-
-export { planBlockSchema, planBlocksSchema, type PlanBlock } from "@/lib/dogPlan"
-
-// Limits match the API (plan-block.dto.ts).
-export const exerciseFormSchema = z.object({
-  durationMinutes: z.number().int().min(0).max(480).optional(),
-  title: z
-    .string()
-    .trim()
-    .min(1, "Název cviku je povinný")
-    .max(100, "Název cviku může mít nejvýš 100 znaků"),
-  instruction: z.string().trim().max(2000, "Instrukce může mít nejvýš 2000 znaků"),
-  criterion: z.string().trim().max(1000, "Kritérium může mít nejvýš 1000 znaků"),
-})
-
 // A goal's training planned for one calendar day (#71).
 export const trainingSchema = z.object({
   id: z.string(),
@@ -141,7 +110,6 @@ const plannedTrainingSchema = z.object({
 export const plannedTrainingsSchema = z.array(plannedTrainingSchema)
 
 export type PlannedTraining = z.infer<typeof plannedTrainingSchema>
-export type ExerciseFormValues = z.infer<typeof exerciseFormSchema>
 
 const dogActivitySchema = z.object({
   mistakeDetails: z.array(z.string()).optional(),

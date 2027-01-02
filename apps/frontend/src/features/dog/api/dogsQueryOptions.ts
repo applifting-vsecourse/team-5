@@ -3,11 +3,11 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import { dogGoalsQueryOptions as sharedDogGoalsQueryOptions } from "@/lib/dogGoals"
 import { dogMetricsQueryOptions as sharedDogMetricsQueryOptions } from "@/lib/dogMetrics"
+import { dogGoalSchema } from "@/lib/goalSchemas"
 
 import { dogKeys } from "./dogKeys"
 import {
   dogActivityPageSchema,
-  dogGoalSchema,
   dogNotesSchema,
   dogSchema,
   dogsSchema,

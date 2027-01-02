@@ -4,12 +4,9 @@ import { Library } from "lucide-react"
 
 import { EmptyState } from "@/components/EmptyState"
 import { QueryState } from "@/components/QueryState"
+import { countPhrase, type GoalTemplateSummary } from "@/lib/goalSchemas"
 
-import {
-  countPhrase,
-  ownGoalTemplatesQueryOptions,
-  type GoalTemplateSummary,
-} from "@/features/dog/api/goalTemplates"
+import { ownGoalTemplatesQueryOptions } from "@/features/goal-templates/api/goalTemplates"
 
 export function groupTemplates(templates: GoalTemplateSummary[]) {
   const groups = new Map<string, { label: string; items: GoalTemplateSummary[] }>()
