@@ -8,7 +8,7 @@ import { emptyTrainerProfile, trainerProfileSchema } from "@/lib/trainerProfile"
 
 import { clientKeys } from "@/features/client/api/clientKeys"
 
-const verifyInvitationSchema = z.object({
+export const verifyInvitationSchema = z.object({
   valid: z.boolean(),
   code: z.string(),
   trainerName: z.string(),

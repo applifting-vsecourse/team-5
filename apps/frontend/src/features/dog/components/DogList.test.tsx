@@ -4,10 +4,9 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { PesAvatar } from "@/components/PesAvatar"
 import { emptyDogMetrics } from "@/test/appHandlers"
 import { apiUrl, http, HttpResponse, server } from "@/test/msw"
-
-import { PesAvatar } from "@/components/PesAvatar"
 
 import type { Dog } from "@/features/dog/api/dogSchemas"
 
