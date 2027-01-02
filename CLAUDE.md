@@ -14,7 +14,7 @@ Backend modules follow the pattern: Prisma model → repository → service → 
 ## Commands
 
 - `pnpm dev` — everything: env files, Postgres (Docker), migrate, seed, both dev servers
-- `pnpm check-all` — audit, design tokens, lint, type-check, unit tests, builds, format check. CI (`verify`) also runs `pnpm knip` and the PostgreSQL tests (`backend test:migration`, `backend test:auth:postgres`, `backend test:seed:postgres`), which `check-all` does not: run `pnpm knip` before pushing.
+- `pnpm check-all` — audit, design tokens, lint, type-check, unit tests, auth API tests (`backend test:auth`), builds, format check. CI (`verify`) also runs `pnpm knip` and the PostgreSQL tests (`backend test:migration`, `backend test:auth:postgres`, `backend test:seed:postgres`), which `check-all` does not: run `pnpm knip` before pushing.
 - `pnpm backend test` / `pnpm frontend test:ci` — unit tests
 - `pnpm backend prisma:migrations:run` — create/apply migrations after schema changes
 
@@ -29,6 +29,7 @@ Deliberately sparse — this file grows as the team learns what it expects from 
 - **1 PR = 1 user-visible change (or 1 focused refactor slice).** Keep PRs around ~400–500 lines when practical: split refactors by component/domain and split larger features into stacked PRs. Open PRs with enough buffer before sprint-end so they get a proper review.
 - Both `dev` and `main` require a green CI (`verify`) and one approving review from someone other than the author. The GitHub ruleset asks for both, but every team member is a repository admin and admins can bypass it (including a direct push), so the rule holds only because we keep it: GitHub will not stop you. Never push directly to `dev` or `main` and never merge without the approval and a green `verify`. The only exception is an emergency hotfix or a time-critical release PR (`dev` → `main`) when no second reviewer is available; such a PR states the reason in its description and gets a review afterwards.
 - Stacked pull requests (each one containing the previous one's commits) are merged by their author, bottom-up; the reviewer only approves. Merging the lower PR changes the diff of the ones above it, and the `dev` ruleset then refuses an approval from whoever did that merge. Approve the upper PRs only once the lower ones are in.
+- Any push to a PR branch (including a rebase onto `dev`) dismisses its existing approvals. Review a PR whenever it is ready, but approve only once its branch is final.
 - Reference the user story in the PR with `Refs #62`, not `Closes #62`: the PO closes stories when accepting them (last column of the board). Implementation details belong in the PR description, not in the story.
 
 ### Frontend API and mutation boundaries
